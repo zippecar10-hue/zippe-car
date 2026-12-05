@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zippê Car — Painel Financeiro e Portal do Motorista</title>
-  <!-- Tailwind CSS via CDN -->
+  <!-- Supabase JS v2 + Tailwind CSS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Fonte Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2823,6 +2824,78 @@
   <!-- JAVASCRIPT MODULAR ISOLADO — CADA DOMÍNIO POSSUI SEU PRÓPRIO ESCOPO  -->
   <!-- ===================================================================== -->
   <script>
+    // Ponte segura com Supabase: somente chave publicável no navegador.
+    const ZippeCloudSync = (() => {
+      const URL = 'https://vbnonbvymyfygvfxrabd.supabase.co';
+      const KEY = 'sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw';
+      const MODULES = ['fleet', 'driver_bonus', 'passenger_loyalty', 'annual_analytics'];
+      const client = window.supabase?.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      let ready = false;
+      let applyingRemote = false;
+      const pending = new Map();
+      const timers = new Map();
+      function notify(message) {
+        const el = document.getElementById('toastContainer');
+        if (el) { const item = document.createElement('div'); item.className = 'rounded-xl bg-slate-900 text-white px-4 py-3 text-xs font-bold shadow-lg'; item.textContent = message; el.appendChild(item); setTimeout(() => item.remove(), 4500); }
+      }
+      async function ensureSession() {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão com a internet.');
+        let { data: { session } } = await client.auth.getSession();
+        if (!session) {
+          const email = window.prompt('E-mail de acesso ao Supabase:', 'zippecar1.0@gmail.com');
+          if (!email) return null;
+          const password = window.prompt('Digite a senha do Supabase (não é o PIN do painel):');
+          if (!password) return null;
+          const result = await client.auth.signInWithPassword({ email: email.trim(), password });
+          if (result.error) throw result.error;
+          session = result.data.session;
+        }
+        return session;
+      }
+      async function initializeAdmin(handlers) {
+        const session = await ensureSession();
+        if (!session) return false;
+        applyingRemote = true;
+        try {
+          for (const moduleName of MODULES) {
+            const { data, error } = await client.rpc('zippe_admin_load_state', { p_module: moduleName });
+            if (error) throw error;
+            if (data && Object.keys(data).length) handlers[moduleName](data);
+          }
+          ready = true;
+          return true;
+        } finally { applyingRemote = false; }
+      }
+      async function save(moduleName, value) {
+        if (!ready || applyingRemote || !client) return;
+        pending.set(moduleName, value);
+        clearTimeout(timers.get(moduleName));
+        timers.set(moduleName, setTimeout(async () => {
+          const latest = pending.get(moduleName);
+          try {
+            const { error } = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: latest });
+            if (error) throw error;
+          } catch (error) {
+            console.error('Falha ao salvar no Supabase:', moduleName, error);
+            notify('Não foi possível salvar na nuvem. Confira a conexão e entre novamente.');
+          }
+        }, 450));
+      }
+      async function lookupDriver(token) {
+        if (!client) return null;
+        const { data, error } = await client.rpc('zippe_public_driver_lookup', { p_token: token });
+        if (error) throw error;
+        return data;
+      }
+      async function lookupPassenger(query) {
+        if (!client) return null;
+        const { data, error } = await client.rpc('zippe_public_passenger_lookup', { p_query: query });
+        if (error) throw error;
+        return data;
+      }
+      return { initializeAdmin, save, lookupDriver, lookupPassenger, get ready() { return ready; } };
+    })();
+
     window.onerror = function (msg, url, lineNo, columnNo, error) {
       console.error('Erro capturado:', msg, lineNo, error);
       return true;
@@ -3300,7 +3373,14 @@
         memoryState = target;
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(target));
+          ZippeCloudSync.save('fleet', target);
         } catch (e) {}
+      }
+
+      function hydrateRemoteState(data) {
+        if (!data || typeof data !== 'object') return;
+        fleetState = { ...createDefaultFleetState(), ...data, drivers: Array.isArray(data.drivers) ? data.drivers : [] };
+        memoryState = fleetState;
       }
 
       function getDrivers() {
@@ -4432,7 +4512,7 @@
         }
       }
 
-      function lookupDriverByToken(tokenOverride) {
+      function renderDriverByTokenLocal(tokenOverride) {
         const token = normalizeTokenQuery(tokenOverride || getElementSafe('driverTokenInput')?.value || '');
         const errorBox = getElementSafe('driverErrorBox');
         const resultCard = getElementSafe('driverResultCard');
@@ -4501,7 +4581,24 @@
         if (resultCard) resultCard.classList.remove('hidden');
       }
 
+      async function lookupDriverByToken(tokenOverride) {
+        const token = normalizeTokenQuery(tokenOverride || getElementSafe('driverTokenInput')?.value || '');
+        if (!token) return renderDriverByTokenLocal(token);
+        try {
+          const remote = await ZippeCloudSync.lookupDriver(token);
+          if (remote && remote.driver) {
+            const settings = remote.fleetSettings || {};
+            hydrateRemoteState({ ...settings, drivers: [remote.driver] });
+            ZippeDriverBonusModule.hydrateRemoteState({ campaigns: remote.campaigns || [], driverExtras: remote.driverExtras || {}, payoutRequests: remote.payoutRequests || [], bonusHistory: [] });
+            renderDriverByTokenLocal(token);
+            return;
+          }
+        } catch (error) { console.error('Consulta do motorista no Supabase:', error); }
+        renderDriverByTokenLocal(token);
+      }
+
       return {
+        hydrateRemoteState,
         getDrivers,
         getActiveDriverToken,
         getOfficialPortalUrl,
@@ -4694,10 +4791,17 @@
         memoryBonusState = target;
         try {
           window.localStorage.setItem(BONUS_STORAGE_KEY, JSON.stringify(target));
+          ZippeCloudSync.save('driver_bonus', target);
         } catch (e) {}
       }
 
       let bonusState = loadBonusState();
+
+      function hydrateRemoteState(data) {
+        if (!data || typeof data !== 'object') return;
+        bonusState = { ...createDefaultBonusState(), ...data, campaigns: Array.isArray(data.campaigns) ? data.campaigns : [], driverExtras: data.driverExtras && typeof data.driverExtras === 'object' ? data.driverExtras : {}, bonusHistory: Array.isArray(data.bonusHistory) ? data.bonusHistory : [], payoutRequests: Array.isArray(data.payoutRequests) ? data.payoutRequests : [] };
+        memoryBonusState = bonusState;
+      }
 
       function isCampaignAssignedToDriver(camp, driverId) {
         if (!camp || camp.targetMode !== 'selected') return true;
@@ -5761,6 +5865,7 @@
       }
 
       return {
+        hydrateRemoteState,
         createCampaignFromAI,
         getMonthlyBudgetUsage,
         toggleNewCampaignDriverSelector,
@@ -5863,11 +5968,18 @@
         memoryAnnualState = target;
         try {
           window.localStorage.setItem(ANNUAL_STORAGE_KEY, JSON.stringify(target));
+          ZippeCloudSync.save('annual_analytics', target);
         } catch (e) {}
       }
 
       let annualState = loadAnnualState();
       let selectedAnnualMonth = String(new Date().getMonth() + 1).padStart(2, '0');
+
+      function hydrateRemoteState(data) {
+        if (!data || typeof data !== 'object') return;
+        annualState = { ...createDefaultAnnualState(), ...data, years: data.years && typeof data.years === 'object' ? data.years : {}, hourlyStats: data.hourlyStats && typeof data.hourlyStats === 'object' ? data.hourlyStats : {}, demandSlots: Array.isArray(data.demandSlots) ? data.demandSlots : [], companyFinance: data.companyFinance && typeof data.companyFinance === 'object' ? data.companyFinance : {} };
+        memoryAnnualState = annualState;
+      }
 
       function ensureInitialized() {
         if (!annualState.demandSlots || annualState.demandSlots.length === 0) {
@@ -7635,6 +7747,7 @@
       }
 
 return {
+        hydrateRemoteState,
         renderBonusBudgetManager,
         checkBonusBudgetCapacity,
         ensureInitialized,
@@ -7813,6 +7926,13 @@ return {
         return memoryPassengerState;
       }
 
+      function hydrateRemoteState(data) {
+        if (!data || typeof data !== 'object') return;
+        const def = createDefaultPassengerState();
+        passengerState = { ...def, ...data, passengers: Array.isArray(data.passengers) ? data.passengers : [], rewards: Array.isArray(data.rewards) ? data.rewards : def.rewards, redemptionRequests: Array.isArray(data.redemptionRequests) ? data.redemptionRequests : [], processedRideIds: Array.isArray(data.processedRideIds) ? data.processedRideIds : [], driverRideLedger: Array.isArray(data.driverRideLedger) ? data.driverRideLedger : [] };
+        memoryPassengerState = passengerState;
+      }
+
       function getPassengerPointValidityDays(stateObj = passengerState) {
         const n = Number(stateObj?.pointValidityDays || 30);
         return [30, 60, 90].includes(n) ? n : 30;
@@ -7964,6 +8084,7 @@ return {
         memoryPassengerState = target;
         try {
           window.localStorage.setItem(PASSENGER_STORAGE_KEY, JSON.stringify(target));
+          ZippeCloudSync.save('passenger_loyalty', target);
         } catch (e) {}
       }
 
@@ -9805,11 +9926,24 @@ return {
         showToast(`Cadastro concluído! +${welcomePts} pts creditados. Confira abaixo as regras e o link do aplicativo!`);
       }
 
-      function handlePassengerLogin(event) {
+      async function handlePassengerLogin(event) {
         event.preventDefault();
         const query = String(getElementSafe('paxLoginQueryInput')?.value || '').trim();
         const errBox = getElementSafe('paxLoginErrorBox');
         if (!query) return;
+
+        try {
+          const remote = await ZippeCloudSync.lookupPassenger(query);
+          if (remote && remote.passenger) {
+            const current = passengerState;
+            const settings = remote.settings || {};
+            hydrateRemoteState({ ...current, ...settings, passengers: [remote.passenger] });
+            activePassengerToken = remote.passenger.token;
+            if (errBox) errBox.classList.add('hidden');
+            renderPassengerPublicView();
+            return;
+          }
+        } catch (error) { console.error('Consulta do passageiro no Supabase:', error); }
 
         const upper = query.toUpperCase().replace(/\s+/g, '');
         const digits = normalizePhoneDigits(query);
@@ -10648,6 +10782,7 @@ return {
       }
 
       return {
+        hydrateRemoteState,
         createRewardFromAI,
         getMonthlyBudgetUsage,
         getDriverRideCount,
@@ -10949,13 +11084,21 @@ return {
 
 
     // =====================================================================
-    function bootstrapZippeApp() {
+    async function bootstrapZippeApp() {
       try {
-        ZippeAnnualAnalyticsModule.ensureInitialized();
-
         const urlParams = new URLSearchParams(window.location.search);
         const tokenParam = urlParams.get('token');
         const viewParam = urlParams.get('view');
+        if (!tokenParam && viewParam !== 'passenger') {
+          const loaded = await ZippeCloudSync.initializeAdmin({
+            fleet: (data) => ZippeFleetModule.hydrateRemoteState(data),
+            driver_bonus: (data) => ZippeDriverBonusModule.hydrateRemoteState(data),
+            passenger_loyalty: (data) => ZippePassengerLoyaltyModule.hydrateRemoteState(data),
+            annual_analytics: (data) => ZippeAnnualAnalyticsModule.hydrateRemoteState(data)
+          });
+          if (!loaded) showToast('Acesso à nuvem não autenticado. Entre com o Supabase para sincronizar os dados.', 'error');
+        }
+        ZippeAnnualAnalyticsModule.ensureInitialized();
 
         if (viewParam === 'passenger') {
           switchView('passenger');
