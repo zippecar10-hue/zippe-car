@@ -4581,20 +4581,47 @@
         if (resultCard) resultCard.classList.remove('hidden');
       }
 
+      let driverLookupSequence = 0;
       async function lookupDriverByToken(tokenOverride) {
         const token = normalizeTokenQuery(tokenOverride || getElementSafe('driverTokenInput')?.value || '');
+        const sequence = ++driverLookupSequence;
+        const errorBox = getElementSafe('driverErrorBox');
+        const resultCard = getElementSafe('driverResultCard');
         if (!token) return renderDriverByTokenLocal(token);
+
+        // Nunca usa dados antigos do navegador como se fossem dados atuais do motorista.
         try {
           const remote = await ZippeCloudSync.lookupDriver(token);
+          if (sequence !== driverLookupSequence) return;
           if (remote && remote.driver) {
             const settings = remote.fleetSettings || {};
             hydrateRemoteState({ ...settings, drivers: [remote.driver] });
-            ZippeDriverBonusModule.hydrateRemoteState({ campaigns: remote.campaigns || [], driverExtras: remote.driverExtras || {}, payoutRequests: remote.payoutRequests || [], bonusHistory: [] });
+            ZippeDriverBonusModule.hydrateRemoteState({
+              campaigns: remote.campaigns || [],
+              driverExtras: remote.driverExtras || {},
+              payoutRequests: remote.payoutRequests || [],
+              bonusHistory: []
+            });
             renderDriverByTokenLocal(token);
             return;
           }
-        } catch (error) { console.error('Consulta do motorista no Supabase:', error); }
-        renderDriverByTokenLocal(token);
+
+          activeDriverToken = null;
+          if (resultCard) resultCard.classList.add('hidden');
+          if (errorBox) {
+            errorBox.textContent = 'Código não encontrado ou motorista desligado. Confira seu token com a central Zippê Car.';
+            errorBox.classList.remove('hidden');
+          }
+        } catch (error) {
+          if (sequence !== driverLookupSequence) return;
+          console.error('Consulta do motorista no Supabase:', error);
+          activeDriverToken = null;
+          if (resultCard) resultCard.classList.add('hidden');
+          if (errorBox) {
+            errorBox.textContent = 'Não foi possível carregar seus dados agora. Verifique a internet e toque para atualizar a página. Se continuar, avise a central Zippê Car.';
+            errorBox.classList.remove('hidden');
+          }
+        }
       }
 
       return {
@@ -11119,6 +11146,27 @@ return {
         console.error('Erro ao inicializar Zippê Car:', err);
       }
     }
+
+    // Portal público do motorista: atualiza ao retornar ao navegador/celular
+    // e consulta novamente em intervalos curtos, sem alterar os outros portais.
+    (function setupDriverPortalRefresh() {
+      const params = new URLSearchParams(window.location.search);
+      const publicDriverToken = params.get('token');
+      if (!publicDriverToken) return;
+
+      let refreshTimer = null;
+      const refreshDriver = () => {
+        if (document.visibilityState === 'hidden') return;
+        const inputEl = getElementSafe('driverTokenInput');
+        if (inputEl) inputEl.value = publicDriverToken.toUpperCase();
+        ZippeFleetModule.lookupDriverByToken(publicDriverToken);
+      };
+
+      window.addEventListener('pageshow', refreshDriver);
+      window.addEventListener('focus', refreshDriver);
+      document.addEventListener('visibilitychange', refreshDriver);
+      refreshTimer = window.setInterval(refreshDriver, 30000);
+    })();
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', bootstrapZippeApp);
