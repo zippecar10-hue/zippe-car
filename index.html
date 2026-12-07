@@ -8258,10 +8258,11 @@ return {
         });
         if (changed > 0) {
           savePassengerState();
-          // Publica apenas totais por motorista/campanha no módulo já consultado
-          // pelo link individual; não envia o ledger completo de passageiros.
-          ZippeDriverBonusModule.syncPublicRideCounts();
         }
+        // Recalcula e publica os totais mesmo quando todas as corridas do CSV
+        // já existem no histórico. Isso mantém driver_bonus sincronizado após
+        // novas importações/atualizações sem duplicar registros de corridas.
+        ZippeDriverBonusModule.syncPublicRideCounts();
         return changed;
       }
 
