@@ -4595,12 +4595,20 @@
           if (sequence !== driverLookupSequence) return;
           if (remote && remote.driver) {
             const settings = remote.fleetSettings || {};
-            hydrateRemoteState({ ...settings, drivers: [remote.driver] });
+            // Mantém os demais motoristas já carregados no painel administrativo.
+            // No link público, sem lista prévia, carrega somente o motorista do token.
+            const currentDrivers = Array.isArray(fleetState.drivers) ? fleetState.drivers : [];
+            const mergedDrivers = currentDrivers.filter((driver) => normalizeTokenQuery(driver.token) !== token);
+            mergedDrivers.push(remote.driver);
+            hydrateRemoteState({ ...settings, drivers: mergedDrivers });
+
+            // A consulta pública atualiza os dados necessários ao portal sem apagar
+            // o histórico de bônus que já estava carregado no navegador administrativo.
             ZippeDriverBonusModule.hydrateRemoteState({
               campaigns: remote.campaigns || [],
               driverExtras: remote.driverExtras || {},
               payoutRequests: remote.payoutRequests || [],
-              bonusHistory: []
+              bonusHistory: ZippeDriverBonusModule.getBonusHistory()
             });
             renderDriverByTokenLocal(token);
             return;
@@ -5893,6 +5901,7 @@
 
       return {
         hydrateRemoteState,
+        getBonusHistory: () => Array.isArray(bonusState.bonusHistory) ? bonusState.bonusHistory : [],
         createCampaignFromAI,
         getMonthlyBudgetUsage,
         toggleNewCampaignDriverSelector,
