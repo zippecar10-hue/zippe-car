@@ -9938,21 +9938,42 @@ return {
         showToast(`Passageiro "${pax.name}" removido do clube.`, 'info');
       }
 
-      function copyPassengerPortalLink() {
-        const customBase = ZippeFleetModule.getOfficialPortalUrl();
-        let cleanBase = '';
+      async function copyPassengerPortalLink() {
+        // Link público fixo da Área do Passageiro no GitHub Pages.
+        const passengerUrl = 'https://zippecar10-hue.github.io/zippe-car/?view=passenger';
+        const message = [
+          '🎉 Participe do Clube Zippê Pass!',
+          '',
+          'Acesse a Área do Passageiro Zippê Car, cadastre seu Nome e WhatsApp e ganhe pontos em suas corridas!',
+          '',
+          '👉 Entre aqui:',
+          passengerUrl
+        ].join('\n');
 
-        if (customBase && /^https?:\/\//i.test(customBase)) {
-          cleanBase = customBase.trim().replace(/\/+$/, '').split(/[?#]/)[0];
-        } else {
-          // Usa o endereço publicado do GitHub Pages como padrão, mesmo
-          // quando o campo de Link Oficial do Portal ainda estiver vazio.
-          cleanBase = 'https://zippecar10-hue.github.io/zippe-car/';
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(message);
+          } else {
+            const temp = document.createElement('textarea');
+            temp.value = message;
+            temp.setAttribute('readonly', '');
+            temp.style.position = 'fixed';
+            temp.style.left = '-9999px';
+            temp.style.top = '0';
+            document.body.appendChild(temp);
+            temp.focus();
+            temp.select();
+            temp.setSelectionRange(0, temp.value.length);
+            const copied = document.execCommand('copy');
+            document.body.removeChild(temp);
+            if (!copied) throw new Error('O navegador não autorizou a cópia.');
+          }
+
+          showToast('Convite completo com o link da Área do Passageiro copiado!');
+        } catch (error) {
+          console.error('Falha ao copiar convite do passageiro:', error);
+          showToast('Não foi possível copiar. Tente novamente ou copie o link exibido no convite.', 'error');
         }
-
-        const passengerUrl = `${cleanBase.replace(/\/+$/, '')}/?view=passenger`;
-        const message = `🎉 Participe do Clube Zippê Pass!\n\nAcesse a Área do Passageiro Zippê Car, cadastre seu Nome e WhatsApp e ganhe pontos em suas corridas!\n\n👉 Entre aqui:\n${passengerUrl}`;
-        copyTextToClipboard(message, 'Convite completo com o link da Área do Passageiro copiado!');
       }
 
       function exportPassengerLoyaltyCsv() {
