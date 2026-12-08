@@ -55,6 +55,31 @@
       background: #94A3B8;
     }
   
+    /* Menus públicos: cada link mostra somente sua própria área. */
+    html.zippe-driver-access #tabBtnAdmin,
+    html.zippe-driver-access #tabBtnPassenger,
+    html.zippe-passenger-access #tabBtnAdmin,
+    html.zippe-passenger-access #tabBtnDriver { display: none !important; }
+    html.zippe-driver-access #mainViewTabs,
+    html.zippe-passenger-access #mainViewTabs {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      width: 100%;
+      max-width: 560px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    html.zippe-driver-access #tabBtnDriver,
+    html.zippe-passenger-access #tabBtnPassenger {
+      width: 100%;
+      min-height: 44px;
+      white-space: normal;
+      text-align: center;
+    }
+    @media (max-width: 640px) {
+      #mainViewTabs { width: 100%; }
+      #mainViewTabs button { min-width: 0; line-height: 1.35; }
+    }
     @media print {
       body.partner-finance-print * { visibility: hidden !important; }
       body.partner-finance-print #partnerFinancialReport,
@@ -62,7 +87,17 @@
       body.partner-finance-print #partnerFinancialReport { position: absolute; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; }
       body.partner-finance-print #partnerFinancialReport button { display: none !important; }
     }
-</style>
+  </style>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('view') === 'passenger') {
+        document.documentElement.classList.add('zippe-passenger-access');
+      } else if (params.get('token')) {
+        document.documentElement.classList.add('zippe-driver-access');
+      }
+    })();
+  </script>
 </head>
 <body class="min-h-screen flex flex-col bg-[#F0F5FF] text-slate-900 antialiased">
 
@@ -91,7 +126,7 @@
       </div>
 
       <!-- Alternador de Visão: Painel Admin vs Área do Motorista vs Área do Passageiro -->
-      <nav class="grid grid-cols-1 sm:grid-cols-3 bg-[#F0F5FF] p-1.5 rounded-2xl border border-blue-200/80 gap-1.5">
+      <nav id="mainViewTabs" class="grid grid-cols-1 sm:grid-cols-3 bg-[#F0F5FF] p-1.5 rounded-2xl border border-blue-200/80 gap-1.5">
         <button
           id="tabBtnAdmin"
           type="button"
@@ -11098,6 +11133,13 @@ return {
     }
 
     function switchView(viewName) {
+      // Links públicos não podem alternar para áreas de outros perfis.
+      const accessParams = new URLSearchParams(window.location.search);
+      const isPassengerPublicLink = accessParams.get('view') === 'passenger';
+      const isDriverPublicLink = !isPassengerPublicLink && Boolean(accessParams.get('token'));
+      if (isDriverPublicLink && viewName !== 'driver') return;
+      if (isPassengerPublicLink && viewName !== 'passenger') return;
+
       const adminView = getElementSafe('adminView');
       const driverView = getElementSafe('driverView');
       const passengerView = getElementSafe('passengerView');
