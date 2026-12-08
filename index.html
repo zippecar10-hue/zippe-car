@@ -9940,18 +9940,19 @@ return {
 
       function copyPassengerPortalLink() {
         const customBase = ZippeFleetModule.getOfficialPortalUrl();
+        let cleanBase = '';
+
         if (customBase && /^https?:\/\//i.test(customBase)) {
-          const cleanBase = customBase.replace(/\/+$/, '');
-          copyTextToClipboard(
-            `Participe do Clube Zippê Pass! Cadastre-se para ganhar pontos em suas corridas na Zippê Car: ${cleanBase}/?view=passenger`,
-            'Link da Área do Passageiro copiado!'
-          );
+          cleanBase = customBase.trim().replace(/\/+$/, '').split(/[?#]/)[0];
         } else {
-          copyTextToClipboard(
-            'Participe do Clube Zippê Pass! Acesse a Área do Passageiro Zippê Car, cadastre seu Nome e WhatsApp e ganhe pontos em suas corridas!',
-            'Convite da Área do Passageiro copiado!'
-          );
+          // Usa o endereço publicado do GitHub Pages como padrão, mesmo
+          // quando o campo de Link Oficial do Portal ainda estiver vazio.
+          cleanBase = 'https://zippecar10-hue.github.io/zippe-car/';
         }
+
+        const passengerUrl = `${cleanBase.replace(/\/+$/, '')}/?view=passenger`;
+        const message = `🎉 Participe do Clube Zippê Pass!\n\nAcesse a Área do Passageiro Zippê Car, cadastre seu Nome e WhatsApp e ganhe pontos em suas corridas!\n\n👉 Entre aqui:\n${passengerUrl}`;
+        copyTextToClipboard(message, 'Convite completo com o link da Área do Passageiro copiado!');
       }
 
       function exportPassengerLoyaltyCsv() {
