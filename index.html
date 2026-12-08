@@ -2887,13 +2887,23 @@
         if (error) throw error;
         return data;
       }
+      async function submitDriverPayout(token, campaignId, pixKey) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
+        const { data, error } = await client.rpc('zippe_public_driver_submit_payout', {
+          p_token: String(token || '').trim().toUpperCase(),
+          p_campaign_id: String(campaignId || ''),
+          p_pix_key: String(pixKey || '').trim()
+        });
+        if (error) throw error;
+        return data;
+      }
       async function lookupPassenger(query) {
         if (!client) return null;
         const { data, error } = await client.rpc('zippe_public_passenger_lookup', { p_query: query });
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, lookupDriver, lookupPassenger, get ready() { return ready; } };
+      return { initializeAdmin, save, lookupDriver, submitDriverPayout, lookupPassenger, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -5457,7 +5467,9 @@
         if (modal) modal.remove();
       }
 
-      function submitDriverBonusPayout(driverId, campaignId) {
+      let payoutSubmissionInProgress = false;
+      async function submitDriverBonusPayout(driverId, campaignId) {
+        if (payoutSubmissionInProgress) return;
         const driver = ZippeFleetModule.getDrivers().find((item) => String(item.id) === String(driverId));
         if (!driver) {
           showToast('Não foi possível identificar o motorista deste pedido.', 'error');
@@ -5465,34 +5477,33 @@
         }
         const result = evaluateDriverBonuses(driver).campaignResults.find((item) => String(item.id) === String(campaignId));
         const pixKey = String(getElementSafe('driverBonusPayoutPixKey')?.value || '').trim();
-        if (!result || !result.achieved || !pixKey) {
-          showToast('Informe uma chave PIX válida para continuar.', 'error');
+        const token = String(ZippeFleetModule.getActiveDriverToken() || '').trim();
+        if (!result || !result.achieved || !pixKey || !token) {
+          showToast('Não foi possível validar o pedido. Confira a meta, a chave PIX e seu acesso.', 'error');
           return;
         }
-        bonusState.payoutRequests = Array.isArray(bonusState.payoutRequests) ? bonusState.payoutRequests : [];
-        const existing = bonusState.payoutRequests.find((item) => String(item.driverId) === String(driverId) && String(item.campaignId) === String(campaignId) && item.status !== 'rejected');
+        const existing = (bonusState.payoutRequests || []).find((item) => String(item.driverId) === String(driverId) && String(item.campaignId) === String(campaignId) && item.status !== 'rejected');
         if (existing) {
           closeDriverBonusPayoutPixModal();
           showToast('Seu pedido desta meta já foi enviado.', 'info');
           return;
         }
-        bonusState.payoutRequests.push({
-          id: `payout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          driverId: String(driver.id),
-          driverName: String(driver.name || 'Motorista'),
-          campaignId: String(result.id),
-          campaignTitle: String(result.title || 'Meta conquistada'),
-          amount: round2(Number(result.reward || 0)),
-          pixKey,
-          status: 'pending',
-          requestedAt: new Date().toISOString(),
-          updatedAt: ''
-        });
-        saveBonusState();
-        closeDriverBonusPayoutPixModal();
-        renderBonusAdminSection();
-        if (ZippeFleetModule.getActiveDriverToken()) ZippeFleetModule.lookupDriverByToken(ZippeFleetModule.getActiveDriverToken());
-        showToast('Pedido de saque enviado para a administração!', 'success');
+        payoutSubmissionInProgress = true;
+        try {
+          const response = await ZippeCloudSync.submitDriverPayout(token, result.id, pixKey);
+          if (!response || !['submitted', 'already_submitted'].includes(String(response.status || ''))) {
+            throw new Error('O Supabase não confirmou o registro do pedido.');
+          }
+          closeDriverBonusPayoutPixModal();
+          await ZippeFleetModule.lookupDriverByToken(token);
+          renderBonusAdminSection();
+          showToast(response.status === 'already_submitted' ? 'Seu pedido desta meta já está registrado.' : 'Pedido de saque registrado e enviado para a administração!', 'success');
+        } catch (error) {
+          console.error('Falha ao registrar pedido de saque:', error);
+          showToast(error?.message || 'Não foi possível enviar o pedido. Tente novamente quando a conexão estiver estável.', 'error');
+        } finally {
+          payoutSubmissionInProgress = false;
+        }
       }
 
       function updateDriverBonusPayoutRequest(requestId, status) {
