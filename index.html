@@ -982,7 +982,7 @@
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <span id="bonusPayoutPendingCount" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-xs font-black">0 pendentes</span>
-                <button type="button" onclick="deleteAllDriverBonusPayoutRequests()" class="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Excluir todos</button>
+                <button type="button" data-payout-delete-all="true" class="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Excluir todos</button>
               </div>
             </div>
             <div id="bonusPayoutRequestsAdminList" class="p-5 space-y-3">
@@ -5557,7 +5557,11 @@
         if (payoutDeleteInProgress) return;
         const requests = Array.isArray(bonusState.payoutRequests) ? bonusState.payoutRequests : [];
         const request = requests.find((item) => String(item.id) === String(requestId));
-        if (!request) return;
+        if (!request) {
+          showToast('Este pedido não foi encontrado. Atualize a lista e tente novamente.', 'error');
+          renderBonusPayoutRequestsAdmin();
+          return;
+        }
         if (!window.confirm(`Excluir o pedido de saque de ${request.driverName || 'este motorista'}? Esta ação não poderá ser desfeita.`)) return;
         payoutDeleteInProgress = true;
         try {
@@ -5589,6 +5593,32 @@
         }
       }
 
+      // Exclusão por delegação de eventos: funciona mesmo quando os cartões são
+      // recriados via innerHTML e não depende de onclick inline/global.
+      if (!document.documentElement.dataset.zippePayoutDeleteBound) {
+        document.documentElement.dataset.zippePayoutDeleteBound = 'true';
+        document.addEventListener('click', (event) => {
+          const deleteOneButton = event.target && event.target.closest
+            ? event.target.closest('[data-payout-delete]')
+            : null;
+          const deleteAllButton = event.target && event.target.closest
+            ? event.target.closest('[data-payout-delete-all]')
+            : null;
+
+          if (deleteOneButton) {
+            event.preventDefault();
+            event.stopPropagation();
+            deleteDriverBonusPayoutRequest(deleteOneButton.getAttribute('data-payout-delete'));
+            return;
+          }
+          if (deleteAllButton) {
+            event.preventDefault();
+            event.stopPropagation();
+            deleteAllDriverBonusPayoutRequests();
+          }
+        }, true);
+      }
+
       function renderBonusPayoutRequestsAdmin() {
         const container = getElementSafe('bonusPayoutRequestsAdminList');
         const badge = getElementSafe('bonusPayoutPendingCount');
@@ -5610,7 +5640,7 @@
           const requestedAt = item.requestedAt ? new Date(item.requestedAt).toLocaleString('pt-BR') : 'Data não informada';
           const actions = `<div class="flex flex-wrap gap-2">${item.status === 'pending'
             ? `<button type="button" onclick="updateDriverBonusPayoutRequest('${escapeBonusHtml(item.id)}','paid')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">Marcar como pago</button><button type="button" onclick="updateDriverBonusPayoutRequest('${escapeBonusHtml(item.id)}','rejected')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-extrabold">Recusar</button>`
-            : `<button type="button" onclick="updateDriverBonusPayoutRequest('${escapeBonusHtml(item.id)}','pending')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold">Reabrir pedido</button>`}<button type="button" onclick="deleteDriverBonusPayoutRequest('${escapeBonusHtml(item.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Excluir</button></div>`;
+            : `<button type="button" onclick="updateDriverBonusPayoutRequest('${escapeBonusHtml(item.id)}','pending')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold">Reabrir pedido</button>`}<button type="button" data-payout-delete="${escapeBonusHtml(item.id)}" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Excluir</button></div>`;
           return `<div class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><strong class="text-sm text-[#002366]">${escapeBonusHtml(item.driverName)}</strong><span class="px-2 py-0.5 rounded-md text-[10px] font-black ${info.cls}">${info.label}</span></div><p class="text-xs text-slate-600 mt-1">${escapeBonusHtml(item.campaignTitle)} · <strong>${formatBRL(item.amount)}</strong></p><p class="text-xs text-blue-800 mt-1"><strong>PIX:</strong> ${escapeBonusHtml(item.pixKey || 'Não informado')}</p><p class="text-[10px] text-slate-400 mt-1">Solicitado em ${requestedAt}${item.updatedAt ? ` · Atualizado em ${new Date(item.updatedAt).toLocaleString('pt-BR')}` : ''}</p></div>${actions}</div>`;
         }).join('');
       }
