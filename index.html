@@ -5552,27 +5552,34 @@
         showToast(status === 'paid' ? 'Pedido marcado como pago.' : status === 'rejected' ? 'Pedido recusado.' : 'Pedido reaberto.', 'success');
       }
 
+      let payoutDeleteInProgress = false;
       function deleteDriverBonusPayoutRequest(requestId) {
+        if (payoutDeleteInProgress) return;
         const requests = Array.isArray(bonusState.payoutRequests) ? bonusState.payoutRequests : [];
         const request = requests.find((item) => String(item.id) === String(requestId));
         if (!request) return;
         if (!window.confirm(`Excluir o pedido de saque de ${request.driverName || 'este motorista'}? Esta ação não poderá ser desfeita.`)) return;
+        payoutDeleteInProgress = true;
         bonusState.payoutRequests = requests.filter((item) => String(item.id) !== String(requestId));
         saveBonusState();
-        renderBonusAdminSection();
+        renderBonusPayoutRequestsAdmin();
+        payoutDeleteInProgress = false;
         showToast('Pedido de saque excluído.', 'success');
       }
 
       function deleteAllDriverBonusPayoutRequests() {
+        if (payoutDeleteInProgress) return;
         const requests = Array.isArray(bonusState.payoutRequests) ? bonusState.payoutRequests : [];
         if (!requests.length) {
           showToast('Não há pedidos de saque para excluir.', 'info');
           return;
         }
         if (!window.confirm(`Tem certeza que deseja excluir TODOS os ${requests.length} pedidos de saque? Esta ação não poderá ser desfeita.`)) return;
+        payoutDeleteInProgress = true;
         bonusState.payoutRequests = [];
         saveBonusState();
-        renderBonusAdminSection();
+        renderBonusPayoutRequestsAdmin();
+        payoutDeleteInProgress = false;
         showToast('Todos os pedidos de saque foram excluídos.', 'success');
       }
 
