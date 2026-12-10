@@ -11093,6 +11093,10 @@ return {
     window.closeDriverBonusPayoutPixModal = closeDriverBonusPayoutPixModal;
     window.submitDriverBonusPayout = submitDriverBonusPayout;
     window.updateDriverBonusPayoutRequest = updateDriverBonusPayoutRequest;
+    // Ações de exclusão precisam estar no escopo global porque os botões
+    // são renderizados com onclick dentro dos cartões de pedido.
+    window.deleteDriverBonusPayoutRequest = deleteDriverBonusPayoutRequest;
+    window.deleteAllDriverBonusPayoutRequests = deleteAllDriverBonusPayoutRequests;
 
     // =====================================================================
     // 7. ORQUESTRADOR DE NAVEGAÇÃO ENTRE VISÕES E SUB-ABAS
