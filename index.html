@@ -5560,11 +5560,14 @@
         if (!request) return;
         if (!window.confirm(`Excluir o pedido de saque de ${request.driverName || 'este motorista'}? Esta ação não poderá ser desfeita.`)) return;
         payoutDeleteInProgress = true;
-        bonusState.payoutRequests = requests.filter((item) => String(item.id) !== String(requestId));
-        saveBonusState();
-        renderBonusPayoutRequestsAdmin();
-        payoutDeleteInProgress = false;
-        showToast('Pedido de saque excluído.', 'success');
+        try {
+          bonusState.payoutRequests = requests.filter((item) => String(item.id) !== String(requestId));
+          saveBonusState();
+          renderBonusPayoutRequestsAdmin();
+          showToast('Pedido de saque excluído.', 'success');
+        } finally {
+          payoutDeleteInProgress = false;
+        }
       }
 
       function deleteAllDriverBonusPayoutRequests() {
@@ -5576,11 +5579,14 @@
         }
         if (!window.confirm(`Tem certeza que deseja excluir TODOS os ${requests.length} pedidos de saque? Esta ação não poderá ser desfeita.`)) return;
         payoutDeleteInProgress = true;
-        bonusState.payoutRequests = [];
-        saveBonusState();
-        renderBonusPayoutRequestsAdmin();
-        payoutDeleteInProgress = false;
-        showToast('Todos os pedidos de saque foram excluídos.', 'success');
+        try {
+          bonusState.payoutRequests = [];
+          saveBonusState();
+          renderBonusPayoutRequestsAdmin();
+          showToast('Todos os pedidos de saque foram excluídos.', 'success');
+        } finally {
+          payoutDeleteInProgress = false;
+        }
       }
 
       function renderBonusPayoutRequestsAdmin() {
@@ -6021,9 +6027,12 @@
         openResetBonusModal,
         exportBonusSummaryCsv,
         renderBonusAdminSection,
+        renderBonusPayoutRequestsAdmin,
         renderDriverBonusCard,
         requestDriverBonusPayout,
         updateDriverBonusPayoutRequest,
+        deleteDriverBonusPayoutRequest,
+        deleteAllDriverBonusPayoutRequests,
         closeDriverBonusPayoutPixModal,
         submitDriverBonusPayout
       };
@@ -11028,6 +11037,9 @@ return {
       exportBonusHistoryCsv,
       requestDriverBonusPayout,
       updateDriverBonusPayoutRequest,
+      deleteDriverBonusPayoutRequest,
+      deleteAllDriverBonusPayoutRequests,
+      renderBonusPayoutRequestsAdmin,
       closeDriverBonusPayoutPixModal,
       submitDriverBonusPayout
     } = ZippeDriverBonusModule;
