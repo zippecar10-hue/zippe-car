@@ -2837,6 +2837,7 @@
       let applyingRemote = false;
       const pending = new Map();
       const timers = new Map();
+      const saveQueues = new Map();
       function notify(message) {
         const el = document.getElementById('toastContainer');
         if (el) { const item = document.createElement('div'); item.className = 'rounded-xl bg-slate-900 text-white px-4 py-3 text-xs font-bold shadow-lg'; item.textContent = message; el.appendChild(item); setTimeout(() => item.remove(), 4500); }
@@ -2892,20 +2893,43 @@
         if (error) throw error;
         return data === true;
       }
+      function persistModule(moduleName, value) {
+        const previous = saveQueues.get(moduleName) || Promise.resolve();
+        const next = previous.catch(() => {}).then(async () => {
+          if (!ready || applyingRemote || !client) throw new Error('Sincronização ainda não está pronta. Entre novamente no painel administrativo.');
+          const { error } = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: value });
+          if (error) throw error;
+          return true;
+        });
+        saveQueues.set(moduleName, next);
+        return next;
+      }
       async function save(moduleName, value) {
-        if (!ready || applyingRemote || !client) return;
+        if (!ready || applyingRemote || !client) return false;
         pending.set(moduleName, value);
         clearTimeout(timers.get(moduleName));
-        timers.set(moduleName, setTimeout(async () => {
+        timers.set(moduleName, setTimeout(() => {
           const latest = pending.get(moduleName);
-          try {
-            const { error } = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: latest });
-            if (error) throw error;
-          } catch (error) {
+          persistModule(moduleName, latest).catch((error) => {
             console.error('Falha ao salvar no Supabase:', moduleName, error);
             notify('Não foi possível salvar na nuvem. Confira a conexão e entre novamente.');
-          }
+          });
         }, 450));
+        return true;
+      }
+      async function saveNow(moduleName, value) {
+        if (!ready || applyingRemote || !client) throw new Error('Supabase não está conectado ao painel administrativo. Entre novamente antes de importar as corridas.');
+        clearTimeout(timers.get(moduleName));
+        timers.delete(moduleName);
+        pending.set(moduleName, value);
+        try {
+          await persistModule(moduleName, value);
+          return true;
+        } catch (error) {
+          console.error('Falha ao atualizar módulo no Supabase:', moduleName, error);
+          notify(`Falha ao atualizar ${moduleName} no Supabase: ${error.message || error}`);
+          throw error;
+        }
       }
       async function lookupDriver(token) {
         if (!client) return null;
@@ -2919,7 +2943,7 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, lookupDriver, lookupPassenger, verifyAdminPin, changeAdminPin, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, lookupDriver, lookupPassenger, verifyAdminPin, changeAdminPin, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -5034,6 +5058,7 @@
         });
         saveBonusState();
         renderBonusAdminSection();
+        return ZippeCloudSync.saveNow('driver_bonus', bonusState);
       }
 
       function handleAddBonusCampaign(event) {
@@ -8373,9 +8398,6 @@ return {
         });
         if (changed > 0) {
           savePassengerState();
-          // Publica apenas totais por motorista/campanha no módulo já consultado
-          // pelo link individual; não envia o ledger completo de passageiros.
-          ZippeDriverBonusModule.syncPublicRideCounts();
         }
         return changed;
       }
@@ -8395,7 +8417,7 @@ return {
           () => {
             passengerState.driverRideLedger = [];
             savePassengerState();
-            ZippeDriverBonusModule.syncPublicRideCounts();
+            ZippeDriverBonusModule.syncPublicRideCounts().catch((error) => console.error('Falha ao sincronizar exclusão de corridas:', error));
             ZippeDriverBonusModule.renderBonusAdminSection();
             const activeToken = ZippeFleetModule.getActiveDriverToken();
             if (activeToken) ZippeFleetModule.lookupDriverByToken(activeToken);
@@ -9669,10 +9691,18 @@ return {
         showToast(`${createdCount} passageiro(s) cadastrado(s)! Agora clique em "Processar Relatório & Creditar Pontos".`);
       }
 
-      function processPassengerRidesReport() {
+      async function processPassengerRidesReport() {
         const raw = getElementSafe('paxRidesRawTextarea')?.value || '';
         const parsedRows = parsePassengerRidesReportText(raw);
         const driverRidesAdded = recordDriverRidesFromReport(parsedRows);
+        if (driverRidesAdded > 0) {
+          try {
+            await ZippeDriverBonusModule.syncPublicRideCounts();
+          } catch (error) {
+            showToast('As corridas foram reconhecidas, mas não foi possível confirmar a atualização no Supabase. Confira a conexão e tente novamente.', 'error');
+            return;
+          }
+        }
         const eligibleRows = parsedRows.filter((r) => r.eligibility === 'eligible' && r.registeredPax);
 
         if (typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
