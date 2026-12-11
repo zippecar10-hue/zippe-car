@@ -2895,7 +2895,7 @@
           for (const moduleName of MODULES) {
             const { data, error } = await client.rpc('zippe_admin_load_state', { p_module: moduleName });
             if (error) throw error;
-            if (data && Object.keys(data).length) handlers[moduleName](data);
+            handlers[moduleName](data && typeof data === 'object' ? data : {});
           }
           ready = true;
           return true;
@@ -2933,12 +2933,30 @@
         return data;
       }
       async function lookupPassenger(query) {
-        if (!client) return null;
+        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
         const { data, error } = await client.rpc('zippe_public_passenger_lookup', { p_query: query });
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, lookupDriver, submitDriverPayout, lookupPassenger, get ready() { return ready; } };
+      async function registerPassenger(name, phone) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
+        const { data, error } = await client.rpc('zippe_public_passenger_register', {
+          p_name: String(name || '').trim(),
+          p_phone: String(phone || '').trim()
+        });
+        if (error) throw error;
+        return data;
+      }
+      async function redeemPassenger(token, rewardId) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
+        const { data, error } = await client.rpc('zippe_public_passenger_redeem', {
+          p_token: String(token || '').trim().toUpperCase(),
+          p_reward_id: String(rewardId || '')
+        });
+        if (error) throw error;
+        return data;
+      }
+      return { initializeAdmin, save, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -3392,22 +3410,6 @@
 
       function loadFleetState() {
         if (memoryState) return memoryState;
-        try {
-          const raw = window.localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.drivers)) {
-              memoryState = {
-                meta14Percent: Number(parsed.meta14Percent) || 25,
-                meta13Percent: Number(parsed.meta13Percent) || 30,
-                maxDropTolerancePercent: Number(parsed.maxDropTolerancePercent) || 25,
-                officialPortalUrl: String(parsed.officialPortalUrl || ''),
-                drivers: parsed.drivers
-              };
-              return memoryState;
-            }
-          }
-        } catch (e) {}
         memoryState = createDefaultFleetState();
         return memoryState;
       }
@@ -3416,10 +3418,7 @@
 
       function saveState(target = fleetState) {
         memoryState = target;
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(target));
-          ZippeCloudSync.save('fleet', target);
-        } catch (e) {}
+        ZippeCloudSync.save('fleet', target);
       }
 
       function hydrateRemoteState(data) {
@@ -4836,43 +4835,13 @@
 
       function loadBonusState() {
         if (memoryBonusState) return memoryBonusState;
-        let raw = null;
-        try {
-          raw = window.localStorage.getItem(BONUS_STORAGE_KEY);
-        } catch (e) {}
-
-        if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.campaigns)) {
-              memoryBonusState = {
-                campaigns: parsed.campaigns.map((c) => ({
-                  ...c,
-                  startDate: String(c.startDate || ''),
-                  endDate: String(c.endDate || ''),
-                  targetMode: c.targetMode === 'selected' ? 'selected' : 'all',
-                  targetDriverIds: Array.isArray(c.targetDriverIds) ? c.targetDriverIds : []
-                })),
-                driverExtras: parsed.driverExtras && typeof parsed.driverExtras === 'object' ? parsed.driverExtras : {},
-                bonusHistory: Array.isArray(parsed.bonusHistory) ? parsed.bonusHistory : [],
-                payoutRequests: Array.isArray(parsed.payoutRequests) ? parsed.payoutRequests : []
-              };
-              return memoryBonusState;
-            }
-          } catch (e) {}
-        }
-
         memoryBonusState = createDefaultBonusState();
-        saveBonusState(memoryBonusState);
         return memoryBonusState;
       }
 
       function saveBonusState(target = bonusState) {
         memoryBonusState = target;
-        try {
-          window.localStorage.setItem(BONUS_STORAGE_KEY, JSON.stringify(target));
-          ZippeCloudSync.save('driver_bonus', target);
-        } catch (e) {}
+        ZippeCloudSync.save('driver_bonus', target);
       }
 
       let bonusState = loadBonusState();
@@ -6055,35 +6024,13 @@
 
       function loadAnnualState() {
         if (memoryAnnualState) return memoryAnnualState;
-        try {
-          const raw = window.localStorage.getItem(ANNUAL_STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.years && typeof parsed.years === 'object') {
-              memoryAnnualState = {
-                selectedYear: String(parsed.selectedYear || '2026'),
-                years: parsed.years,
-                hourlyStats: parsed.hourlyStats && typeof parsed.hourlyStats === 'object' ? parsed.hourlyStats : {},
-                demandSlots: Array.isArray(parsed.demandSlots) ? parsed.demandSlots : [],
-                demandCalculationSummary: String(parsed.demandCalculationSummary || ''),
-                companyFinance: parsed.companyFinance && typeof parsed.companyFinance === 'object' ? parsed.companyFinance : {}
-              };
-              return memoryAnnualState;
-            }
-          }
-        } catch (e) {}
-
         memoryAnnualState = createDefaultAnnualState();
-        saveAnnualState(memoryAnnualState);
         return memoryAnnualState;
       }
 
       function saveAnnualState(target = annualState) {
         memoryAnnualState = target;
-        try {
-          window.localStorage.setItem(ANNUAL_STORAGE_KEY, JSON.stringify(target));
-          ZippeCloudSync.save('annual_analytics', target);
-        } catch (e) {}
+        ZippeCloudSync.save('annual_analytics', target);
       }
 
       let annualState = loadAnnualState();
@@ -8002,41 +7949,7 @@ return {
 
       function loadPassengerState() {
         if (memoryPassengerState) return memoryPassengerState;
-        try {
-          const raw = window.localStorage.getItem(PASSENGER_STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.passengers)) {
-              const def = createDefaultPassengerState();
-              memoryPassengerState = {
-                officialAppUrl: String(parsed.officialAppUrl || def.officialAppUrl),
-                welcomePoints: Number(parsed.welcomePoints ?? def.welcomePoints),
-                pointValidityDays: [30, 60, 90].includes(Number(parsed.pointValidityDays)) ? Number(parsed.pointValidityDays) : def.pointValidityDays,
-                calcMode: parsed.calcMode === 'tiers' ? 'tiers' : 'repasse',
-                repasseMarginPct: Number(parsed.repasseMarginPct ?? def.repasseMarginPct),
-                minNetProfitPct: Number(parsed.minNetProfitPct ?? def.minNetProfitPct),
-                pointValueBrl: Number(parsed.pointValueBrl ?? def.pointValueBrl),
-                repasseMultiplier: Number(parsed.repasseMultiplier ?? def.repasseMultiplier),
-                valueTiers: Array.isArray(parsed.valueTiers) && parsed.valueTiers.length > 0 ? parsed.valueTiers : def.valueTiers,
-                participationRules: String(parsed.participationRules || def.participationRules),
-                processedRideIds: Array.isArray(parsed.processedRideIds) ? parsed.processedRideIds : [],
-                driverRideLedger: Array.isArray(parsed.driverRideLedger) ? parsed.driverRideLedger : [],
-                rewards: Array.isArray(parsed.rewards)
-                  ? parsed.rewards.map((r) => ({
-                      ...r,
-                      benefitBrl: Number(r.benefitBrl || round2(Number(r.cost || 100) * 0.03))
-                    }))
-                  : def.rewards,
-                redemptionRequests: Array.isArray(parsed.redemptionRequests) ? parsed.redemptionRequests : [],
-                passengers: parsed.passengers
-              };
-              return memoryPassengerState;
-            }
-          }
-        } catch (e) {}
-
         memoryPassengerState = createDefaultPassengerState();
-        savePassengerState(memoryPassengerState);
         return memoryPassengerState;
       }
 
@@ -8196,10 +8109,7 @@ return {
 
       function savePassengerState(target = passengerState) {
         memoryPassengerState = target;
-        try {
-          window.localStorage.setItem(PASSENGER_STORAGE_KEY, JSON.stringify(target));
-          ZippeCloudSync.save('passenger_loyalty', target);
-        } catch (e) {}
+        ZippeCloudSync.save('passenger_loyalty', target);
       }
 
       function normalizeLedgerDriverName(value) {
@@ -10008,7 +9918,7 @@ return {
         if (errBox) errBox.classList.add('hidden');
       }
 
-      function handlePassengerRegister(event) {
+      async function handlePassengerRegister(event) {
         event.preventDefault();
         const name = String(getElementSafe('paxRegNameInput')?.value || '').trim();
         const phoneRaw = String(getElementSafe('paxRegPhoneInput')?.value || '').trim();
@@ -10023,54 +9933,38 @@ return {
           return;
         }
 
-        const existingByPhone = passengerState.passengers.find(
-          (p) => normalizePhoneDigits(p.phone) === phoneDigits
-        );
-
-        if (existingByPhone) {
-          if (regErrorBox) {
-            regErrorBox.textContent = `⚠️ O número ${formatBrPhoneDisplay(phoneDigits)} já está sendo usado por outro cadastro! Você não consegue criar o cadastro enquanto não colocar um número novo (ou consulte sua conta existente ao lado).`;
-            regErrorBox.classList.remove('hidden');
+        try {
+          const remote = await ZippeCloudSync.registerPassenger(name, phoneRaw);
+          if (!remote || !remote.passenger) throw new Error('O Supabase não confirmou o cadastro. Tente novamente.');
+          const defaults = createDefaultPassengerState();
+          const settings = remote.settings || {};
+          hydrateRemoteState({
+            ...defaults,
+            ...settings,
+            passengers: [remote.passenger],
+            rewards: Array.isArray(settings.rewards) ? settings.rewards : defaults.rewards,
+            redemptionRequests: []
+          });
+          activePassengerToken = remote.passenger.token;
+          setValueSafe('paxRegNameInput', '');
+          setValueSafe('paxRegPhoneInput', '');
+          renderPassengerAdminSection();
+          renderPassengerPublicView();
+          showToast(`Cadastro concluído! +${Number(remote.passenger.points || 0)} pts creditados. Confira abaixo as regras e o link do aplicativo!`);
+        } catch (error) {
+          console.error('Falha ao cadastrar passageiro no Supabase:', error);
+          const message = String(error?.message || '');
+          if (/telefone.*cadastrad|já.*cadastrad|duplicate/i.test(message)) {
+            if (regErrorBox) {
+              regErrorBox.textContent = `⚠️ O número ${formatBrPhoneDisplay(phoneDigits)} já está sendo usado por outro cadastro! Consulte sua conta existente ao lado.`;
+              regErrorBox.classList.remove('hidden');
+            }
+            if (phoneInput) { phoneInput.focus(); phoneInput.select(); }
+            showToast('Este número já está em uso! Consulte sua conta existente.', 'error');
+          } else {
+            showToast(`Não foi possível concluir o cadastro na nuvem: ${message || 'verifique sua conexão e tente novamente.'}`, 'error');
           }
-          if (phoneInput) {
-            phoneInput.focus();
-            phoneInput.select();
-          }
-          showToast('Este número já está em uso! Informe um número novo para cadastrar.', 'error');
-          return;
         }
-
-        const welcomePts = Number(passengerState.welcomePoints ?? 15);
-        const token = computePassengerToken(phoneDigits, passengerState.passengers);
-        const nowStr = new Date().toLocaleDateString('pt-BR');
-
-        const newPax = {
-          id: `pax-${Date.now()}`,
-          name,
-          phone: formatBrPhoneDisplay(phoneDigits),
-          token,
-          welcomeBonusGranted: true,
-          points: welcomePts,
-          pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: addDaysIso(getTodayIsoLocal(), getPassengerPointValidityDays()), validityDays: getPassengerPointValidityDays(), source: 'Bônus de 1º cadastro' }] : [],
-          ridesCount: 0,
-          totalSpent: 0,
-          vouchers: [],
-          history:
-            welcomePts > 0
-              ? [{ date: nowStr, label: 'Bônus Único de 1º Cadastro', delta: `+${welcomePts} pts` }]
-              : []
-        };
-
-        passengerState.passengers.unshift(newPax);
-        savePassengerState();
-        activePassengerToken = token;
-
-        setValueSafe('paxRegNameInput', '');
-        setValueSafe('paxRegPhoneInput', '');
-
-        renderPassengerAdminSection();
-        renderPassengerPublicView();
-        showToast(`Cadastro concluído! +${welcomePts} pts creditados. Confira abaixo as regras e o link do aplicativo!`);
       }
 
       async function handlePassengerLogin(event) {
@@ -10121,7 +10015,7 @@ return {
         renderPassengerPublicView();
       }
 
-      function redeemPassengerReward(rewardId) {
+      async function redeemPassengerReward(rewardId) {
         if (!activePassengerToken) return;
         const pax = passengerState.passengers.find((p) => p.token === activePassengerToken);
         const reward = (passengerState.rewards || []).find((r) => r.id === rewardId);
@@ -10164,6 +10058,24 @@ return {
             return;
           }
         }
+
+        // O portal público solicita o resgate ao Supabase; o servidor desconta os pontos
+        // e grava o pedido de forma atômica, sem depender do armazenamento do navegador.
+        try {
+          const remote = await ZippeCloudSync.redeemPassenger(activePassengerToken, rewardId);
+          if (!remote || !remote.passenger) throw new Error('O Supabase não confirmou o resgate.');
+          passengerState.passengers = (passengerState.passengers || []).filter((p) => p.token !== activePassengerToken);
+          passengerState.passengers.push(remote.passenger);
+          passengerState.redemptionRequests = Array.isArray(remote.redemptionRequests) ? remote.redemptionRequests : passengerState.redemptionRequests;
+          memoryPassengerState = passengerState;
+          renderPassengerAdminSection();
+          renderPassengerPublicView();
+          showToast(`Pedido ${remote.voucherCode || ''} enviado para análise! O prêmio será liberado em até 24 horas.`, 'info');
+        } catch (error) {
+          console.error('Falha ao gravar resgate no Supabase:', error);
+          showToast(`Não foi possível registrar o resgate na nuvem: ${error?.message || 'tente novamente.'}`, 'error');
+        }
+        return;
 
         const now = new Date();
         const deadlineDate = new Date(now.getTime() + 24 * 60 * 60 * 1000);
