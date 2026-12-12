@@ -912,6 +912,7 @@
                       step="0.01"
                       min="1"
                       required
+                      oninput="previewDriverCampaignBudget()"
                       placeholder="Ex: 150.00"
                       class="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-3.5 py-2.5 text-xs sm:text-sm font-black text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
@@ -938,6 +939,7 @@
                     <input
                       id="bonusCampStartDateInput"
                       type="date"
+                      onchange="previewDriverCampaignBudget()"
                       class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]"
                     />
                   </div>
@@ -949,6 +951,7 @@
                     <input
                       id="bonusCampEndDateInput"
                       type="date"
+                      onchange="previewDriverCampaignBudget()"
                       class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]"
                     />
                   </div>
@@ -967,7 +970,7 @@
                     </label>
                     <select
                       id="bonusCampAudienceSelect"
-                      onchange="toggleNewCampaignDriverSelector()"
+                      onchange="toggleNewCampaignDriverSelector(); previewDriverCampaignBudget()"
                       class="rounded-xl border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-extrabold text-[#0066CC] focus:outline-none focus:ring-2 focus:ring-[#0066CC]"
                     >
                       <option value="all">Todos os motoristas ativos</option>
@@ -981,6 +984,38 @@
                     </p>
                     <div id="bonusCampDriversCheckboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-1"></div>
                   </div>
+                </div>
+
+                <!-- PRÉVIA INTELIGENTE DO ORÇAMENTO DA CAMPANHA -->
+                <div id="bonusCampBudgetPreview" class="rounded-2xl border border-blue-200 bg-white p-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-extrabold text-[#002366]">Simulador de Proteção do Orçamento</p>
+                    <span id="bonusCampBudgetStatus" class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-600">Aguardando valores</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <div class="rounded-lg bg-[#F0F5FF] p-2">
+                      <p class="text-slate-500">Motoristas contemplados</p>
+                      <p id="bonusCampBudgetDrivers" class="font-black text-[#002366]">0</p>
+                    </div>
+                    <div class="rounded-lg bg-[#F0F5FF] p-2">
+                      <p class="text-slate-500">Compromisso estimado</p>
+                      <p id="bonusCampBudgetRequested" class="font-black text-[#002366]">R$ 0,00</p>
+                    </div>
+                    <div class="rounded-lg bg-blue-50 p-2">
+                      <p class="text-slate-500">Saldo seguro disponível</p>
+                      <p id="bonusCampBudgetAvailable" class="font-black text-blue-800">R$ 0,00</p>
+                    </div>
+                    <div class="rounded-lg bg-emerald-50 p-2">
+                      <p class="text-slate-500">Prêmio máximo por motorista</p>
+                      <p id="bonusCampBudgetMaxReward" class="font-black text-emerald-800">R$ 0,00</p>
+                    </div>
+                  </div>
+                  <p id="bonusCampBudgetExplanation" class="text-[11px] leading-relaxed text-slate-600">
+                    Informe o prêmio, o período e o público para simular o impacto no limite compartilhado de 3%.
+                  </p>
+                  <button type="button" onclick="applySafeDriverCampaignReward()" class="w-full rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100">
+                    Ajustar prêmio ao máximo seguro
+                  </button>
                 </div>
 
                 <button
@@ -4931,6 +4966,7 @@
         } else {
           pickerBox.classList.add('hidden');
         }
+        previewDriverCampaignBudget();
       }
 
       function renderNewCampaignDriversCheckboxes() {
@@ -4953,6 +4989,7 @@
                 name="bonusNewCampDriver"
                 value="${drv.id}"
                 ${previouslyChecked.has(drv.id) ? 'checked' : ''}
+                onchange="previewDriverCampaignBudget()"
                 class="w-3.5 h-3.5 rounded border-blue-300 text-emerald-600 focus:ring-emerald-500"
               />
               <span class="truncate">${drv.name}</span>
@@ -5068,6 +5105,128 @@
         renderBonusAdminSection();
       }
 
+      function getDriverCampaignBudgetPeriods() {
+        const today = new Date();
+        const currentPeriod = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+        const startDate = String(getElementSafe('bonusCampStartDateInput')?.value || '').trim();
+        const endDate = String(getElementSafe('bonusCampEndDateInput')?.value || '').trim();
+        const firstPeriod = (startDate || endDate || `${currentPeriod}-01`).slice(0, 7);
+        const lastPeriod = (endDate || startDate || `${currentPeriod}-01`).slice(0, 7);
+        const [firstYear, firstMonth] = firstPeriod.split('-').map(Number);
+        const [lastYear, lastMonth] = lastPeriod.split('-').map(Number);
+        if (!firstYear || !firstMonth || !lastYear || !lastMonth) return [];
+        const periods = [];
+        for (
+          let cursor = new Date(firstYear, firstMonth - 1, 1),
+              finish = new Date(lastYear, lastMonth - 1, 1);
+          cursor <= finish;
+          cursor.setMonth(cursor.getMonth() + 1)
+        ) {
+          periods.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`);
+        }
+        return periods;
+      }
+
+      function previewDriverCampaignBudget() {
+        const reward = round2(Math.max(0, Number(getElementSafe('bonusCampRewardInput')?.value || 0)));
+        const targetMode = getElementSafe('bonusCampAudienceSelect')?.value === 'selected' ? 'selected' : 'all';
+        const drivers = ZippeFleetModule.getDrivers();
+        const pickerBox = getElementSafe('bonusCampDriversCheckboxes');
+        const selectedIds = targetMode === 'selected' && pickerBox
+          ? Array.from(pickerBox.querySelectorAll('input[name="bonusNewCampDriver"]:checked')).map((el) => el.value)
+          : [];
+        const eligibleCount = targetMode === 'selected' ? selectedIds.length : drivers.length;
+        const periods = getDriverCampaignBudgetPeriods();
+
+        setTextSafe('bonusCampBudgetDrivers', String(eligibleCount));
+        setTextSafe('bonusCampBudgetRequested', formatBRL(reward * eligibleCount));
+
+        const status = getElementSafe('bonusCampBudgetStatus');
+        const explanation = getElementSafe('bonusCampBudgetExplanation');
+        const availableEl = getElementSafe('bonusCampBudgetAvailable');
+        const maxRewardEl = getElementSafe('bonusCampBudgetMaxReward');
+        const applyButton = getElementSafe('bonusCampBudgetPreview')?.querySelector('button');
+
+        const showState = (label, css, message, available = 0, maxReward = 0, canApply = false) => {
+          if (status) {
+            status.textContent = label;
+            status.className = `rounded-full px-2.5 py-1 text-[10px] font-black ${css}`;
+          }
+          if (explanation) explanation.textContent = message;
+          if (availableEl) availableEl.textContent = formatBRL(available);
+          if (maxRewardEl) maxRewardEl.textContent = formatBRL(maxReward);
+          if (applyButton) applyButton.disabled = !canApply;
+        };
+
+        if (targetMode === 'selected' && eligibleCount === 0) {
+          showState('SELECIONE MOTORISTAS', 'bg-amber-100 text-amber-800', 'Marque pelo menos um motorista para calcular o compromisso desta campanha.');
+          return null;
+        }
+        if (!eligibleCount) {
+          showState('FROTA VAZIA', 'bg-rose-100 text-rose-700', 'Não há motoristas cadastrados para receber esta campanha.');
+          return null;
+        }
+        if (!periods.length) {
+          showState('PERÍODO INVÁLIDO', 'bg-rose-100 text-rose-700', 'Confira as datas de início e fim da campanha.');
+          return null;
+        }
+        // O teto seguro deve poder ser calculado mesmo antes de o usuário
+        // informar um prêmio; assim o botão de ajuste não fica bloqueado.
+        let minRemaining = Infinity;
+        let limitingPeriod = '';
+        let missingRevenuePeriod = '';
+        let limitingBudget = null;
+        for (const period of periods) {
+          const budget = ZippeAnnualAnalyticsModule.checkBonusBudgetCapacity(0, period);
+          if (!(Number(budget.revenue) > 0)) {
+            missingRevenuePeriod = period;
+            break;
+          }
+          if (Number(budget.remaining) < minRemaining) {
+            minRemaining = Number(budget.remaining);
+            limitingPeriod = period;
+            limitingBudget = budget;
+          }
+        }
+
+        if (missingRevenuePeriod) {
+          showState('SEM FATURAMENTO', 'bg-rose-100 text-rose-700',
+            `Não há faturamento real nem referência histórica para ${missingRevenuePeriod}. A campanha não pode ser liberada até lançar a base na Evolução Anual.`);
+          return null;
+        }
+
+        const safeAvailable = Math.max(0, round2(minRemaining));
+        const maxPerDriver = eligibleCount > 0 ? round2(safeAvailable / eligibleCount) : 0;
+        const requested = round2(reward * eligibleCount);
+        const hasReward = reward > 0;
+        const allowed = hasReward && minRemaining >= 0 && requested <= minRemaining;
+        const msg = !hasReward
+          ? `Há ${formatBRL(safeAvailable)} disponíveis no mês mais restritivo (${limitingPeriod}), após descontar as campanhas de motoristas e passageiros. O prêmio máximo seguro é ${formatBRL(maxPerDriver)} por motorista. Você pode clicar em “Ajustar prêmio ao máximo seguro” mesmo sem preencher o prêmio antes.`
+          : allowed
+            ? `Dentro do limite em todos os meses. No mês mais restritivo (${limitingPeriod}), o teto total disponível é ${formatBRL(safeAvailable)} para esta campanha. Os demais incentivos de motoristas e passageiros já estão descontados.`
+            : `Este prêmio comprometeria ${formatBRL(requested)} e ultrapassaria o saldo de ${formatBRL(safeAvailable)} no mês ${limitingPeriod}. O valor máximo seguro por motorista é ${formatBRL(maxPerDriver)}.`;
+        showState(
+          !hasReward ? 'PRÊMIO A CALCULAR' : allowed ? 'DENTRO DO LIMITE' : 'ACIMA DO LIMITE',
+          !hasReward ? 'bg-blue-100 text-blue-800' : allowed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700',
+          msg,
+          safeAvailable,
+          maxPerDriver,
+          maxPerDriver > 0
+        );
+        return { allowed, maxPerDriver, available: safeAvailable, eligibleCount, limitingPeriod };
+      }
+
+      function applySafeDriverCampaignReward() {
+        const result = previewDriverCampaignBudget();
+        if (!result || result.maxPerDriver <= 0) {
+          showToast('Não há saldo seguro disponível para ajustar esta campanha.', 'error');
+          return;
+        }
+        setValueSafe('bonusCampRewardInput', result.maxPerDriver.toFixed(2));
+        previewDriverCampaignBudget();
+        showToast(`Prêmio ajustado para ${formatBRL(result.maxPerDriver)} por motorista, respeitando o mês mais restritivo.`);
+      }
+
       function handleAddBonusCampaign(event) {
         event.preventDefault();
         const title = String(getElementSafe('bonusCampTitleInput')?.value || '').trim();
@@ -5145,6 +5304,7 @@
         setValueSafe('bonusCampEndDateInput', '');
         setValueSafe('bonusCampAudienceSelect', 'all');
         toggleNewCampaignDriverSelector();
+        previewDriverCampaignBudget();
 
         saveBonusState();
         renderBonusAdminSection();
@@ -6016,6 +6176,8 @@
         getMonthlyBudgetUsage,
         toggleNewCampaignDriverSelector,
         toggleCampaignDriverAssignment,
+        previewDriverCampaignBudget,
+        applySafeDriverCampaignReward,
         handleAddBonusCampaign,
         updateBonusCampaignField,
         removeBonusCampaign,
@@ -10985,6 +11147,8 @@ return {
     const {
       toggleNewCampaignDriverSelector,
       toggleCampaignDriverAssignment,
+      previewDriverCampaignBudget,
+      applySafeDriverCampaignReward,
       handleAddBonusCampaign,
       updateBonusCampaignField,
       removeBonusCampaign,
