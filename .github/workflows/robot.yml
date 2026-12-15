@@ -48,6 +48,7 @@ jobs:
           SUPABASE_EMAIL: ${{ secrets.SUPABASE_EMAIL }}
           SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
           ZIPPE_PANEL_URL: https://zippecar10-hue.github.io/zippe-car/
+          DRY_RUN: "true"
         run: python robot.py
 
       - name: Limpar arquivos temporários
