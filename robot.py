@@ -88,6 +88,20 @@ async def click_text(page, patterns, description):
 
 async def login_svrbr(page):
     await page.goto(LOGIN_URL, wait_until="domcontentloaded")
+    await page.wait_for_timeout(800)
+    log.info("Página de login SVRBR: URL=%s | título=%s", page.url, await page.title())
+    input_info = await page.locator("input").evaluate_all(
+        """els => els.map(e => ({
+            type: e.getAttribute('type'),
+            name: e.getAttribute('name'),
+            id: e.id,
+            placeholder: e.getAttribute('placeholder'),
+            visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)
+        }))"""
+    )
+    log.info("Campos encontrados na página SVRBR: %s", json.dumps(input_info, ensure_ascii=False))
+    body_preview = (await page.locator("body").inner_text())[:1200]
+    log.info("Texto inicial da página SVRBR: %s", body_preview.replace("\n", " | "))
     await fill_first(
         page,
         [
