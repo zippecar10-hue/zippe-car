@@ -1,0 +1,74 @@
+name: Zippê Car - Teste de Proxy (sem credenciais)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-proxy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Testar proxy sem acessar contas
+        env:
+          PROXY_URL: http://167.250.56.81:8080
+        run: |
+          python - <<'PY'
+          import os
+          import requests
+
+          proxy = os.environ["PROXY_URL"]
+          proxies = {"http": proxy, "https": proxy}
+          session = requests.Session()
+          session.trust_env = False
+
+          print("Teste 1: verificando IP público pelo proxy...")
+          try:
+              r = session.get(
+                  "https://ipwho.is/",
+                  proxies=proxies,
+                  timeout=15,
+                  headers={"User-Agent": "ZippeCar-Proxy-Test/1.0"},
+              )
+              print("HTTP:", r.status_code)
+              data = r.json()
+              print("IP de saída:", data.get("ip"))
+              print("País:", data.get("country"))
+              print("Código do país:", data.get("country_code"))
+              print("Cidade/região:", data.get("city"), "/", data.get("region"))
+          except Exception as e:
+              print("Falha ao consultar IP pelo proxy:", type(e).__name__, str(e)[:300])
+              raise SystemExit(1)
+
+          print("\nTeste 2: abrindo somente a página pública de login do SVRBR...")
+          try:
+              r = session.get(
+                  "https://svrbr.xyz/admin/login",
+                  proxies=proxies,
+                  timeout=20,
+                  allow_redirects=True,
+                  headers={"User-Agent": "Mozilla/5.0 (compatible; ZippeCar-Proxy-Test/1.0)"},
+              )
+              print("HTTP:", r.status_code)
+              print("URL final:", r.url)
+              text = requests.utils.unquote(r.text)
+              for marker in (
+                  "Confirme que é você",
+                  "Sua internet não foi reconhecida como do Brasil",
+                  "WhatsApp com DDD",
+              ):
+                  print(f"Texto '{marker}':", "SIM" if marker.lower() in text.lower() else "não encontrado")
+              print("Tamanho da página:", len(r.text), "bytes")
+          except Exception as e:
+              print("Falha ao abrir página pública do SVRBR:", type(e).__name__, str(e)[:300])
+              raise SystemExit(1)
+
+          print("\nTeste concluído. Nenhum usuário, senha ou WhatsApp foi enviado.")
+          PY
