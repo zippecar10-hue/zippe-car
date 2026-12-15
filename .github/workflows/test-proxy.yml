@@ -21,7 +21,7 @@ jobs:
 
       - name: Testar proxy sem acessar contas
         env:
-          PROXY_URL: http://167.250.56.81:8080
+          PROXY_URL: http://45.175.144.79:4080
         run: |
           python - <<'PY'
           import os
