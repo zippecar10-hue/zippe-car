@@ -296,20 +296,20 @@ async def main():
             await download_driver_csv(source_page, current_start, current_end, driver_current_file)
             await download_passenger_csv(source_page, current_start, current_end, passenger_file)
 
+            panel_page = await context.new_page()
+            await login_panel_supabase(panel_page)
+            await unlock_panel_admin(panel_page)
+
             if os.getenv("DRY_RUN", "true").strip().lower() not in ("0", "false", "no"):
                 log.info(
-                    "DRY_RUN ativo: downloads validados (motoristas=%s bytes; passageiros=%s bytes). "
-                    "Nenhum importador foi acionado.",
+                    "DRY_RUN ativo: downloads e acesso ao painel validados "
+                    "(motoristas=%s bytes; passageiros=%s bytes). Nenhum importador foi acionado.",
                     driver_current_file.stat().st_size,
                     passenger_file.stat().st_size,
                 )
                 if run_base:
                     log.info("O CSV de mês anterior também foi baixado para a primeira base mensal.")
             else:
-                panel_page = await context.new_page()
-                await login_panel_supabase(panel_page)
-                await unlock_panel_admin(panel_page)
-
                 if run_base:
                     await import_driver_csv(panel_page, driver_previous_file, "previous")
                 await import_driver_csv(panel_page, driver_current_file, "current")
