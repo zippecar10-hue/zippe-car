@@ -58,8 +58,10 @@
     /* Menus públicos: cada link mostra somente sua própria área. */
     html.zippe-driver-access #tabBtnAdmin,
     html.zippe-driver-access #tabBtnPassenger,
+    html.zippe-driver-access #tabBtnRobot,
     html.zippe-passenger-access #tabBtnAdmin,
-    html.zippe-passenger-access #tabBtnDriver { display: none !important; }
+    html.zippe-passenger-access #tabBtnDriver,
+    html.zippe-passenger-access #tabBtnRobot { display: none !important; }
     html.zippe-driver-access #mainViewTabs,
     html.zippe-passenger-access #mainViewTabs {
       display: grid !important;
@@ -125,8 +127,8 @@
         </a>
       </div>
 
-      <!-- Alternador de Visão: Painel Admin vs Área do Motorista vs Área do Passageiro -->
-      <nav id="mainViewTabs" class="grid grid-cols-1 sm:grid-cols-3 bg-[#F0F5FF] p-1.5 rounded-2xl border border-blue-200/80 gap-1.5">
+      <!-- Alternador de Visão: áreas administrativas e públicas -->
+      <nav id="mainViewTabs" class="grid grid-cols-1 sm:grid-cols-4 bg-[#F0F5FF] p-1.5 rounded-2xl border border-blue-200/80 gap-1.5">
         <button
           id="tabBtnAdmin"
           type="button"
@@ -161,6 +163,14 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
           </svg>
           <span>Área do Passageiro (Bônus &amp; Pontos)</span>
+        </button>
+
+        <button id="tabBtnRobot" type="button" onclick="switchView('robot')"
+          class="flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-[#002366] hover:bg-white/80 cursor-pointer">
+          <svg class="w-4 h-4 shrink-0 text-[#0066CC]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="7" width="14" height="13" rx="3"/><path stroke-linecap="round" d="M12 3v4M9 12h.01M15 12h.01M9 16h6M3 11v5M21 11v5"/>
+          </svg>
+          <span>Área do Robô</span>
         </button>
       </nav>
     </div>
@@ -2762,6 +2772,40 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISÃO 4: MONITORAMENTO DO ROBÔ -->
+    <section id="robotView" class="hidden max-w-6xl mx-auto space-y-6">
+      <div class="bg-white rounded-3xl border border-blue-100 shadow-md overflow-hidden">
+        <div class="bg-gradient-to-r from-[#002366] to-[#0066CC] text-white p-6 sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-widest text-blue-100">Zippê Car • Automação</p>
+              <h1 class="text-2xl sm:text-3xl font-black mt-1">Monitoramento do Robô</h1>
+              <p class="text-sm text-blue-100 mt-2">Acompanhe as execuções e a importação dos relatórios.</p>
+            </div>
+            <span id="robotConnectionBadge" class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold"><span class="w-2 h-2 rounded-full bg-amber-300"></span> Aguardando conexão</span>
+          </div>
+        </div>
+        <div class="p-5 sm:p-7 space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Status do robô</p><p id="robotStatusValue" class="text-lg font-black text-[#002366] mt-1">Aguardando primeira execução</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1">Ainda não registrada</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-[#002366] mt-1">Aguardando arquivo</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1">Aguardando arquivo</p></div>
+          </div>
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+            <div class="flex items-start gap-3"><svg class="w-5 h-5 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>
+              <div><p class="font-extrabold text-amber-900 text-sm">Monitoramento aguardando integração</p><p class="text-xs sm:text-sm text-amber-800 mt-1">A área visual está criada. Para exibir horários, arquivos baixados, quantidade de registros e erros reais, o GitHub Actions ainda precisa enviar os registros de cada execução para esta tela. O robô continuará sem gravar diretamente no Supabase.</p></div>
+            </div>
+          </div>
+          <div class="border border-blue-100 rounded-2xl overflow-hidden">
+            <div class="bg-slate-50 px-4 py-3 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2"><h2 class="font-extrabold text-[#002366]">Histórico de atividades</h2><span class="text-[11px] font-semibold text-slate-500">Registros serão exibidos após a integração</span></div>
+            <div id="robotActivityLog" class="p-6 text-center text-sm text-slate-500">Nenhuma execução recebida ainda.</div>
+          </div>
+          <p class="text-[11px] text-slate-400">Acesso restrito à sessão administrativa. Esta tela não altera nem substitui os importadores atuais.</p>
         </div>
       </div>
     </section>
@@ -11300,13 +11344,19 @@ return {
       const isDriverPublicLink = !isPassengerPublicLink && Boolean(accessParams.get('token'));
       if (isDriverPublicLink && viewName !== 'driver') return;
       if (isPassengerPublicLink && viewName !== 'passenger') return;
+      if (viewName === 'robot' && !isAdminSessionUnlocked()) {
+        viewName = 'admin';
+        showToast('Informe o PIN administrativo para acessar o monitoramento.', 'info');
+      }
 
       const adminView = getElementSafe('adminView');
       const driverView = getElementSafe('driverView');
       const passengerView = getElementSafe('passengerView');
+      const robotView = getElementSafe('robotView');
       const tabAdmin = getElementSafe('tabBtnAdmin');
       const tabDriver = getElementSafe('tabBtnDriver');
       const tabPassenger = getElementSafe('tabBtnPassenger');
+      const tabRobot = getElementSafe('tabBtnRobot');
 
       const activeTabClass =
         'flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all bg-[#002366] text-white shadow-sm cursor-pointer';
@@ -11325,10 +11375,15 @@ return {
         passengerView.classList.add('hidden');
         passengerView.style.display = 'none';
       }
+      if (robotView) {
+        robotView.classList.add('hidden');
+        robotView.style.display = 'none';
+      }
 
       if (tabAdmin) tabAdmin.className = inactiveTabClass;
       if (tabDriver) tabDriver.className = inactiveTabClass;
       if (tabPassenger) tabPassenger.className = inactiveTabClass;
+      if (tabRobot) tabRobot.className = inactiveTabClass;
 
       if (viewName === 'driver') {
         if (driverView) {
@@ -11347,6 +11402,12 @@ return {
         }
         if (tabPassenger) tabPassenger.className = activeTabClass;
         ZippePassengerLoyaltyModule.renderPassengerPublicView();
+      } else if (viewName === 'robot') {
+        if (robotView) {
+          robotView.classList.remove('hidden');
+          robotView.style.display = '';
+        }
+        if (tabRobot) tabRobot.className = activeTabClass;
       } else {
         if (adminView) {
           adminView.classList.remove('hidden');
