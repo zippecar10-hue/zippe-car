@@ -2776,36 +2776,83 @@
       </div>
     </section>
 
-    <!-- VISÃO 4: MONITORAMENTO DO ROBÔ -->
+    <!-- VISÃO 4: ÁREA DE CONFIGURAÇÃO E MONITORAMENTO DO ROBÔ -->
     <section id="robotView" class="hidden max-w-6xl mx-auto space-y-6">
       <div class="bg-white rounded-3xl border border-blue-100 shadow-md overflow-hidden">
         <div class="bg-gradient-to-r from-[#002366] to-[#0066CC] text-white p-6 sm:p-8">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p class="text-xs font-bold uppercase tracking-widest text-blue-100">Zippê Car • Automação</p>
-              <h1 class="text-2xl sm:text-3xl font-black mt-1">Monitoramento do Robô</h1>
-              <p class="text-sm text-blue-100 mt-2">Acompanhe as execuções e a importação dos relatórios.</p>
+              <h1 class="text-2xl sm:text-3xl font-black mt-1">Área do Robô</h1>
+              <p class="text-sm text-blue-100 mt-2">Configure a frequência e acompanhe a automação dos relatórios.</p>
             </div>
-            <span id="robotConnectionBadge" class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold"><span class="w-2 h-2 rounded-full bg-amber-300"></span> Aguardando conexão</span>
+            <span id="robotConnectionBadge" class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold"><span class="w-2 h-2 rounded-full bg-amber-300"></span> Robô ainda não criado</span>
           </div>
         </div>
+
         <div class="p-5 sm:p-7 space-y-6">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Status do robô</p><p id="robotStatusValue" class="text-lg font-black text-[#002366] mt-1">Aguardando primeira execução</p></div>
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1">Ainda não registrada</p></div>
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-[#002366] mt-1">Aguardando arquivo</p></div>
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1">Aguardando arquivo</p></div>
-          </div>
-          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
-            <div class="flex items-start gap-3"><svg class="w-5 h-5 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>
-              <div><p class="font-extrabold text-amber-900 text-sm">Monitoramento aguardando integração</p><p class="text-xs sm:text-sm text-amber-800 mt-1">A área visual está criada. Para exibir horários, arquivos baixados, quantidade de registros e erros reais, o GitHub Actions ainda precisa enviar os registros de cada execução para esta tela. O robô continuará sem gravar diretamente no Supabase.</p></div>
+          <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-black text-[#002366]">Configuração do intervalo</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">Escolha de quanto em quanto tempo o robô deverá verificar e importar os relatórios.</p>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+              <div>
+                <label for="robotIntervalSelect" class="block text-xs font-bold text-slate-700 mb-1.5">Executar a cada</label>
+                <select id="robotIntervalSelect" onchange="handleRobotIntervalChange()" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-3 text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-blue-300">
+                  <option value="1">1 hora</option>
+                  <option value="2">2 horas</option>
+                  <option value="3" selected>3 horas</option>
+                  <option value="4">4 horas</option>
+                  <option value="6">6 horas</option>
+                  <option value="12">12 horas</option>
+                  <option value="24">24 horas</option>
+                  <option value="custom">Personalizado</option>
+                </select>
+              </div>
+              <div id="robotCustomIntervalWrap" class="hidden">
+                <label for="robotCustomInterval" class="block text-xs font-bold text-slate-700 mb-1.5">Intervalo personalizado (horas)</label>
+                <input id="robotCustomInterval" type="number" min="1" max="24" step="1" value="3" class="w-full rounded-xl border border-blue-200 px-3 py-3 text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-blue-300" placeholder="De 1 a 24 horas">
+              </div>
+              <button type="button" onclick="saveRobotSettings()" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-5 py-3 text-sm font-extrabold transition-colors">Salvar intervalo</button>
+            </div>
+            <p id="robotSettingsFeedback" class="text-xs text-slate-500" aria-live="polite">Intervalo inicial: a cada 3 horas.</p>
+          </section>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Status do robô</p><p id="robotStatusValue" class="text-lg font-black text-[#002366] mt-1">Aguardando construção</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1">Ainda não existe</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-[#002366] mt-1">Aguardando robô</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1">Aguardando robô</p></div>
           </div>
+
+          <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+            <div class="flex items-start gap-3">
+              <svg class="w-5 h-5 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>
+              <div>
+                <p class="font-extrabold text-amber-900 text-sm">Configuração preparada — automação ainda não conectada</p>
+                <p class="text-xs sm:text-sm text-amber-800 mt-1">O intervalo escolhido fica salvo neste navegador nesta primeira etapa. Para controlar execuções reais, pausar o robô e executar manualmente, ainda vamos criar o robô e conectar esta área ao GitHub Actions. Nenhuma execução será simulada.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="border border-blue-100 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 class="font-extrabold text-[#002366]">Controles da automação</h2><p class="text-xs text-slate-500 mt-1">Serão habilitados quando o robô estiver integrado.</p></div>
+              <span class="text-[11px] font-bold rounded-full bg-slate-100 text-slate-500 px-3 py-1">Aguardando integração</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" disabled title="Disponível após a criação do robô" class="rounded-xl bg-slate-100 text-slate-400 px-4 py-2.5 text-xs font-extrabold cursor-not-allowed">Pausar automação</button>
+              <button type="button" disabled title="Disponível após a criação do robô" class="rounded-xl bg-slate-100 text-slate-400 px-4 py-2.5 text-xs font-extrabold cursor-not-allowed">Retomar automação</button>
+              <button type="button" disabled title="Disponível após a criação do robô" class="rounded-xl bg-slate-100 text-slate-400 px-4 py-2.5 text-xs font-extrabold cursor-not-allowed">Executar agora</button>
+            </div>
+          </section>
+
           <div class="border border-blue-100 rounded-2xl overflow-hidden">
-            <div class="bg-slate-50 px-4 py-3 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2"><h2 class="font-extrabold text-[#002366]">Histórico de atividades</h2><span class="text-[11px] font-semibold text-slate-500">Registros serão exibidos após a integração</span></div>
-            <div id="robotActivityLog" class="p-6 text-center text-sm text-slate-500">Nenhuma execução recebida ainda.</div>
+            <div class="bg-slate-50 px-4 py-3 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2"><h2 class="font-extrabold text-[#002366]">Histórico de atividades</h2><span class="text-[11px] font-semibold text-slate-500">Aguardando as primeiras execuções</span></div>
+            <div id="robotActivityLog" class="p-6 text-center text-sm text-slate-500">O histórico aparecerá aqui quando o robô for conectado.</div>
           </div>
-          <p class="text-[11px] text-slate-400">Acesso restrito à sessão administrativa. Esta tela não altera nem substitui os importadores atuais.</p>
+          <p class="text-[11px] text-slate-400">Acesso restrito à sessão administrativa. O robô utilizará os importadores existentes no painel. Os dados das corridas não serão enviados ao Supabase.</p>
         </div>
       </div>
     </section>
@@ -11337,6 +11384,72 @@ return {
       }
     }
 
+    // =====================================================================
+    // CONFIGURAÇÃO INICIAL DA ÁREA DO ROBÔ
+    // Nesta etapa, o intervalo é salvo localmente. A integração real com
+    // GitHub Actions será conectada quando o robô for construído.
+    // =====================================================================
+    const ZippeRobotPanel = (() => {
+      const STORAGE_KEY = 'zippe_car_robot_settings_v1';
+      const DEFAULT_SETTINGS = { intervalHours: 3 };
+      function readSettings() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_SETTINGS };
+          const parsed = JSON.parse(raw);
+          const hours = Number(parsed.intervalHours);
+          return { intervalHours: Number.isInteger(hours) && hours >= 1 && hours <= 24 ? hours : 3 };
+        } catch (error) {
+          return { ...DEFAULT_SETTINGS };
+        }
+      }
+      function render() {
+        const settings = readSettings();
+        const select = getElementSafe('robotIntervalSelect');
+        const customWrap = getElementSafe('robotCustomIntervalWrap');
+        const customInput = getElementSafe('robotCustomInterval');
+        if (!select) return;
+        const standard = ['1', '2', '3', '4', '6', '12', '24'];
+        if (standard.includes(String(settings.intervalHours))) {
+          select.value = String(settings.intervalHours);
+          if (customWrap) customWrap.classList.add('hidden');
+        } else {
+          select.value = 'custom';
+          if (customWrap) customWrap.classList.remove('hidden');
+          if (customInput) customInput.value = String(settings.intervalHours);
+        }
+        const feedback = getElementSafe('robotSettingsFeedback');
+        if (feedback) feedback.textContent = `Intervalo salvo neste navegador: a cada ${settings.intervalHours} hora(s). A integração com o GitHub será ativada na próxima etapa.`;
+      }
+      function handleIntervalChange() {
+        const select = getElementSafe('robotIntervalSelect');
+        const wrap = getElementSafe('robotCustomIntervalWrap');
+        if (wrap && select) wrap.classList.toggle('hidden', select.value !== 'custom');
+      }
+      function save() {
+        const select = getElementSafe('robotIntervalSelect');
+        const customInput = getElementSafe('robotCustomInterval');
+        if (!select) return;
+        const hours = select.value === 'custom' ? Number(customInput?.value) : Number(select.value);
+        if (!Number.isInteger(hours) || hours < 1 || hours > 24) {
+          showToast('Informe um intervalo entre 1 e 24 horas.', 'error');
+          customInput?.focus();
+          return;
+        }
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ intervalHours: hours }));
+          render();
+          showToast('Intervalo salvo neste navegador. A automação real será conectada depois.', 'success');
+        } catch (error) {
+          showToast('Não foi possível salvar a configuração neste navegador.', 'error');
+        }
+      }
+      return { render, handleIntervalChange, save };
+    })();
+
+    function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
+    function saveRobotSettings() { ZippeRobotPanel.save(); }
+
     function switchView(viewName) {
       // Links públicos não podem alternar para áreas de outros perfis.
       const accessParams = new URLSearchParams(window.location.search);
@@ -11408,6 +11521,7 @@ return {
           robotView.style.display = '';
         }
         if (tabRobot) tabRobot.className = activeTabClass;
+        ZippeRobotPanel.render();
       } else {
         if (adminView) {
           adminView.classList.remove('hidden');
