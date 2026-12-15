@@ -1,6 +1,7 @@
 import asyncio
 import calendar
 import logging
+import json
 import os
 import re
 import shutil
@@ -195,6 +196,12 @@ async def login_panel_supabase(page):
         dialog_count += 1
 
     page.on("dialog", handle_dialog)
+    # O PIN do painel fica no localStorage do navegador. Como o runner é
+    # descartável, injeta o segredo antes de carregar o HTML, sem expô-lo em logs.
+    pin_json = json.dumps(os.environ["ZIPPE_ADMIN_PIN"])
+    await page.add_init_script(
+        f"localStorage.setItem('zippe_car_admin_pin_v1', {pin_json});"
+    )
     await page.goto(PANEL_URL, wait_until="domcontentloaded")
     # O painel solicita e-mail/senha do Supabase por prompt quando não há sessão.
     await page.wait_for_function(
