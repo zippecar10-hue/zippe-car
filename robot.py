@@ -231,6 +231,10 @@ async def import_driver_csv(page, file_path, period):
         "() => (document.getElementById('rawPdfTextarea')?.value || '').trim().length > 0",
         timeout=60000,
     )
+    await page.wait_for_function(
+        "() => !/0 motoristas identificados/.test(document.getElementById('pdfPreviewCount')?.textContent || '')",
+        timeout=60000,
+    )
     if period == "previous":
         await click_text(page, [r"1º salvar como mês anterior"], "Salvar como Mês Anterior (Base)")
     else:
@@ -246,6 +250,10 @@ async def import_passenger_csv(page, file_path):
     await page.locator("#paxRidesReportFileInput").set_input_files(str(file_path))
     await page.wait_for_function(
         "() => (document.getElementById('paxRidesRawTextarea')?.value || '').trim().length > 0",
+        timeout=60000,
+    )
+    await page.wait_for_function(
+        "() => !/Carregue um CSV/.test(document.getElementById('paxRidesPreviewList')?.textContent || '')",
         timeout=60000,
     )
     await click_text(page, [r"processar relatório.*creditar pontos"], "Processar Relatório & Creditar Pontos")
@@ -288,16 +296,26 @@ async def main():
             await download_driver_csv(source_page, current_start, current_end, driver_current_file)
             await download_passenger_csv(source_page, current_start, current_end, passenger_file)
 
-            panel_page = await context.new_page()
-            await login_panel_supabase(panel_page)
-            await unlock_panel_admin(panel_page)
+            if os.getenv("DRY_RUN", "true").strip().lower() not in ("0", "false", "no"):
+                log.info(
+                    "DRY_RUN ativo: downloads validados (motoristas=%s bytes; passageiros=%s bytes). "
+                    "Nenhum importador foi acionado.",
+                    driver_current_file.stat().st_size,
+                    passenger_file.stat().st_size,
+                )
+                if run_base:
+                    log.info("O CSV de mês anterior também foi baixado para a primeira base mensal.")
+            else:
+                panel_page = await context.new_page()
+                await login_panel_supabase(panel_page)
+                await unlock_panel_admin(panel_page)
 
-            if run_base:
-                await import_driver_csv(panel_page, driver_previous_file, "previous")
-            await import_driver_csv(panel_page, driver_current_file, "current")
-            await import_passenger_csv(panel_page, passenger_file)
+                if run_base:
+                    await import_driver_csv(panel_page, driver_previous_file, "previous")
+                await import_driver_csv(panel_page, driver_current_file, "current")
+                await import_passenger_csv(panel_page, passenger_file)
 
-        if run_base:
+        if run_base and os.getenv("DRY_RUN", "true").strip().lower() in ("0", "false", "no"):
             mark_base_processed()
         log.info("Execução concluída com sucesso.")
     finally:
