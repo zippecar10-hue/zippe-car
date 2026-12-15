@@ -4,8 +4,10 @@ import logging
 import os
 import re
 import shutil
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
+
 from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError
 
 BASE_URL = "https://svrbr.xyz"
@@ -13,169 +15,300 @@ LOGIN_URL = f"{BASE_URL}/admin/login.php"
 PASSENGER_URL = f"{BASE_URL}/admin/encerradas"
 DRIVER_URL = f"{BASE_URL}/admin/relatorio_viagens_v2.php"
 PANEL_URL = os.getenv("ZIPPE_PANEL_URL", "https://zippecar10-hue.github.io/zippe-car/")
+TZ = ZoneInfo("America/Sao_Paulo")
 DOWNLOAD_DIR = Path("tmp_reports")
 STATE_FILE = Path(".robot_state/processed_base_month.txt")
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("zippe-robot")
 
-def iso(d): return d.strftime("%Y-%m-%d")
+
+def today_br():
+    return datetime.now(TZ).date()
+
+
+def iso(value):
+    return value.strftime("%Y-%m-%d")
+
+
 def current_month_dates():
-    today = date.today()
+    today = today_br()
     return date(today.year, today.month, 1), today
+
+
 def previous_month_dates():
-    first = date.today().replace(day=1)
+    first = today_br().replace(day=1)
     end = first - timedelta(days=1)
     return date(end.year, end.month, 1), end
+
+
+def current_month_key():
+    return today_br().strftime("%Y-%m")
+
+
 def is_first_base_run():
-    key = date.today().strftime("%Y-%m")
-    return not STATE_FILE.exists() or STATE_FILE.read_text(encoding="utf-8").strip() != key
+    return not STATE_FILE.exists() or STATE_FILE.read_text(encoding="utf-8").strip() != current_month_key()
+
+
 def mark_base_processed():
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(date.today().strftime("%Y-%m"), encoding="utf-8")
+    STATE_FILE.write_text(current_month_key(), encoding="utf-8")
+
 
 async def fill_first(page, selectors, value, description):
     for selector in selectors:
-        loc = page.locator(selector).first
+        locator = page.locator(selector).first
         try:
-            if await loc.count() and await loc.is_visible():
-                await loc.fill(value)
+            if await locator.count() and await locator.is_visible():
+                await locator.fill(value)
                 log.info("Campo preenchido: %s", description)
                 return
         except Exception:
-            pass
+            continue
     raise RuntimeError(f"Campo de {description} não encontrado no SVRBR.")
+
 
 async def click_text(page, patterns, description):
     for pattern in patterns:
-        for loc in (page.get_by_role("button", name=re.compile(pattern, re.I)).first,
-                    page.get_by_text(re.compile(pattern, re.I), exact=True).first):
+        for locator in (
+            page.get_by_role("button", name=re.compile(pattern, re.I)).first,
+            page.get_by_role("link", name=re.compile(pattern, re.I)).first,
+            page.get_by_text(re.compile(pattern, re.I), exact=True).first,
+        ):
             try:
-                if await loc.count() and await loc.is_visible():
-                    await loc.click()
+                if await locator.count() and await locator.is_visible():
+                    await locator.click()
                     log.info("Ação executada: %s", description)
                     return
             except Exception:
-                pass
-    raise RuntimeError(f"Ação '{description}' não encontrada no SVRBR.")
+                continue
+    raise RuntimeError(f"Ação '{description}' não encontrada.")
+
 
 async def login_svrbr(page):
     await page.goto(LOGIN_URL, wait_until="domcontentloaded")
-    await fill_first(page, [
-        'input[name="username"]','input[name="usuario"]','input[name="login"]',
-        'input[id*="user" i]','input[id*="login" i]','input[type="email"]','input[type="text"]'
-    ], os.environ["ZIPCAR_USERNAME"], "usuário")
-    await fill_first(page, [
-        'input[name="password"]','input[name="senha"]','input[id*="pass" i]','input[type="password"]'
-    ], os.environ["ZIPCAR_PASSWORD"], "senha")
-    await click_text(page, [r"entrar",r"acessar",r"login"], "login")
+    await fill_first(
+        page,
+        [
+            'input[name="username"]',
+            'input[name="usuario"]',
+            'input[name="login"]',
+            'input[id*="user" i]',
+            'input[id*="login" i]',
+            'input[placeholder*="usuário" i]',
+            'input[type="email"]',
+            'input[type="text"]',
+        ],
+        os.environ["ZIPCAR_USERNAME"],
+        "usuário SVRBR",
+    )
+    await fill_first(
+        page,
+        [
+            'input[name="password"]',
+            'input[name="senha"]',
+            'input[id*="pass" i]',
+            'input[placeholder*="senha" i]',
+            'input[type="password"]',
+        ],
+        os.environ["ZIPCAR_PASSWORD"],
+        "senha SVRBR",
+    )
+    await click_text(page, [r"entrar no sistema", r"^entrar$", r"acessar", r"login"], "login SVRBR")
     await page.wait_for_load_state("domcontentloaded")
     await page.wait_for_timeout(1200)
     if "login.php" in page.url.lower():
-        raise RuntimeError("Login no SVRBR não confirmado. Confira os Secrets ZIPCAR_USERNAME e ZIPCAR_PASSWORD.")
+        raise RuntimeError("O SVRBR não confirmou o login. Confira os Secrets ZIPCAR_USERNAME e ZIPCAR_PASSWORD.")
     log.info("Login no SVRBR confirmado.")
 
-async def set_date_field(page, name, value, labels):
-    for selector in (f'input[name="{name}"]', f'input[id="{name}"]', f'input[name*="{name}" i]'):
-        loc = page.locator(selector).first
+
+async def set_date_field(page, name, value, labels, fallback_index):
+    selectors = [
+        f'input[name="{name}"]',
+        f'input[id="{name}"]',
+        f'input[name*="{name}" i]',
+        f'input[type="date"][name*="{name}" i]',
+    ]
+    for selector in selectors:
+        locator = page.locator(selector).first
         try:
-            if await loc.count() and await loc.is_visible():
-                await loc.fill(value)
+            if await locator.count() and await locator.is_visible():
+                await locator.fill(value)
                 return
         except Exception:
             pass
+
     for label in labels:
         try:
-            loc = page.get_by_label(re.compile(label, re.I)).first
-            if await loc.count() and await loc.is_visible():
-                await loc.fill(value)
+            locator = page.get_by_label(re.compile(label, re.I)).first
+            if await locator.count() and await locator.is_visible():
+                await locator.fill(value)
                 return
         except Exception:
             pass
-    raise RuntimeError(f"Campo de data '{name}' não encontrado.")
+
+    dates = page.locator('input[type="date"]:visible')
+    if await dates.count() > fallback_index:
+        await dates.nth(fallback_index).fill(value)
+        return
+    raise RuntimeError(f"Campo de data '{name}' não encontrado na página de passageiros.")
+
 
 async def download_passenger_csv(page, start, end, target):
     await page.goto(PASSENGER_URL, wait_until="domcontentloaded")
-    await set_date_field(page, "data_inicio", iso(start), [r"\bDe\b",r"data inicial"])
-    await set_date_field(page, "data_fim", iso(end), [r"\bAté\b",r"data final"])
+    await set_date_field(page, "data_inicio", iso(start), [r"data início", r"de", r"data inicial"], 0)
+    await set_date_field(page, "data_fim", iso(end), [r"data fim", r"até", r"data final"], 1)
     await click_text(page, [r"aplicar filtros"], "Aplicar filtros (passageiros)")
     await page.wait_for_load_state("domcontentloaded")
-    async with page.expect_download(timeout=60000) as info:
+    async with page.expect_download(timeout=60000) as download_info:
         await click_text(page, [r"baixar csv"], "Baixar CSV (passageiros)")
-    await (await info.value).save_as(target)
+    await (await download_info.value).save_as(target)
     log.info("CSV de passageiros baixado.")
 
+
 async def download_driver_csv(page, start, end, target):
-    await page.goto(f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}", wait_until="domcontentloaded")
-    for name, value in (("date1",iso(start)),("date2",iso(end))):
-        loc=page.locator(f'input[name="{name}"],input[id="{name}"]').first
-        try:
-            if await loc.count() and await loc.is_visible(): await loc.fill(value)
-        except Exception: pass
-    async with page.expect_download(timeout=60000) as info:
+    url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
+    await page.goto(url, wait_until="domcontentloaded")
+    # O intervalo é enviado no próprio link. Conforme orientação do operador,
+    # não clicar em Pesquisar: a única ação do relatório é Gerar.
+    async with page.expect_download(timeout=60000) as download_info:
         await click_text(page, [r"^gerar$"], "Gerar CSV (motoristas)")
-    await (await info.value).save_as(target)
+    await (await download_info.value).save_as(target)
     log.info("CSV de motoristas baixado.")
 
-async def unlock_panel_admin(page):
+
+async def login_panel_supabase(page):
+    email = os.environ["SUPABASE_EMAIL"]
+    password = os.environ["SUPABASE_PASSWORD"]
+    dialog_count = 0
+
+    async def handle_dialog(dialog):
+        nonlocal dialog_count
+        message = (dialog.message or "").lower()
+        if "e-mail de acesso ao supabase" in message or "email de acesso ao supabase" in message:
+            await dialog.accept(email)
+        elif "senha do supabase" in message:
+            await dialog.accept(password)
+        else:
+            await dialog.dismiss()
+            raise RuntimeError("O painel exibiu uma caixa de diálogo inesperada durante o login.")
+        dialog_count += 1
+
+    page.on("dialog", handle_dialog)
     await page.goto(PANEL_URL, wait_until="domcontentloaded")
+    # O painel solicita e-mail/senha do Supabase por prompt quando não há sessão.
+    await page.wait_for_function(
+        "() => Object.keys(localStorage).some((key) => key.includes('auth-token'))",
+        timeout=60000,
+    )
     await page.wait_for_timeout(2500)
-    pin=page.locator("#adminPinInput")
+    if dialog_count < 2:
+        log.info("Sessão Supabase já existente ou autenticação recuperada sem prompts.")
+    log.info("Autenticação do Supabase concluída no painel.")
+
+
+async def unlock_panel_admin(page):
+    pin = page.locator("#adminPinInput")
     if await pin.count() and await pin.is_visible():
         await pin.fill(os.environ["ZIPPE_ADMIN_PIN"])
-        await page.locator("#adminUnlockForm").evaluate("(f)=>f.requestSubmit()")
-        await page.wait_for_timeout(800)
-    await page.evaluate("()=>{if(typeof switchView==='function')switchView('admin')}")
-    await page.wait_for_timeout(700)
+        await page.locator("#adminUnlockSubmitBtn").click()
+        await page.wait_for_function(
+            "() => !document.getElementById('adminUnlockedContent')?.classList.contains('hidden')",
+            timeout=15000,
+        )
+    await page.evaluate("() => { if (typeof switchView === 'function') switchView('admin'); }")
+    await page.wait_for_timeout(1000)
     if not await page.locator("#pdfFileInput").count() or not await page.locator("#paxRidesReportFileInput").count():
-        raise RuntimeError("Importadores não encontrados; acesso administrativo ao painel não foi liberado.")
-    log.info("Painel Zippê Car aberto.")
+        raise RuntimeError("Não foi possível liberar o painel administrativo ou localizar os importadores.")
+    log.info("Painel Zippê Car autenticado e desbloqueado.")
+
 
 async def import_driver_csv(page, file_path, period):
     await page.locator("#accumulateImportCheckbox").uncheck()
+    await page.locator("#rawPdfTextarea").fill("")
     await page.locator("#pdfFileInput").set_input_files(str(file_path))
-    await page.wait_for_function("()=>(document.getElementById('rawPdfTextarea')?.value||'').length>0",timeout=60000)
-    await page.evaluate("(p)=>processParsedReport(p)",period)
-    await page.wait_for_timeout(1800)
-    log.info("Importação de motoristas concluída: %s.",period)
+    await page.wait_for_function(
+        "() => (document.getElementById('rawPdfTextarea')?.value || '').trim().length > 0",
+        timeout=60000,
+    )
+    if period == "previous":
+        await click_text(page, [r"1º salvar como mês anterior"], "Salvar como Mês Anterior (Base)")
+    else:
+        await click_text(page, [r"2º importar como mês atual"], "Importar como Mês Atual (Calcular Repasse)")
+    await page.wait_for_timeout(2200)
+    log.info("Importação do relatório de motoristas concluída: %s.", period)
+
 
 async def import_passenger_csv(page, file_path):
+    await page.locator("#adminSubTabPassengerBonusBtn").click()
+    await page.wait_for_timeout(500)
+    await page.locator("#paxRidesRawTextarea").fill("")
     await page.locator("#paxRidesReportFileInput").set_input_files(str(file_path))
-    await page.wait_for_function("()=>(document.getElementById('paxRidesRawTextarea')?.value||'').length>0",timeout=60000)
-    await page.evaluate("()=>processPassengerRidesReport()")
-    await page.wait_for_timeout(1800)
-    log.info("Processamento de passageiros concluído.")
+    await page.wait_for_function(
+        "() => (document.getElementById('paxRidesRawTextarea')?.value || '').trim().length > 0",
+        timeout=60000,
+    )
+    await click_text(page, [r"processar relatório.*creditar pontos"], "Processar Relatório & Creditar Pontos")
+    await page.wait_for_timeout(2200)
+    log.info("Importação do relatório de passageiros concluída.")
+
 
 async def main():
-    for key in ("ZIPCAR_USERNAME","ZIPCAR_PASSWORD","ZIPPE_ADMIN_PIN"):
-        if not os.getenv(key): raise RuntimeError(f"Secret obrigatório ausente: {key}")
-    DOWNLOAD_DIR.mkdir(exist_ok=True)
-    run_base=is_first_base_run()
-    cur_start,cur_end=current_month_dates()
-    pax_file=DOWNLOAD_DIR/"passageiros.csv"
-    current_file=DOWNLOAD_DIR/"motoristas_mes_atual.csv"
-    previous_file=DOWNLOAD_DIR/"motoristas_mes_anterior.csv"
-    async with async_playwright() as p:
-        browser=await p.chromium.launch(headless=True)
-        context=await browser.new_context(accept_downloads=True)
-        source=await context.new_page()
-        await login_svrbr(source)
-        if run_base:
-            prev_start,prev_end=previous_month_dates()
-            await download_driver_csv(source,prev_start,prev_end,previous_file)
-        await download_driver_csv(source,cur_start,cur_end,current_file)
-        await download_passenger_csv(source,cur_start,cur_end,pax_file)
-        panel=await context.new_page()
-        await unlock_panel_admin(panel)
-        if run_base: await import_driver_csv(panel,previous_file,"previous")
-        await import_driver_csv(panel,current_file,"current")
-        await import_passenger_csv(panel,pax_file)
-        await browser.close()
-    if run_base: mark_base_processed()
-    log.info("Execução concluída.")
+    required = (
+        "ZIPCAR_USERNAME",
+        "ZIPCAR_PASSWORD",
+        "ZIPPE_ADMIN_PIN",
+        "SUPABASE_EMAIL",
+        "SUPABASE_PASSWORD",
+    )
+    missing = [key for key in required if not os.getenv(key)]
+    if missing:
+        raise RuntimeError("Secrets obrigatórios ausentes: " + ", ".join(missing))
 
-if __name__=="__main__":
-    try: asyncio.run(main())
+    DOWNLOAD_DIR.mkdir(exist_ok=True)
+    run_base = is_first_base_run()
+    current_start, current_end = current_month_dates()
+    passenger_file = DOWNLOAD_DIR / "passageiros.csv"
+    driver_current_file = DOWNLOAD_DIR / "motoristas_mes_atual.csv"
+    driver_previous_file = DOWNLOAD_DIR / "motoristas_mes_anterior.csv"
+
+    browser = None
+    try:
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch(headless=True)
+            context = await browser.new_context(accept_downloads=True)
+
+            source_page = await context.new_page()
+            await login_svrbr(source_page)
+
+            if run_base:
+                previous_start, previous_end = previous_month_dates()
+                await download_driver_csv(source_page, previous_start, previous_end, driver_previous_file)
+
+            await download_driver_csv(source_page, current_start, current_end, driver_current_file)
+            await download_passenger_csv(source_page, current_start, current_end, passenger_file)
+
+            panel_page = await context.new_page()
+            await login_panel_supabase(panel_page)
+            await unlock_panel_admin(panel_page)
+
+            if run_base:
+                await import_driver_csv(panel_page, driver_previous_file, "previous")
+            await import_driver_csv(panel_page, driver_current_file, "current")
+            await import_passenger_csv(panel_page, passenger_file)
+
+        if run_base:
+            mark_base_processed()
+        log.info("Execução concluída com sucesso.")
+    finally:
+        if browser:
+            await browser.close()
+        shutil.rmtree(DOWNLOAD_DIR, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
     except PlaywrightTimeoutError:
-        log.error("Tempo limite aguardando página, filtro ou download.")
+        log.error("Tempo limite aguardando página, filtro, autenticação ou download.")
         raise
-    finally: shutil.rmtree(DOWNLOAD_DIR,ignore_errors=True)
