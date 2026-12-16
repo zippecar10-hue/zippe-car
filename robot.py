@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError
+from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError, Error as PlaywrightError
 
 BASE_URL = "https://svrbr.xyz"
 LOGIN_URL = f"{BASE_URL}/admin/login.php"
@@ -87,7 +87,7 @@ async def click_text(page, patterns, description):
 
 
 async def login_svrbr(page):
-    await page.goto(LOGIN_URL, wait_until="domcontentloaded")
+    await goto_with_retry(page, LOGIN_URL, "login do SVRBR")
     await page.wait_for_timeout(800)
     log.info("Página de login SVRBR: URL=%s | título=%s", page.url, await page.title())
     input_info = await page.locator("input").evaluate_all(
@@ -170,7 +170,7 @@ async def set_date_field(page, name, value, labels, fallback_index):
 
 
 async def download_passenger_csv(page, start, end, target):
-    await page.goto(PASSENGER_URL, wait_until="domcontentloaded")
+    await goto_with_retry(page, PASSENGER_URL, "relatório de passageiros")
     await set_date_field(page, "data_inicio", iso(start), [r"data início", r"de", r"data inicial"], 0)
     await set_date_field(page, "data_fim", iso(end), [r"data fim", r"até", r"data final"], 1)
     await click_text(page, [r"aplicar filtros"], "Aplicar filtros (passageiros)")
@@ -183,7 +183,7 @@ async def download_passenger_csv(page, start, end, target):
 
 async def download_driver_csv(page, start, end, target):
     url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
-    await page.goto(url, wait_until="domcontentloaded")
+    await goto_with_retry(page, url, "relatório de motoristas")
     await page.wait_for_timeout(500)
 
     # Primeiro gera/aplica o relatório usando o botão abaixo dos filtros.
@@ -326,10 +326,31 @@ async def main():
                     "password": os.environ["PROXY_PASSWORD"],
                 },
             )
-            context = await browser.new_context(accept_downloads=True)
-
-            source_page = await context.new_page()
-            await login_svrbr(source_page)
+            # Tenta iniciar sessão; se a navegação inicial falhar mesmo após
+            # três tentativas, fecha o Chromium e reinicia o navegador uma vez.
+            source_page = None
+            for browser_attempt in range(1, 3):
+                if browser_attempt == 2:
+                    log.warning("Reiniciando o navegador após falhas de conexão com o SVRBR.")
+                    if browser:
+                        await browser.close()
+                    browser = await playwright.chromium.launch(
+                        headless=True,
+                        proxy={
+                            "server": proxy_server,
+                            "username": os.environ["PROXY_USERNAME"],
+                            "password": os.environ["PROXY_PASSWORD"],
+                        },
+                    )
+                context = await browser.new_context(accept_downloads=True)
+                source_page = await context.new_page()
+                try:
+                    await login_svrbr(source_page)
+                    break
+                except RuntimeError as exc:
+                    if browser_attempt == 2 or "após 3 tentativas" not in str(exc):
+                        raise
+                    log.warning("Primeiro navegador não conseguiu acessar o SVRBR: %s", exc)
 
             if run_base:
                 previous_start, previous_end = previous_month_dates()
