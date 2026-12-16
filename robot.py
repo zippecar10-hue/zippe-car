@@ -87,18 +87,26 @@ async def click_text(page, patterns, description):
 
 
 async def click_generate_report(page):
-    """Clica no botão Gerar identificado pelo HTML exato do formulário de motoristas."""
-    locator = page.locator('button[type="submit"].btn.btn-light.btn-block')
-    await locator.wait_for(state="visible", timeout=20000)
-    count = await locator.count()
-    for index in range(count):
-        candidate = locator.nth(index)
-        label = (await candidate.inner_text()).strip()
-        if re.search(r"\\bGerar\\b", label, re.I):
-            await candidate.click()
+    """Clica no submit visível cujo texto seja Gerar, após preencher as datas."""
+    locator = page.locator('button[type="submit"]:visible')
+    await locator.first.wait_for(state="visible", timeout=20000)
+    details = await locator.evaluate_all(
+        """els => els.map((e, i) => ({
+            index: i,
+            text: (e.innerText || e.textContent || '').trim(),
+            classes: e.className,
+            type: e.getAttribute('type'),
+            visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)
+        }))"""
+    )
+    log.info("Botões submit visíveis no relatório de motoristas: %s", json.dumps(details, ensure_ascii=False))
+    for item in details:
+        label = " ".join(str(item.get("text") or "").split()).casefold()
+        if label == "gerar":
+            await locator.nth(item["index"]).click()
             log.info("Ação executada: botão Gerar do formulário de motoristas.")
             return
-    raise RuntimeError("O botão Gerar com seletor button[type=submit].btn.btn-light.btn-block não foi encontrado.");
+    raise RuntimeError("Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log.")
 
 async def goto_with_retry(page, url, description, attempts=3):
     """Repete navegações do SVRBR em caso de falha temporária de rede."""
