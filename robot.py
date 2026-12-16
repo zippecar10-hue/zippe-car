@@ -202,29 +202,41 @@ async def click_generate_report(page):
             return
     raise RuntimeError("Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log.")
 
-async def check_proxy_endpoint(host, port, attempts=3):
-    """Confirma que o runner consegue alcançar a porta do proxy antes de abrir o Chromium."""
-    delays = (10, 20)
+async def check_proxy_endpoint(host, port, attempts=6):
+    """Aguarda a disponibilidade do proxy GTI antes de iniciar o acesso ao SVRBR."""
+    retry_delay = 20
+    connect_timeout = 12
     last_error = None
+
     for attempt in range(1, attempts + 1):
         try:
-            log.info("Testando conexão com o proxy residencial (tentativa %s/%s).", attempt, attempts)
-            await asyncio.to_thread(socket.create_connection, (host, port), 12)
-            log.info("Porta do proxy residencial acessível.")
+            log.info(
+                "Verificando conexão com o proxy residencial GTI (tentativa %s/%s).",
+                attempt, attempts
+            )
+            connection = await asyncio.to_thread(
+                socket.create_connection, (host, port), connect_timeout
+            )
+            connection.close()
+            log.info("Conexão TCP com o proxy GTI confirmada; iniciando acesso ao SVRBR.")
             return
         except OSError as exc:
             last_error = exc
             log.warning(
-                "Proxy não respondeu (tentativa %s/%s): %s",
+                "Proxy GTI ainda indisponível (tentativa %s/%s): %s",
                 attempt, attempts, str(exc).splitlines()[0]
             )
             if attempt < attempts:
-                delay = delays[attempt - 1]
-                log.info("Aguardando %s segundos antes de testar o proxy novamente.", delay)
-                await asyncio.sleep(delay)
+                log.info(
+                    "Aguardando %s segundos para a conexão GTI se restabelecer.",
+                    retry_delay
+                )
+                await asyncio.sleep(retry_delay)
+
     raise RuntimeError(
-        "Não foi possível estabelecer conexão com o endereço/porta do proxy residencial "
-        "após as verificações iniciais. Confira PROXY_HOST, PROXY_PORT e a disponibilidade do provedor."
+        "O proxy residencial GTI permaneceu indisponível após aproximadamente 3 minutos "
+        "de verificações. Confira a disponibilidade do serviço, o endereço e a porta "
+        "informados pelo provedor."
     ) from last_error
 
 
