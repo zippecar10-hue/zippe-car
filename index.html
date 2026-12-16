@@ -2794,7 +2794,7 @@
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
             <div>
               <h2 class="text-base font-black text-[#002366]">Configuração do intervalo</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">Escolha de quanto em quanto tempo o robô deverá verificar e importar os relatórios.</p>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">O agendamento automático real permanece configurado no GitHub para cada 3 horas. A preferência abaixo é apenas local e não altera o agendamento.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
               <div>
@@ -2843,10 +2843,11 @@
               <span class="text-[11px] font-bold rounded-full bg-slate-100 text-slate-500 px-3 py-1">Aguardando integração</span>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button type="button" disabled title="Disponível após a criação do robô" class="rounded-xl bg-slate-100 text-slate-400 px-4 py-2.5 text-xs font-extrabold cursor-not-allowed">Pausar automação</button>
-              <button type="button" disabled title="Disponível após a criação do robô" class="rounded-xl bg-slate-100 text-slate-400 px-4 py-2.5 text-xs font-extrabold cursor-not-allowed">Retomar automação</button>
-              <button type="button" disabled title="Disponível após a criação do robô" class="rounded-xl bg-slate-100 text-slate-400 px-4 py-2.5 text-xs font-extrabold cursor-not-allowed">Executar agora</button>
+              <button id="robotPauseButton" type="button" onclick="ZippeRobotPanel.control('pause')" class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Pausar automação</button>
+              <button id="robotResumeButton" type="button" onclick="ZippeRobotPanel.control('resume')" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Retomar automação</button>
+              <button id="robotRunButton" type="button" onclick="ZippeRobotPanel.control('run_now')" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Executar agora</button>
             </div>
+            <p id="robotControlFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">Os comandos exigem uma sessão Supabase autorizada. A execução manual continuará em DRY_RUN.</p>
           </section>
 
           <div class="border border-blue-100 rounded-2xl overflow-hidden">
@@ -3146,7 +3147,7 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, get ready() { return ready; } };
+      return { initializeAdmin, save, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -11419,7 +11420,7 @@ return {
           if (customInput) customInput.value = String(settings.intervalHours);
         }
         const feedback = getElementSafe('robotSettingsFeedback');
-        if (feedback) feedback.textContent = 'Frequência real configurada no GitHub: a cada 3 horas. A escolha abaixo ainda é apenas uma preferência local.';
+        if (feedback) feedback.textContent = 'Agendamento ativo no GitHub: a cada 3 horas. O valor abaixo não modifica o workflow.';
       }
       function handleIntervalChange() {
         const select = getElementSafe('robotIntervalSelect');
@@ -11524,8 +11525,46 @@ return {
           if (log) log.textContent = 'Não foi possível carregar o histórico. Tente atualizar ou consulte o GitHub Actions diretamente.';
         } finally { loading = false; }
       }
+      async function control(action) {
+        const labels = { pause: 'pausar a automação', resume: 'retomar a automação', run_now: 'solicitar uma execução manual em modo de teste' };
+        if (!labels[action]) return;
+        const promptText = action === 'run_now'
+          ? 'Deseja iniciar uma execução manual? Ela continuará em DRY_RUN: apenas coleta e validação, sem importar repasses ou creditar pontos.'
+          : action === 'pause'
+            ? 'Deseja pausar o workflow? As execuções agendadas deixarão de ocorrer até você retomar.'
+            : 'Deseja reativar o workflow e o agendamento automático a cada 3 horas?';
+        if (!window.confirm(promptText)) return;
+        const ids = ['robotPauseButton', 'robotResumeButton', 'robotRunButton'];
+        ids.forEach(id => { const button = getElementSafe(id); if (button) button.disabled = true; });
+        const feedback = getElementSafe('robotControlFeedback');
+        if (feedback) feedback.textContent = 'Enviando comando seguro ao GitHub…';
+        try {
+          const session = await ZippeCloudSync.getControlSession();
+          if (!session?.access_token) throw new Error('Entre na conta Supabase autorizada para controlar o robô.');
+          const response = await fetch('https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': 'sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw',
+              'Authorization': 'Bearer ' + session.access_token
+            },
+            body: JSON.stringify({ action })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.ok) throw new Error(result.error || 'O serviço não confirmou o comando.');
+          if (feedback) feedback.textContent = result.message || 'Comando aceito pelo GitHub.';
+          showToast(result.message || 'Comando enviado ao GitHub.', 'success');
+          await refresh();
+        } catch (error) {
+          console.error('Falha no controle do robô:', error);
+          if (feedback) feedback.textContent = error.message || 'Não foi possível executar o comando.';
+          showToast(error.message || 'Falha ao controlar o robô.', 'error');
+        } finally {
+          ids.forEach(id => { const button = getElementSafe(id); if (button) button.disabled = false; });
+        }
+      }
       function render() { renderSettings(); refresh(); }
-      return { render, handleIntervalChange, save, refresh };
+      return { render, handleIntervalChange, save, refresh, control };
     })();
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
     function saveRobotSettings() { ZippeRobotPanel.save(); }
