@@ -11512,28 +11512,30 @@ return {
         paintCountdown();
       }
       async function loadActualInterval() {
-        const cronToMinutes = {
-          '*/5 * * * *': 5, '*/10 * * * *': 10, '*/15 * * * *': 15, '*/30 * * * *': 30,
-          '0 * * * *': 60, '0 */2 * * *': 120, '0 */3 * * *': 180,
-          '0 */4 * * *': 240, '0 */6 * * *': 360, '0 */12 * * *': 720, '0 0 * * *': 1440
-        };
         try {
-          const response = await fetch('https://raw.githubusercontent.com/zippecar10-hue/zippe-car/main/.github/workflows/robot.yml', { cache: 'no-store' });
-          if (!response.ok) throw new Error('Não foi possível ler o agendamento atual do GitHub.');
-          const yaml = await response.text();
-          const match = yaml.match(/- cron:\s*["']?([^"'\r\n]+)["']?/);
-          const minutes = match ? cronToMinutes[match[1].trim()] : null;
-          if (!minutes) throw new Error('O horário atual do GitHub não corresponde às opções do painel.');
+          const session = await ZippeCloudSync.getControlSession();
+          if (!session?.access_token) throw new Error('Entre na conta autorizada para carregar as configurações da nuvem.');
+          const response = await fetch('https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': 'sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw', 'Authorization': 'Bearer ' + session.access_token },
+            body: JSON.stringify({ action: 'get_settings' })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.ok || result.source !== 'supabase_cloud') {
+            throw new Error(result.error || 'A nuvem não confirmou as configurações do robô.');
+          }
+          const minutes = Number(result.settings?.intervalMinutes);
+          if (!ALLOWED_INTERVALS.includes(minutes)) throw new Error('O intervalo salvo na nuvem não corresponde às opções do painel.');
           setActiveInterval(minutes);
           const select = getElementSafe('robotIntervalSelect');
           if (select) select.value = String(minutes);
           const feedback = getElementSafe('robotSettingsFeedback');
-          if (feedback) feedback.textContent = 'Horário ativo confirmado no arquivo do GitHub: a cada ' + formatInterval(minutes) + '.';
+          if (feedback) feedback.textContent = 'Configurações carregadas e confirmadas na nuvem: a cada ' + formatInterval(minutes) + '.';
           return true;
         } catch (error) {
-          console.warn('Não foi possível confirmar o cron para o contador:', error);
+          console.warn('Não foi possível carregar as configurações da nuvem:', error);
           const feedback = getElementSafe('robotSettingsFeedback');
-          if (feedback) feedback.textContent = 'Não foi possível confirmar o horário atual no GitHub. O contador mantém o último horário confirmado: a cada ' + formatInterval(activeIntervalMinutes) + '.';
+          if (feedback) feedback.textContent = 'ERRO AO CARREGAR DA NUVEM. O painel mantém apenas o último valor em memória e não considera nenhuma alteração como salva. ' + (error.message || '');
           return false;
         }
       }
@@ -11621,8 +11623,8 @@ return {
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) throw new Error(result.error || 'O GitHub não confirmou a alteração.');
-          if (result.verified !== true || Number(result.interval_minutes) !== minutes) {
-            throw new Error('O serviço não apresentou a confirmação de leitura do novo horário no GitHub.');
+          if (result.verified !== true || result.cloud_saved !== true || Number(result.interval_minutes) !== minutes || Number(result.settings?.intervalMinutes) !== minutes) {
+            throw new Error('O serviço não confirmou o horário no GitHub e o salvamento das configurações na nuvem.');
           }
           setActiveInterval(minutes);
           select.value = String(minutes);
