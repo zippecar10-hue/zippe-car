@@ -11734,7 +11734,7 @@ return {
           setText('robotStatusValue', latest ? (latest.status === 'in_progress' || latest.status === 'queued' ? 'Executando' : latest.conclusion === 'success' ? 'Ativo • última execução OK' : latest.conclusion === 'failure' ? 'Atenção • última falhou' : latest.conclusion || latest.status) : (workflow.state === 'active' ? 'Agendado • aguardando execução' : workflow.state));
           setText('robotLastRunValue', latest ? formatDate(latest.updated_at || latest.created_at) : 'Ainda não existe');
           const successful = latest && latest.status === 'completed' && latest.conclusion === 'success';
-          await loadFailureDetails(runs.find(run => run.status === 'completed' && run.conclusion === 'failure'));
+          await loadFailureDetails(latest && latest.status === 'completed' && latest.conclusion === 'failure' ? latest : null);
           setText('robotDriversValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
           setText('robotPassengersValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
           const log = getElementSafe('robotActivityLog');
