@@ -11791,12 +11791,16 @@ return {
           if (note) note.textContent = 'Painel conectado ao GitHub Actions. O robô permanece em DRY_RUN: coleta e valida os CSVs, sem importar repasses nem creditar pontos.';
         } catch (error) {
           console.error('Falha ao consultar GitHub Actions:', error);
-          setText('robotStatusValue', 'Não foi possível consultar');
-          setRobotExecutionIndicator('idle', 'FALHA NA CONSULTA');
+          const errorMessage = String(error?.message || '');
+          const rateLimited = /HTTP (403|429)/.test(errorMessage);
+          setText('robotStatusValue', rateLimited ? 'Limite temporário de consultas do GitHub' : 'Não foi possível consultar');
+          setRobotExecutionIndicator('idle', rateLimited ? 'CONSULTA LIMITADA' : 'FALHA NA CONSULTA');
           const badge = getElementSafe('robotConnectionBadge');
-          if (badge) badge.textContent = 'Falha na consulta ao GitHub';
+          if (badge) badge.textContent = rateLimited ? 'Limite temporário da API do GitHub' : 'Falha na consulta ao GitHub';
           const log = getElementSafe('robotActivityLog');
-          if (log) log.textContent = 'Não foi possível carregar o histórico. Tente atualizar ou consulte o GitHub Actions diretamente.';
+          if (log) log.textContent = rateLimited
+            ? 'O GitHub limitou temporariamente as consultas públicas. O painel agora consulta com intervalo maior; aguarde alguns minutos e tente Atualizar status novamente.'
+            : 'Não foi possível carregar o histórico (' + (errorMessage || 'erro não identificado') + '). Tente Atualizar status ou consulte o GitHub Actions diretamente.';
         } finally { loading = false; }
       }
       async function control(action) {
@@ -11836,7 +11840,7 @@ return {
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
         window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
-        statusRefreshTimer = window.setInterval(refresh, 120000);
+        statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 600000);
       }
       return { render, handleIntervalChange, save, refresh, control };
     })();
