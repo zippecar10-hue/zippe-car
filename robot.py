@@ -250,14 +250,45 @@ async def download_driver_csv(page, start, end, target):
 
     # Primeiro gera/aplica o relatório usando o controle abaixo dos filtros.
     await click_generate_report(page)
-    await page.wait_for_load_state("domcontentloaded")
-    await page.get_by_role("button", name=re.compile(r"^csv$", re.I)).wait_for(
-        state="visible", timeout=60000
-    )
+    try:
+        await page.wait_for_load_state("domcontentloaded", timeout=15000)
+    except PlaywrightTimeoutError:
+        log.warning("A página do relatório não concluiu nova navegação após clicar em Gerar.")
+    # O relatório pode montar a tabela via JavaScript; aguarda controles CSV
+    # em button, link ou input, sem depender exclusivamente do papel acessível.
+    csv_locator = page.locator('button, a, input[type="button"], input[type="submit"]')
+    csv_index = None
+    for _ in range(30):
+        controls = await csv_locator.evaluate_all(
+            """els => els.map((e, i) => ({
+                index: i,
+                tag: e.tagName,
+                type: e.getAttribute('type'),
+                text: (e.innerText || e.textContent || '').trim(),
+                value: e.value || '',
+                aria: e.getAttribute('aria-label'),
+                visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)
+            }))"""
+        )
+        for item in controls:
+            label = " ".join(str(item.get(k) or "") for k in ("text", "value", "aria")).strip()
+            if item.get("visible") and re.fullmatch(r"csv", label, re.I):
+                csv_index = item["index"]
+                break
+        if csv_index is not None:
+            break
+        await page.wait_for_timeout(1000)
 
-    # O botão CSV da tabela é o que inicia o download do arquivo.
+    if csv_index is None:
+        body_after_generate = (await page.locator("body").inner_text())[:5000]
+        log.error("CSV não apareceu após Gerar. URL=%s | título=%s", page.url, await page.title())
+        log.error("Texto da página após Gerar: %s", body_after_generate.replace("\\n", " | "))
+        log.error("Controles após Gerar: %s", json.dumps(controls, ensure_ascii=False))
+        raise RuntimeError("O relatório de motoristas não exibiu o controle CSV após clicar em Gerar; consulte o diagnóstico acima.")
+
+    # Exporta somente CSV; não aciona Excel, PDF ou impressão.
     async with page.expect_download(timeout=60000) as download_info:
-        await click_text(page, [r"^csv$"], "Exportar CSV (motoristas)")
+        await csv_locator.nth(csv_index).click()
     await (await download_info.value).save_as(target)
     log.info("CSV de motoristas baixado.")
 
