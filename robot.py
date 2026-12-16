@@ -193,7 +193,7 @@ async def download_driver_csv(page, start, end, target):
         r"^gerar$",
         r"^gerar +csv$",
         r"^gerar +relat[oó]rio$",
-        r"^gerar +relat[oó]rio\\s+csv$",
+        r"^gerar +relat[oó]rio +csv$",
     ]
     try:
         async with page.expect_download(timeout=60000) as download_info:
