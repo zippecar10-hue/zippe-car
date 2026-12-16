@@ -56,7 +56,11 @@ def publish_progress():
 
     def request_json(url, method="GET", body=None):
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        req = urllib.request.Request(url, data=data, headers={**headers, "Content-Type": "application/json"}, method=method)
+        req = urllib.request.Request(
+            url, data=data,
+            headers={**headers, "Content-Type": "application/json"},
+            method=method,
+        )
         with urllib.request.urlopen(req, timeout=20) as response:
             raw = response.read()
             return json.loads(raw.decode("utf-8")) if raw else {}
@@ -76,15 +80,18 @@ def publish_progress():
             except urllib.error.HTTPError as create_exc:
                 if create_exc.code != 422:
                     raise
+                # Outra execução pode ter criado a branch entre o GET e o POST.
+                request_json(f"{api}/git/ref/heads/{PROGRESS_BRANCH}")
 
         file_url = f"{api}/contents/{PROGRESS_PATH}?ref={PROGRESS_BRANCH}"
         encoded_payload = base64.b64encode(
             json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
         ).decode("ascii")
 
-        # Outra execução pode atualizar o mesmo arquivo entre a leitura do SHA e o PUT.
-        # Em HTTP 409, busca o SHA mais recente e tenta publicar novamente.
-        for attempt in range(1, 4):
+        # Reconsulta o SHA a cada tentativa para resolver conflitos concorrentes.
+        # Backoff progressivo evita repetir o PUT enquanto outra atualização está em curso.
+        max_attempts = 6
+        for attempt in range(1, max_attempts + 1):
             try:
                 existing = request_json(file_url)
                 sha = existing.get("sha")
@@ -103,19 +110,33 @@ def publish_progress():
 
             try:
                 request_json(f"{api}/contents/{PROGRESS_PATH}", "PUT", body)
-                break
+                log.info("Progresso publicado no painel (execução %s).", PROGRESS_RUN_ID)
+                return
             except urllib.error.HTTPError as exc:
-                if exc.code != 409 or attempt == 3:
+                if exc.code != 409 or attempt == max_attempts:
                     raise
+                delay = min(2 ** (attempt - 1), 16)
                 log.warning(
-                    "Conflito 409 ao publicar progresso; atualizando SHA e repetindo (%s/3).",
-                    attempt
+                    "Conflito HTTP 409 ao publicar progresso; novo SHA será consultado "
+                    "antes da tentativa %s/%s (aguardando %s s).",
+                    attempt + 1, max_attempts, delay,
                 )
                 import time
-                time.sleep(attempt)
+                time.sleep(delay)
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+        except Exception:
+            detail = ""
+        log.warning(
+            "Não foi possível publicar progresso no painel: HTTP %s %s. %s",
+            exc.code, exc.reason, detail,
+        )
     except Exception as exc:
-        log.warning("Não foi possível publicar progresso no painel: %s", str(exc).splitlines()[0])
-
+        log.warning(
+            "Não foi possível publicar progresso no painel: %s",
+            str(exc).splitlines()[0],
+        )
 
 def progress_update(key, label, percent, status, message):
     PROGRESS_FILES[key] = {
@@ -254,9 +275,10 @@ async def check_proxy_endpoint(host, port, attempts=6):
                 await asyncio.sleep(retry_delay)
 
     raise RuntimeError(
-        "O proxy residencial GTI permaneceu indisponível após aproximadamente 3 minutos "
-        "de verificações. Confira a disponibilidade do serviço, o endereço e a porta "
-        "informados pelo provedor."
+        "O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint "
+        f"do proxy GTI ({host}:{port}) após {attempts} tentativas. Isso não confirma "
+        "falha de usuário/senha: verifique se host e porta estão corretos, se o endpoint "
+        "aceita conexões externas e se o provedor permite acesso a partir do GitHub Actions."
     ) from last_error
 
 
