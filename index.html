@@ -2794,7 +2794,7 @@
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
             <div>
               <h2 class="text-base font-black text-[#002366]">Configuração do intervalo</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">O agendamento automático real permanece configurado no GitHub para cada 3 horas. A preferência abaixo é apenas local e não altera o agendamento.</p>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">Durante o período de diagnóstico, o agendamento automático está configurado no GitHub para cada 5 minutos. A preferência abaixo é apenas local e não altera o agendamento.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
               <div>
@@ -2848,6 +2848,15 @@
               <button id="robotRunButton" disabled type="button" onclick="ZippeRobotPanel.control('run_now')" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Executar agora</button>
             </div>
             <p id="robotControlFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">Os comandos exigem uma sessão Supabase autorizada. A execução manual continuará em DRY_RUN.</p>
+          </section>
+
+          <section id="robotErrorPanel" class="hidden rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:p-5 space-y-3" aria-live="polite">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-rose-100 text-rose-700 font-black">!</span>
+              <div><h2 id="robotErrorTitle" class="font-extrabold text-rose-800">Falha detectada na execução</h2><p class="text-xs text-rose-700">Diagnóstico técnico da última execução com erro.</p></div>
+            </div>
+            <pre id="robotErrorDetails" class="whitespace-pre-wrap break-words rounded-xl border border-rose-200 bg-white p-3 text-xs text-slate-800 overflow-x-auto">Carregando diagnóstico…</pre>
+            <a id="robotErrorLink" href="https://github.com/zippecar10-hue/zippe-car/actions/workflows/robot.yml" target="_blank" rel="noopener noreferrer" class="inline-flex text-xs font-extrabold text-[#0066CC] underline">Abrir logs completos no GitHub</a>
           </section>
 
           <div class="border border-blue-100 rounded-2xl overflow-hidden">
@@ -11431,7 +11440,7 @@ return {
           if (!response.ok || !result.ok) throw new Error(result.error || 'Não foi possível validar o token do GitHub.');
           setControlAvailability(true);
           if (feedback) feedback.textContent = result.workflow_state === 'active'
-            ? 'Integração validada. O workflow está ativo e o agendamento continua a cada 3 horas. A execução manual permanece em DRY_RUN.'
+            ? 'Integração validada. O workflow está ativo e o agendamento continua a cada 5 minutos durante o teste. A execução manual permanece em DRY_RUN.'
             : 'Integração validada. Estado do workflow: ' + result.workflow_state + '.';
         } catch (error) {
           setControlAvailability(false);
@@ -11461,7 +11470,7 @@ return {
           if (customInput) customInput.value = String(settings.intervalHours);
         }
         const feedback = getElementSafe('robotSettingsFeedback');
-        if (feedback) feedback.textContent = 'Agendamento ativo no GitHub: a cada 3 horas. O valor abaixo não modifica o workflow.';
+        if (feedback) feedback.textContent = 'Agendamento ativo no GitHub: a cada 5 minutos (período de teste). A preferência abaixo é apenas local e não modifica o workflow.';
       }
       function handleIntervalChange() {
         const select = getElementSafe('robotIntervalSelect');
@@ -11481,7 +11490,7 @@ return {
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ intervalHours: hours }));
           renderSettings();
-          showToast('Preferência salva neste navegador. O agendamento ativo continua a cada 3 horas.', 'info');
+          showToast('Preferência salva neste navegador. O agendamento ativo continua a cada 5 minutos durante o teste.', 'info');
         } catch (_) { showToast('Não foi possível salvar a configuração neste navegador.', 'error'); }
       }
       function formatDate(value) {
@@ -11519,6 +11528,55 @@ return {
         row.append(info, right);
         container.appendChild(row);
       }
+      async function loadFailureDetails(run) {
+        const panel = getElementSafe('robotErrorPanel');
+        const details = getElementSafe('robotErrorDetails');
+        const title = getElementSafe('robotErrorTitle');
+        const link = getElementSafe('robotErrorLink');
+        if (!panel || !details || !title || !link) return;
+        if (!run) {
+          panel.classList.add('hidden');
+          return;
+        }
+        panel.classList.remove('hidden');
+        title.textContent = 'Falha na execução #' + (run.run_number || '—');
+        details.textContent = 'Buscando etapa e mensagem técnica…';
+        link.href = run.html_url || 'https://github.com/zippecar10-hue/zippe-car/actions/workflows/robot.yml';
+        const lines = [
+          'Execução: #' + (run.run_number || '—'),
+          'Data: ' + formatDate(run.updated_at || run.created_at),
+          'Evento: ' + (run.event || '—'),
+          'Resultado: ' + (run.conclusion || run.status || '—')
+        ];
+        try {
+          if (run.jobs_url) {
+            const jobsResponse = await fetch(run.jobs_url, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+            if (jobsResponse.ok) {
+              const jobsPayload = await jobsResponse.json();
+              const jobs = Array.isArray(jobsPayload.jobs) ? jobsPayload.jobs : [];
+              const failedJob = jobs.find(job => job.conclusion === 'failure') || jobs[0];
+              if (failedJob) {
+                lines.push('Job: ' + (failedJob.name || '—'));
+                const failedStep = Array.isArray(failedJob.steps) ? failedJob.steps.find(step => step.conclusion === 'failure') : null;
+                if (failedStep) lines.push('Etapa: ' + failedStep.name);
+                if (failedJob.check_run_url) {
+                  const checkResponse = await fetch(failedJob.check_run_url, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+                  if (checkResponse.ok) {
+                    const check = await checkResponse.json();
+                    const summary = check.output && check.output.summary;
+                    if (summary) lines.push('', 'Resumo técnico:', summary);
+                  }
+                }
+              }
+            }
+          }
+        } catch (error) {
+          lines.push('', 'Não foi possível carregar o resumo automaticamente: ' + (error.message || 'erro de consulta'));
+        }
+        if (lines.length <= 4) lines.push('', 'O GitHub ainda não disponibilizou o detalhe técnico nesta consulta. Abra os logs completos pelo link abaixo.');
+        details.textContent = lines.join('\n');
+      }
+
       async function refresh() {
         if (loading) return;
         loading = true;
@@ -11542,6 +11600,8 @@ return {
           setText('robotStatusValue', latest ? (latest.status === 'in_progress' || latest.status === 'queued' ? 'Executando' : latest.conclusion === 'success' ? 'Ativo • última execução OK' : latest.conclusion === 'failure' ? 'Atenção • última falhou' : latest.conclusion || latest.status) : (workflow.state === 'active' ? 'Agendado • aguardando execução' : workflow.state));
           setText('robotLastRunValue', latest ? formatDate(latest.updated_at || latest.created_at) : 'Ainda não existe');
           const successful = latest && latest.status === 'completed' && latest.conclusion === 'success';
+          const latestFailure = runs.find(run => run.status === 'completed' && run.conclusion === 'failure');
+          await loadFailureDetails(latestFailure);
           setText('robotDriversValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
           setText('robotPassengersValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
           const log = getElementSafe('robotActivityLog');
@@ -11573,7 +11633,7 @@ return {
           ? 'Deseja iniciar uma execução manual? Ela continuará em DRY_RUN: apenas coleta e validação, sem importar repasses ou creditar pontos.'
           : action === 'pause'
             ? 'Deseja pausar o workflow? As execuções agendadas deixarão de ocorrer até você retomar.'
-            : 'Deseja reativar o workflow e o agendamento automático a cada 3 horas?';
+            : 'Deseja reativar o workflow e o agendamento automático a cada 5 minutos durante o teste?';
         if (!window.confirm(promptText)) return;
         const ids = ['robotPauseButton', 'robotResumeButton', 'robotRunButton'];
         ids.forEach(id => { const button = getElementSafe(id); if (button) button.disabled = true; });
