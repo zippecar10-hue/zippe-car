@@ -108,24 +108,30 @@ async def click_generate_report(page):
             return
     raise RuntimeError("Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log.")
 
-async def goto_with_retry(page, url, description, attempts=3):
-    """Repete navegações do SVRBR em caso de falha temporária de rede."""
+async def goto_with_retry(page, url, description, attempts=5):
+    """Repete navegações do SVRBR com espera progressiva para falhas de rede/proxy."""
     last_error = None
+    delays_ms = (10000, 20000, 30000, 45000)
     for attempt in range(1, attempts + 1):
         try:
             log.info("Abrindo %s (tentativa %s/%s).", description, attempt, attempts)
-            await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            log.info("Página aberta: %s | URL=%s", description, page.url)
             return
         except (PlaywrightTimeoutError, PlaywrightError) as exc:
             last_error = exc
+            error_text = str(exc).splitlines()[0]
             log.warning(
-                "Falha ao abrir %s na tentativa %s/%s: %s",
-                description, attempt, attempts, str(exc).splitlines()[0]
+                "Falha de navegação em %s (tentativa %s/%s): %s",
+                description, attempt, attempts, error_text
             )
             if attempt < attempts:
-                await page.wait_for_timeout(15000)
+                delay = delays_ms[min(attempt - 1, len(delays_ms) - 1)]
+                log.info("Aguardando %s segundos antes de tentar novamente.", delay // 1000)
+                await page.wait_for_timeout(delay)
     raise RuntimeError(
-        f"Não foi possível abrir {description} após {attempts} tentativas."
+        f"Não foi possível abrir {description} após {attempts} tentativas; "
+        "verifique a disponibilidade do SVRBR e a conexão do proxy residencial."
     ) from last_error
 
 
