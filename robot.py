@@ -250,13 +250,17 @@ async def download_driver_csv(page, start, end, target):
         await page.wait_for_load_state("domcontentloaded", timeout=15000)
     except PlaywrightTimeoutError:
         log.warning("A página do relatório não concluiu nova navegação após clicar em Gerar.")
-    # O botão CSV pertence à tabela de repasses e possui classe própria do DataTables.
-    csv_locator = page.locator('button.buttons-csv[aria-controls="tabelaRepasses"]')
+    # CSV e Excel compartilham a classe; diferencia pelo texto exato do span interno.
+    csv_locator = page.locator(
+        'button.buttons-csv[aria-controls="tabelaRepasses"]:has(span:text-is("CSV"))'
+    )
     try:
         await csv_locator.wait_for(state="visible", timeout=30000)
+        if await csv_locator.count() != 1:
+            raise RuntimeError(f"Esperado exatamente um botão CSV, encontrados: {await csv_locator.count()}")
     except PlaywrightTimeoutError:
         body_after_generate = (await page.locator("body").inner_text())[:5000]
-        log.error("Botão CSV específico da tabela tabelaRepasses não apareceu. URL=%s | título=%s", page.url, await page.title())
+        log.error("Botão CSV exato da tabela tabelaRepasses não apareceu. URL=%s | título=%s", page.url, await page.title())
         log.error("Texto da página após Gerar: %s", body_after_generate.replace("\\n", " | "))
         raise RuntimeError("O botão CSV da tabela de repasses não apareceu após Gerar.")
 
