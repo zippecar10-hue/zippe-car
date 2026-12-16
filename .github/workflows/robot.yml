@@ -45,6 +45,10 @@ jobs:
           ZIPCAR_USERNAME: ${{ secrets.ZIPCAR_USERNAME }}
           ZIPCAR_PASSWORD: ${{ secrets.ZIPCAR_PASSWORD }}
           ZIPPE_ADMIN_PIN: ${{ secrets.ZIPPE_ADMIN_PIN }}
+          PROXY_HOST: ${{ secrets.PROXY_HOST }}
+          PROXY_PORT: ${{ secrets.PROXY_PORT }}
+          PROXY_USERNAME: ${{ secrets.PROXY_USERNAME }}
+          PROXY_PASSWORD: ${{ secrets.PROXY_PASSWORD }}
           SUPABASE_EMAIL: ${{ secrets.SUPABASE_EMAIL }}
           SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
           ZIPPE_PANEL_URL: https://zippecar10-hue.github.io/zippe-car/
