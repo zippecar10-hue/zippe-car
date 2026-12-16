@@ -11792,7 +11792,7 @@ return {
         } catch (error) {
           console.error('Falha ao consultar GitHub Actions:', error);
           setText('robotStatusValue', 'Não foi possível consultar');
-          setRobotExecutionIndicator('idle', 'SEM CONEXÃO COM GITHUB');
+          setRobotExecutionIndicator('idle', 'FALHA NA CONSULTA');
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) badge.textContent = 'Falha na consulta ao GitHub';
           const log = getElementSafe('robotActivityLog');
@@ -11836,7 +11836,7 @@ return {
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
         window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
-        statusRefreshTimer = window.setInterval(refresh, 15000);
+        statusRefreshTimer = window.setInterval(refresh, 120000);
       }
       return { render, handleIntervalChange, save, refresh, control };
     })();
