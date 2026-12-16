@@ -24,6 +24,99 @@ STATE_FILE = Path(".robot_state/processed_base_month.txt")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("zippe-robot")
 
+# Publica somente o estado técnico do andamento (sem CSVs ou dados de corridas)
+# em uma branch separada, para o painel acompanhar a execução em tempo quase real.
+import base64
+import urllib.error
+import urllib.request
+
+PROGRESS_BRANCH = "robot-status"
+PROGRESS_PATH = "robot-progress.json"
+PROGRESS_FILES = {}
+PROGRESS_RUN_ID = os.getenv("GITHUB_RUN_ID", "local")
+
+
+def publish_progress():
+    token = os.getenv("GITHUB_TOKEN")
+    if not token:
+        log.warning("GITHUB_TOKEN indisponível; o progresso não será publicado no painel.")
+        return
+    payload = {
+        "run_id": PROGRESS_RUN_ID,
+        "updated_at": datetime.now(TZ).isoformat(),
+        "files": list(PROGRESS_FILES.values()),
+    }
+    api = "https://api.github.com/repos/zippecar10-hue/zippe-car"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "zippe-car-report-robot",
+    }
+
+    def request_json(url, method="GET", body=None):
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        req = urllib.request.Request(url, data=data, headers={**headers, "Content-Type": "application/json"}, method=method)
+        with urllib.request.urlopen(req, timeout=20) as response:
+            raw = response.read()
+            return json.loads(raw.decode("utf-8")) if raw else {}
+
+    try:
+        try:
+            request_json(f"{api}/git/ref/heads/{PROGRESS_BRANCH}")
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                raise
+            main_ref = request_json(f"{api}/git/ref/heads/main")
+            try:
+                request_json(f"{api}/git/refs", "POST", {
+                    "ref": f"refs/heads/{PROGRESS_BRANCH}",
+                    "sha": main_ref["object"]["sha"],
+                })
+            except urllib.error.HTTPError as create_exc:
+                if create_exc.code != 422:
+                    raise
+
+        file_url = f"{api}/contents/{PROGRESS_PATH}?ref={PROGRESS_BRANCH}"
+        try:
+            existing = request_json(file_url)
+            sha = existing.get("sha")
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                raise
+            sha = None
+        body = {
+            "message": f"Atualiza progresso do robô (execução {PROGRESS_RUN_ID})",
+            "content": base64.b64encode(json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii"),
+            "branch": PROGRESS_BRANCH,
+        }
+        if sha:
+            body["sha"] = sha
+        request_json(f"{api}/contents/{PROGRESS_PATH}", "PUT", body)
+    except Exception as exc:
+        log.warning("Não foi possível publicar progresso no painel: %s", str(exc).splitlines()[0])
+
+
+def progress_update(key, label, percent, status, message):
+    PROGRESS_FILES[key] = {
+        "key": key,
+        "label": label,
+        "percent": max(0, min(100, int(percent))),
+        "status": status,
+        "message": message,
+    }
+    log.info("PROGRESSO | %s | %s%% | %s", label, percent, message)
+    publish_progress()
+
+
+def initialize_progress(run_base):
+    PROGRESS_FILES.clear()
+    if run_base:
+        progress_update("drivers_previous", "Motoristas — mês anterior (base)", 0, "queued", "Aguardando coleta")
+    progress_update("drivers_current", "Motoristas — mês atual", 0, "queued", "Aguardando coleta")
+    progress_update("passengers_current", "Passageiros — mês atual", 0, "queued", "Aguardando coleta")
+
+
 
 def today_br():
     return datetime.now(TZ).date()
@@ -269,25 +362,32 @@ async def set_date_field(page, name, value, labels, fallback_index):
     raise RuntimeError(f"Campo de data '{name}' não encontrado na página de passageiros.")
 
 
-async def download_passenger_csv(page, start, end, target):
+async def download_passenger_csv(page, start, end, target, progress_key="passengers_current"):
+    progress_update(progress_key, "Passageiros — mês atual", 10, "in_progress", "Abrindo relatório no SVRBR")
     await goto_with_retry(page, PASSENGER_URL, "relatório de passageiros")
+    progress_update(progress_key, "Passageiros — mês atual", 35, "in_progress", "Aplicando período e filtros")
     await set_date_field(page, "data_inicio", iso(start), [r"data início", r"de", r"data inicial"], 0)
     await set_date_field(page, "data_fim", iso(end), [r"data fim", r"até", r"data final"], 1)
     await click_text(page, [r"aplicar filtros"], "Aplicar filtros (passageiros)")
     await page.wait_for_load_state("domcontentloaded")
+    progress_update(progress_key, "Passageiros — mês atual", 70, "in_progress", "Relatório pronto; baixando CSV")
     async with page.expect_download(timeout=60000) as download_info:
         await click_text(page, [r"baixar csv"], "Baixar CSV (passageiros)")
     await (await download_info.value).save_as(target)
+    progress_update(progress_key, "Passageiros — mês atual", 100, "completed", f"CSV baixado ({target.stat().st_size} bytes)")
     log.info("CSV de passageiros baixado.")
 
 
-async def download_driver_csv(page, start, end, target):
+async def download_driver_csv(page, start, end, target, progress_key="drivers_current", progress_label="Motoristas — mês atual"):
+    progress_update(progress_key, progress_label, 10, "in_progress", "Abrindo relatório no SVRBR")
     url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
     await goto_with_retry(page, url, "relatório de motoristas")
     await page.wait_for_timeout(500)
+    progress_update(progress_key, progress_label, 30, "in_progress", "Página aberta; preparando relatório")
 
     # Primeiro gera/aplica o relatório usando o controle abaixo dos filtros.
     await click_generate_report(page)
+    progress_update(progress_key, progress_label, 55, "in_progress", "Relatório gerado; aguardando opção CSV")
     try:
         await page.wait_for_load_state("domcontentloaded", timeout=15000)
     except PlaywrightTimeoutError:
@@ -307,9 +407,11 @@ async def download_driver_csv(page, start, end, target):
         raise RuntimeError("O botão CSV da tabela de repasses não apareceu após Gerar.")
 
     # Exporta somente CSV; não aciona Excel, PDF ou impressão.
+    progress_update(progress_key, progress_label, 75, "in_progress", "CSV disponível; iniciando download")
     async with page.expect_download(timeout=60000) as download_info:
         await csv_locator.click()
     await (await download_info.value).save_as(target)
+    progress_update(progress_key, progress_label, 100, "completed", f"CSV baixado ({target.stat().st_size} bytes)")
     log.info("CSV de motoristas baixado.")
 
 
@@ -421,6 +523,7 @@ async def main():
 
     DOWNLOAD_DIR.mkdir(exist_ok=True)
     run_base = is_first_base_run()
+    initialize_progress(run_base)
     current_start, current_end = current_month_dates()
     passenger_file = DOWNLOAD_DIR / "passageiros.csv"
     driver_current_file = DOWNLOAD_DIR / "motoristas_mes_atual.csv"
@@ -474,19 +577,19 @@ async def main():
                     "PERÍODO BASE - MOTORISTAS: %s até %s.",
                     iso(previous_start), iso(previous_end)
                 )
-                await download_driver_csv(source_page, previous_start, previous_end, driver_previous_file)
+                await download_driver_csv(source_page, previous_start, previous_end, driver_previous_file, "drivers_previous", "Motoristas — mês anterior (base)")
 
             log.info(
                 "PERÍODO ATUAL - MOTORISTAS: %s até %s.",
                 iso(current_start), iso(current_end)
             )
-            await download_driver_csv(source_page, current_start, current_end, driver_current_file)
+            await download_driver_csv(source_page, current_start, current_end, driver_current_file, "drivers_current", "Motoristas — mês atual")
 
             log.info(
                 "PERÍODO ATUAL - PASSAGEIROS: %s até %s.",
                 iso(current_start), iso(current_end)
             )
-            await download_passenger_csv(source_page, current_start, current_end, passenger_file)
+            await download_passenger_csv(source_page, current_start, current_end, passenger_file, "passengers_current")
 
             # O painel Zippê Car usa conexão direta; somente o SVRBR passa pelo proxy residencial.
             panel_browser = await playwright.chromium.launch(headless=True)
@@ -496,6 +599,8 @@ async def main():
             await unlock_panel_admin(panel_page)
 
             if os.getenv("DRY_RUN", "true").strip().lower() not in ("0", "false", "no"):
+                progress_update("drivers_current", "Motoristas — mês atual", 100, "completed", "CSV validado; DRY_RUN não importa dados")
+                progress_update("passengers_current", "Passageiros — mês atual", 100, "completed", "CSV validado; DRY_RUN não credita pontos")
                 log.info(
                     "DRY_RUN ativo: downloads e acesso ao painel validados "
                     "(motoristas=%s bytes; passageiros=%s bytes). Nenhum importador foi acionado.",
