@@ -1,6 +1,6 @@
 {
   "run_id": "49917735863",
-  "updated_at": "2026-12-16T19:15:18.113730-03:00",
+  "updated_at": "2026-12-16T19:15:19.451654-03:00",
   "files": [
     {
       "key": "drivers_previous",
@@ -20,8 +20,8 @@
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: O proxy residencial GTI permaneceu indisponível após aproximadamente 3 minutos de verificações. Confira a disponibilidade do serviço, o endereço e a porta informados pelo"
     }
   ]
 }
