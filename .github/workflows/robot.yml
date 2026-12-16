@@ -56,7 +56,28 @@ jobs:
           SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
           ZIPPE_PANEL_URL: https://zippecar10-hue.github.io/zippe-car/
           DRY_RUN: "true"
-        run: python robot.py
+        run: |
+          set -o pipefail
+          python robot.py 2>&1 | tee robot.log
+
+      - name: Registrar resumo técnico da falha
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "## Diagnóstico da execução do robô"
+            echo
+            echo "A execução falhou. Trechos técnicos identificados no log:"
+            echo "\`\`\`text"
+            if [ -f robot.log ]; then
+              grep -E -i "ERROR|RuntimeError|Traceback|ERR_[A-Z_]+|timed out|timeout|exception" robot.log | tail -n 15 || true
+            else
+              echo "O log da execução não foi gerado. Consulte os logs completos do job."
+            fi
+            echo "\`\`\`"
+            echo
+            echo "Consulte também os logs completos desta execução no GitHub Actions."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Limpar arquivos temporários
         if: always()
