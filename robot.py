@@ -425,9 +425,22 @@ async def main():
 
             if run_base:
                 previous_start, previous_end = previous_month_dates()
+                log.info(
+                    "PERÍODO BASE - MOTORISTAS: %s até %s.",
+                    iso(previous_start), iso(previous_end)
+                )
                 await download_driver_csv(source_page, previous_start, previous_end, driver_previous_file)
 
+            log.info(
+                "PERÍODO ATUAL - MOTORISTAS: %s até %s.",
+                iso(current_start), iso(current_end)
+            )
             await download_driver_csv(source_page, current_start, current_end, driver_current_file)
+
+            log.info(
+                "PERÍODO ATUAL - PASSAGEIROS: %s até %s.",
+                iso(current_start), iso(current_end)
+            )
             await download_passenger_csv(source_page, current_start, current_end, passenger_file)
 
             # O painel Zippê Car usa conexão direta; somente o SVRBR passa pelo proxy residencial.
