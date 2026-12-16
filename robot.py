@@ -191,9 +191,9 @@ async def download_driver_csv(page, start, end, target):
     # aceitamos os rótulos usuais sem clicar em outros controles do relatório.
     generate_patterns = [
         r"^gerar$",
-        r"^gerar\\s+csv$",
-        r"^gerar\\s+relat[oó]rio$",
-        r"^gerar\\s+relat[oó]rio\\s+csv$",
+        r"^gerar +csv$",
+        r"^gerar +relat[oó]rio$",
+        r"^gerar +relat[oó]rio\\s+csv$",
     ]
     try:
         async with page.expect_download(timeout=60000) as download_info:
