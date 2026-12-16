@@ -289,6 +289,10 @@ async def main():
         "ZIPPE_ADMIN_PIN",
         "SUPABASE_EMAIL",
         "SUPABASE_PASSWORD",
+        "PROXY_HOST",
+        "PROXY_PORT",
+        "PROXY_USERNAME",
+        "PROXY_PASSWORD",
     )
     missing = [key for key in required if not os.getenv(key)]
     if missing:
@@ -302,9 +306,18 @@ async def main():
     driver_previous_file = DOWNLOAD_DIR / "motoristas_mes_anterior.csv"
 
     browser = None
+    panel_browser = None
     try:
         async with async_playwright() as playwright:
-            browser = await playwright.chromium.launch(headless=True)
+            proxy_server = f"http://{os.environ['PROXY_HOST']}:{os.environ['PROXY_PORT']}"
+            browser = await playwright.chromium.launch(
+                headless=True,
+                proxy={
+                    "server": proxy_server,
+                    "username": os.environ["PROXY_USERNAME"],
+                    "password": os.environ["PROXY_PASSWORD"],
+                },
+            )
             context = await browser.new_context(accept_downloads=True)
 
             source_page = await context.new_page()
@@ -317,7 +330,10 @@ async def main():
             await download_driver_csv(source_page, current_start, current_end, driver_current_file)
             await download_passenger_csv(source_page, current_start, current_end, passenger_file)
 
-            panel_page = await context.new_page()
+            # O painel Zippê Car usa conexão direta; somente o SVRBR passa pelo proxy residencial.
+            panel_browser = await playwright.chromium.launch(headless=True)
+            panel_context = await panel_browser.new_context(accept_downloads=True)
+            panel_page = await panel_context.new_page()
             await login_panel_supabase(panel_page)
             await unlock_panel_admin(panel_page)
 
@@ -340,6 +356,8 @@ async def main():
             mark_base_processed()
         log.info("Execução concluída com sucesso.")
     finally:
+        if panel_browser:
+            await panel_browser.close()
         if browser:
             await browser.close()
         shutil.rmtree(DOWNLOAD_DIR, ignore_errors=True)
