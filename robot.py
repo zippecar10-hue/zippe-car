@@ -86,6 +86,32 @@ async def click_text(page, patterns, description):
     raise RuntimeError(f"Ação '{description}' não encontrada.")
 
 
+async def click_generate_report(page):
+    """Localiza o controle Gerar mesmo quando o painel usa input submit em vez de button."""
+    selector = 'button, input[type="submit"], input[type="button"], a'
+    elements = page.locator(selector)
+    details = await elements.evaluate_all(
+        """els => els.map((e, i) => ({
+            index: i,
+            tag: e.tagName,
+            type: e.getAttribute('type'),
+            text: (e.innerText || e.textContent || '').trim(),
+            value: e.value || '',
+            aria: e.getAttribute('aria-label'),
+            visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)
+        }))"""
+    )
+    log.info("Controles disponíveis no relatório de motoristas: %s", json.dumps(details, ensure_ascii=False))
+    for item in details:
+        label = " ".join(str(item.get(k) or "") for k in ("text", "value", "aria")).strip()
+        if item.get("visible") and re.match(r"^gerar(?:\\b|$)", label, re.I):
+            locator = elements.nth(item["index"])
+            await locator.click()
+            log.info("Ação executada: Gerar relatório de motoristas (controle %s).", item["tag"])
+            return
+    raise RuntimeError("Botão Gerar não encontrado entre os controles visíveis do relatório de motoristas.")
+
+
 async def goto_with_retry(page, url, description, attempts=3):
     """Repete navegações do SVRBR em caso de falha temporária de rede."""
     last_error = None
@@ -207,8 +233,8 @@ async def download_driver_csv(page, start, end, target):
     await goto_with_retry(page, url, "relatório de motoristas")
     await page.wait_for_timeout(500)
 
-    # Primeiro gera/aplica o relatório usando o botão abaixo dos filtros.
-    await click_text(page, [r"^gerar$"], "Gerar relatório de motoristas")
+    # Primeiro gera/aplica o relatório usando o controle abaixo dos filtros.
+    await click_generate_report(page)
     await page.wait_for_load_state("domcontentloaded")
     await page.get_by_role("button", name=re.compile(r"^csv$", re.I)).wait_for(
         state="visible", timeout=60000
