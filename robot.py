@@ -651,11 +651,21 @@ async def main():
             mark_base_processed()
         log.info("Execução concluída com sucesso.")
     except Exception as exc:
+        error_summary = str(exc).splitlines()[0][:180] or exc.__class__.__name__
         for item in list(PROGRESS_FILES.values()):
-            if item.get("status") == "in_progress":
-                progress_update(item["key"], item["label"], item.get("percent", 0), "failed", "Falha: " + str(exc).splitlines()[0][:180])
-            elif item.get("status") == "queued":
-                progress_update(item["key"], item["label"], 0, "queued", "Não iniciado devido a uma falha anterior")
+            if item.get("status") == "completed":
+                continue
+            if item.get("status") == "queued":
+                message = "Não iniciado: a execução foi interrompida. Causa: " + error_summary
+            else:
+                message = "Falha: " + error_summary
+            progress_update(
+                item["key"],
+                item["label"],
+                item.get("percent", 0) if item.get("status") == "in_progress" else 0,
+                "failed",
+                message[:220],
+            )
         raise
     finally:
         if panel_browser:
