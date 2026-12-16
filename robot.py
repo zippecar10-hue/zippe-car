@@ -403,8 +403,8 @@ async def main():
                     "password": os.environ["PROXY_PASSWORD"],
                 },
             )
-            # Tenta iniciar sessão; se a navegação inicial falhar mesmo após
-            # três tentativas, fecha o Chromium e reinicia o navegador uma vez.
+            # Tenta iniciar sessão; se a navegação inicial falhar após as cinco
+            # tentativas, fecha o Chromium e reinicia o navegador uma vez.
             source_page = None
             for browser_attempt in range(1, 3):
                 if browser_attempt == 2:
@@ -425,7 +425,7 @@ async def main():
                     await login_svrbr(source_page)
                     break
                 except RuntimeError as exc:
-                    if browser_attempt == 2 or "após 3 tentativas" not in str(exc):
+                    if browser_attempt == 2 or "Não foi possível abrir login do SVRBR após 5 tentativas" not in str(exc):
                         raise
                     log.warning("Primeiro navegador não conseguiu acessar o SVRBR: %s", exc)
 
