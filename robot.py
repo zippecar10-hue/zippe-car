@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import socket
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -108,15 +109,50 @@ async def click_generate_report(page):
             return
     raise RuntimeError("Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log.")
 
-async def goto_with_retry(page, url, description, attempts=5):
-    """Repete navegações do SVRBR com espera progressiva para falhas de rede/proxy."""
+async def check_proxy_endpoint(host, port, attempts=3):
+    """Confirma que o runner consegue alcançar a porta do proxy antes de abrir o Chromium."""
+    delays = (10, 20)
     last_error = None
-    delays_ms = (10000, 20000, 30000, 45000)
+    for attempt in range(1, attempts + 1):
+        try:
+            log.info("Testando conexão com o proxy residencial (tentativa %s/%s).", attempt, attempts)
+            await asyncio.to_thread(socket.create_connection, (host, port), 12)
+            log.info("Porta do proxy residencial acessível.")
+            return
+        except OSError as exc:
+            last_error = exc
+            log.warning(
+                "Proxy não respondeu (tentativa %s/%s): %s",
+                attempt, attempts, str(exc).splitlines()[0]
+            )
+            if attempt < attempts:
+                delay = delays[attempt - 1]
+                log.info("Aguardando %s segundos antes de testar o proxy novamente.", delay)
+                await asyncio.sleep(delay)
+    raise RuntimeError(
+        "Não foi possível estabelecer conexão com o endereço/porta do proxy residencial "
+        "após as verificações iniciais. Confira PROXY_HOST, PROXY_PORT e a disponibilidade do provedor."
+    ) from last_error
+
+
+async def goto_with_retry(page, url, description, attempts=5):
+    """Repete navegações do SVRBR com timeout maior e espera progressiva para falhas de rede/proxy."""
+    last_error = None
+    delays_ms = (15000, 30000, 45000, 60000)
     for attempt in range(1, attempts + 1):
         try:
             log.info("Abrindo %s (tentativa %s/%s).", description, attempt, attempts)
-            await page.goto(url, wait_until="domcontentloaded", timeout=45000)
-            log.info("Página aberta: %s | URL=%s", description, page.url)
+            # 'commit' evita esperar indefinidamente por recursos secundários do site.
+            await page.goto(url, wait_until="commit", timeout=60000)
+            try:
+                await page.wait_for_load_state("domcontentloaded", timeout=25000)
+            except PlaywrightTimeoutError:
+                log.warning(
+                    "A resposta de %s começou, mas o carregamento DOM demorou; "
+                    "seguindo para validar a página.",
+                    description
+                )
+            log.info("Página acessada: %s | URL=%s", description, page.url)
             return
         except (PlaywrightTimeoutError, PlaywrightError) as exc:
             last_error = exc
@@ -128,7 +164,7 @@ async def goto_with_retry(page, url, description, attempts=5):
             if attempt < attempts:
                 delay = delays_ms[min(attempt - 1, len(delays_ms) - 1)]
                 log.info("Aguardando %s segundos antes de tentar novamente.", delay // 1000)
-                await page.wait_for_timeout(delay)
+                await asyncio.sleep(delay / 1000)
     raise RuntimeError(
         f"Não foi possível abrir {description} após {attempts} tentativas; "
         "verifique a disponibilidade do SVRBR e a conexão do proxy residencial."
@@ -394,7 +430,10 @@ async def main():
     panel_browser = None
     try:
         async with async_playwright() as playwright:
-            proxy_server = f"http://{os.environ['PROXY_HOST']}:{os.environ['PROXY_PORT']}"
+            proxy_host = os.environ["PROXY_HOST"]
+            proxy_port = int(os.environ["PROXY_PORT"])
+            proxy_server = f"http://{proxy_host}:{proxy_port}"
+            await check_proxy_endpoint(proxy_host, proxy_port)
             browser = await playwright.chromium.launch(
                 headless=True,
                 proxy={
