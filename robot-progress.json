@@ -1,27 +1,13 @@
 {
-  "run_id": "49900530673",
-  "updated_at": "2026-12-16T17:48:07.190385-03:00",
+  "run_id": "49917735863",
+  "updated_at": "2026-12-16T19:12:19.646728-03:00",
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
       "percent": 0,
       "status": "queued",
-      "message": "Não iniciado devido a uma falha anterior"
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 0,
-      "status": "queued",
-      "message": "Não iniciado devido a uma falha anterior"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "queued",
-      "message": "Não iniciado devido a uma falha anterior"
+      "message": "Aguardando coleta"
     }
   ]
 }
