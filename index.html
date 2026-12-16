@@ -11445,6 +11445,8 @@ return {
       let countdownWindowEnd = 0;
       let workflowPaused = false;
       let statusRefreshTimer = null;
+      let latestWorkflowRunId = null;
+      let latestWorkflowRunStatus = null;
       function setRobotExecutionIndicator(state, label) {
         const light = getElementSafe('robotExecutionLight');
         const text = getElementSafe('robotExecutionLabel');
@@ -11717,8 +11719,28 @@ return {
           if (!files.length) return;
           const updated = getElementSafe('robotProgressUpdated');
           const run = getElementSafe('robotProgressRun');
-          if (updated) updated.textContent = 'Última atualização: ' + formatDate(data.updated_at);
+          const progressTime = Date.parse(data.updated_at || '');
+          const ageSeconds = Number.isFinite(progressTime) ? Math.max(0, Math.floor((Date.now() - progressTime) / 1000)) : Infinity;
+          const sameRun = !latestWorkflowRunId || String(data.run_id) === String(latestWorkflowRunId);
+          const inProgress = files.some(file => file.status === 'in_progress');
+          const failed = files.some(file => file.status === 'failed');
+          const allCompleted = files.every(file => file.status === 'completed');
+          const fresh = ageSeconds <= 90;
+          if (updated) updated.textContent = 'Último sinal: ' + formatDate(data.updated_at) + (Number.isFinite(ageSeconds) ? ' • há ' + ageSeconds + ' s' : '');
           if (run) run.textContent = 'Execução #' + (data.run_id || '—');
+          if (sameRun && latestWorkflowRunStatus === 'in_progress' && fresh && inProgress) {
+            setRobotExecutionIndicator('running', 'ROBÔ TRABALHANDO');
+            setText('robotStatusValue', files.find(file => file.status === 'in_progress')?.message || 'Executando etapa da coleta');
+          } else if (sameRun && latestWorkflowRunStatus === 'in_progress' && !fresh) {
+            setRobotExecutionIndicator('queued', 'SEM SINAL RECENTE');
+            setText('robotStatusValue', 'Execução ativa, mas sem atualização há ' + (Number.isFinite(ageSeconds) ? ageSeconds + ' segundos' : 'tempo indeterminado'));
+          } else if (sameRun && failed) {
+            setRobotExecutionIndicator('failed', 'ERRO NA COLETA');
+            setText('robotStatusValue', files.find(file => file.status === 'failed')?.message || 'Falha durante a coleta');
+          } else if (sameRun && allCompleted && latestWorkflowRunStatus === 'completed') {
+            setRobotExecutionIndicator('success', 'COLETA CONCLUÍDA');
+            setText('robotStatusValue', 'Coleta dos relatórios concluída (DRY_RUN)');
+          }
           list.replaceChildren();
           files.forEach(file => {
             const wrap = document.createElement('div');
@@ -11766,6 +11788,8 @@ return {
           const payload = await runsResponse.json();
           const runs = Array.isArray(payload.workflow_runs) ? payload.workflow_runs : [];
           const latest = runs[0];
+          latestWorkflowRunId = latest ? latest.id : null;
+          latestWorkflowRunStatus = latest ? latest.status : null;
           setWorkflowPaused(workflow.state !== 'active');
           setControlAvailability(controlReady);
           if (latest && latest.status === 'in_progress') setRobotExecutionIndicator('running', 'ROBÔ EM EXECUÇÃO');
@@ -11844,7 +11868,7 @@ return {
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
         window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
-        statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 600000);
+        statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 60000);
       }
       return { render, handleIntervalChange, save, refresh, control };
     })();
