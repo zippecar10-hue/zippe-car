@@ -2829,17 +2829,14 @@
           <section class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 sm:p-5 space-y-3" aria-live="polite">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-base font-black text-[#002366]">Contagem para a próxima execução</h2>
-                <p class="text-xs text-slate-500 mt-1">Estimativa baseada no horário programado do GitHub Actions.</p>
+                <h2 class="text-base font-black text-[#002366]">Próxima execução programada</h2>
+                <p class="text-xs text-slate-500 mt-1">Horário previsto conforme o intervalo confirmado na nuvem.</p>
               </div>
-              <span class="text-xs font-bold text-[#0066CC]">Próxima janela</span>
+              <span class="text-xs font-bold text-[#0066CC]">Horário de Brasília</span>
             </div>
-            <p id="robotCountdownValue" class="text-3xl sm:text-4xl font-black tracking-wider text-[#002366] tabular-nums">--:--:--</p>
-            <div class="w-full h-3 rounded-full bg-blue-100 overflow-hidden">
-              <div id="robotCountdownBar" class="h-full rounded-full bg-[#0066CC] transition-[width] duration-700" style="width:0%"></div>
-            </div>
-            <p id="robotCountdownNext" class="text-xs text-slate-600">Calculando próxima janela prevista…</p>
-            <p class="text-[11px] text-slate-500">A barra indica o tempo até o próximo horário programado. O GitHub pode iniciar o robô com atraso, especialmente quando outra execução ainda estiver em andamento.</p>
+            <p id="robotNextRunValue" class="text-3xl sm:text-4xl font-black tracking-wider text-[#002366] tabular-nums">--:--</p>
+            <p id="robotNextRunNote" class="text-xs text-slate-600">Consultando o agendamento ativo…</p>
+            <p class="text-[11px] text-slate-500">O GitHub pode iniciar a execução alguns instantes depois do horário previsto.</p>
           </section>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2853,6 +2850,16 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div><h2 class="font-extrabold text-[#002366]">Progresso dos arquivos CSV</h2><p id="robotProgressUpdated" class="text-xs text-slate-500 mt-1">Aguardando dados da execução…</p></div>
               <span id="robotProgressRun" class="text-[11px] font-bold text-slate-500">Sem execução ativa</span>
+            </div>
+            <div class="space-y-2 rounded-xl bg-[#F0F5FF] p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-[#002366]">Progresso geral da execução</span>
+                <span id="robotOverallProgressPercent" class="text-sm font-black tabular-nums text-[#002366]">0%</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-blue-100 overflow-hidden">
+                <div id="robotOverallProgressBar" class="h-full rounded-full bg-[#0066CC] transition-[width] duration-500" style="width:0%"></div>
+              </div>
+              <p id="robotOverallProgressNote" class="text-[11px] text-slate-500">Aguardando o progresso real enviado pelo robô.</p>
             </div>
             <div id="robotFileProgressList" class="space-y-4"><p class="text-sm text-slate-500">O andamento de cada relatório aparecerá aqui durante a coleta.</p></div>
             <p class="text-[11px] text-slate-400">Percentuais por etapa real do processo: acesso, geração, disponibilidade e download do CSV. Não representam bytes baixados.</p>
@@ -11438,10 +11445,7 @@ return {
       const ALLOWED_INTERVALS = [5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440];
       let loading = false;
       let controlReady = false;
-      let countdownTimer = null;
       let activeIntervalMinutes = 10;
-      let countdownWindowStart = 0;
-      let countdownWindowEnd = 0;
       let workflowPaused = false;
       let statusRefreshTimer = null;
       let latestWorkflowRunId = null;
@@ -11462,54 +11466,34 @@ return {
           countdownWindowStart = window.start;
           countdownWindowEnd = window.end;
         }
-        paintCountdown();
-      }
-      function formatCountdown(ms) {
-        const total = Math.max(0, Math.ceil(ms / 1000));
-        const hours = Math.floor(total / 3600);
-        const minutes = Math.floor((total % 3600) / 60);
-        const seconds = total % 60;
-        return [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':');
+        paintNextRun();
       }
       function calculateNextCronWindow(now, minutes) {
         const periodMs = minutes * 60 * 1000;
         const end = (Math.floor(now / periodMs) + 1) * periodMs;
-        return { start: end - periodMs, end };
+        return { end };
       }
-      function paintCountdown() {
-        const now = Date.now();
+      function paintNextRun() {
+        const value = getElementSafe('robotNextRunValue');
+        const note = getElementSafe('robotNextRunNote');
+        if (!value || !note) return;
         if (workflowPaused) {
-          const value = getElementSafe('robotCountdownValue');
-          const bar = getElementSafe('robotCountdownBar');
-          const next = getElementSafe('robotCountdownNext');
-          if (value) value.textContent = 'PAUSADO';
-          if (bar) bar.style.width = '0%';
-          if (next) next.textContent = 'A contagem está suspensa enquanto a automação estiver pausada no GitHub.';
+          value.textContent = 'PAUSADO';
+          note.textContent = 'O agendamento está suspenso até o robô ser retomado.';
           return;
         }
-        if (!countdownWindowEnd || now >= countdownWindowEnd) {
-          const window = calculateNextCronWindow(now, activeIntervalMinutes);
-          countdownWindowStart = window.start;
-          countdownWindowEnd = window.end;
-        }
-        const remaining = countdownWindowEnd - now;
-        const total = countdownWindowEnd - countdownWindowStart;
-        const elapsed = Math.max(0, Math.min(total, now - countdownWindowStart));
-        const percent = total ? Math.round((elapsed / total) * 100) : 0;
-        const value = getElementSafe('robotCountdownValue');
-        const bar = getElementSafe('robotCountdownBar');
-        const next = getElementSafe('robotCountdownNext');
-        if (value) value.textContent = formatCountdown(remaining);
-        if (bar) bar.style.width = percent + '%';
-        if (next) next.textContent = 'Próxima janela prevista: ' + new Date(countdownWindowEnd).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' (horário de Brasília)';
+        const nextRun = calculateNextCronWindow(Date.now(), activeIntervalMinutes).end;
+        value.textContent = new Date(nextRun).toLocaleTimeString('pt-BR', {
+          timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit'
+        });
+        note.textContent = 'Próxima execução prevista para ' + new Date(nextRun).toLocaleDateString('pt-BR', {
+          timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric'
+        }) + '.';
       }
       function setActiveInterval(minutes) {
         if (!ALLOWED_INTERVALS.includes(Number(minutes))) return;
         activeIntervalMinutes = Number(minutes);
-        const window = calculateNextCronWindow(Date.now(), activeIntervalMinutes);
-        countdownWindowStart = window.start;
-        countdownWindowEnd = window.end;
-        paintCountdown();
+        paintNextRun();
       }
       async function loadActualInterval() {
         try {
@@ -11538,12 +11522,6 @@ return {
           if (feedback) feedback.textContent = 'ERRO AO CARREGAR DA NUVEM. O painel mantém apenas o último valor em memória e não considera nenhuma alteração como salva. ' + (error.message || '');
           return false;
         }
-      }
-      function startCountdown() {
-        if (countdownTimer) window.clearInterval(countdownTimer);
-        loadActualInterval();
-        paintCountdown();
-        countdownTimer = window.setInterval(paintCountdown, 1000);
       }
       function formatInterval(minutes) {
         return minutes < 60 ? minutes + ' minutos' : (minutes / 60) + (minutes === 60 ? ' hora' : ' horas');
@@ -11731,6 +11709,15 @@ return {
           const failed = files.some(file => file.status === 'failed');
           const allCompleted = files.every(file => file.status === 'completed');
           const fresh = ageSeconds <= 90;
+          const overallPercent = Math.round(files.reduce((sum, file) => sum + Math.max(0, Math.min(100, Number(file.percent) || 0)), 0) / files.length);
+          const overallPercentEl = getElementSafe('robotOverallProgressPercent');
+          const overallBar = getElementSafe('robotOverallProgressBar');
+          const overallNote = getElementSafe('robotOverallProgressNote');
+          if (sameRun) {
+            if (overallPercentEl) overallPercentEl.textContent = overallPercent + '%';
+            if (overallBar) overallBar.style.width = overallPercent + '%';
+            if (overallNote) overallNote.textContent = allCompleted ? 'Todas as etapas dos relatórios foram concluídas.' : failed ? 'Execução com falha em uma ou mais etapas.' : inProgress ? 'Percentual calculado a partir das etapas reais informadas pelo robô.' : 'Último percentual real registrado para esta execução.';
+          }
           if (updated) updated.textContent = 'Último sinal: ' + formatDate(data.updated_at) + (Number.isFinite(ageSeconds) ? ' • há ' + ageSeconds + ' s' : '');
           if (run) run.textContent = 'Execução #' + (data.run_id || '—');
           if (sameRun && latestWorkflowRunStatus === 'in_progress' && fresh && inProgress) {
@@ -11869,7 +11856,7 @@ return {
         } finally { setControlAvailability(controlReady); }
       }
       function render() {
-        renderSettings(); startCountdown(); refresh(); loadFileProgress(); checkControlIntegration();
+        renderSettings(); loadActualInterval(); paintNextRun(); refresh(); loadFileProgress(); checkControlIntegration();
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
         window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
