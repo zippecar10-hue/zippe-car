@@ -2841,7 +2841,16 @@
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1">Aguardando robô</p></div>
           </div>
 
-          <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+                    <section class="border border-blue-100 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 class="font-extrabold text-[#002366]">Progresso dos arquivos CSV</h2><p id="robotProgressUpdated" class="text-xs text-slate-500 mt-1">Aguardando dados da execução…</p></div>
+              <span id="robotProgressRun" class="text-[11px] font-bold text-slate-500">Sem execução ativa</span>
+            </div>
+            <div id="robotFileProgressList" class="space-y-4"><p class="text-sm text-slate-500">O andamento de cada relatório aparecerá aqui durante a coleta.</p></div>
+            <p class="text-[11px] text-slate-400">Percentuais por etapa real do processo: acesso, geração, disponibilidade e download do CSV. Não representam bytes baixados.</p>
+          </section>
+
+<section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
             <div class="flex items-start gap-3">
               <svg class="w-5 h-5 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>
               <div>
@@ -11654,6 +11663,54 @@ return {
         if (lines.length <= 4) lines.push('', 'O GitHub ainda não disponibilizou o detalhe técnico nesta consulta. Abra os logs completos pelo link abaixo.');
         details.textContent = lines.join('\n');
       }
+      async function loadFileProgress() {
+        const list = getElementSafe('robotFileProgressList');
+        if (!list) return;
+        try {
+          const response = await fetch('https://raw.githubusercontent.com/zippecar10-hue/zippe-car/robot-status/robot-progress.json?ts=' + Date.now(), { cache: 'no-store' });
+          if (!response.ok) {
+            if (response.status === 404) return;
+            throw new Error('HTTP ' + response.status);
+          }
+          const data = await response.json();
+          const files = Array.isArray(data.files) ? data.files : [];
+          if (!files.length) return;
+          const updated = getElementSafe('robotProgressUpdated');
+          const run = getElementSafe('robotProgressRun');
+          if (updated) updated.textContent = 'Última atualização: ' + formatDate(data.updated_at);
+          if (run) run.textContent = 'Execução #' + (data.run_id || '—');
+          list.replaceChildren();
+          files.forEach(file => {
+            const wrap = document.createElement('div');
+            wrap.className = 'space-y-1.5';
+            const top = document.createElement('div');
+            top.className = 'flex flex-wrap items-center justify-between gap-2';
+            const label = document.createElement('span');
+            label.className = 'text-sm font-bold text-[#002366]';
+            label.textContent = file.label || file.key;
+            const status = document.createElement('span');
+            status.className = 'text-xs font-bold ' + (file.status === 'completed' ? 'text-emerald-700' : file.status === 'in_progress' ? 'text-blue-700' : file.status === 'failed' ? 'text-rose-700' : 'text-slate-500');
+            status.textContent = file.status === 'completed' ? 'Concluído' : file.status === 'in_progress' ? 'Em andamento' : file.status === 'failed' ? 'Falhou' : 'Na fila';
+            const percent = document.createElement('span');
+            percent.className = 'text-xs font-black tabular-nums text-[#002366]';
+            percent.textContent = Math.max(0, Math.min(100, Number(file.percent) || 0)) + '%';
+            top.append(label, status, percent);
+            const track = document.createElement('div');
+            track.className = 'h-2.5 rounded-full bg-blue-100 overflow-hidden';
+            const bar = document.createElement('div');
+            bar.className = 'h-full rounded-full transition-all duration-500 ' + (file.status === 'completed' ? 'bg-emerald-500' : file.status === 'failed' ? 'bg-rose-500' : 'bg-[#0066CC]');
+            bar.style.width = Math.max(0, Math.min(100, Number(file.percent) || 0)) + '%';
+            track.appendChild(bar);
+            const message = document.createElement('p');
+            message.className = 'text-[11px] text-slate-500';
+            message.textContent = file.message || '';
+            wrap.append(top, track, message);
+            list.appendChild(wrap);
+          });
+        } catch (error) {
+          console.warn('Não foi possível atualizar o progresso dos CSVs:', error);
+        }
+      }
       async function refresh() {
         if (loading) return;
         loading = true;
@@ -11729,7 +11786,11 @@ return {
           showToast(error.message || 'Falha ao controlar o robô.', 'error');
         } finally { ids.forEach(id => { const button = getElementSafe(id); if (button) button.disabled = !controlReady; }); }
       }
-      function render() { renderSettings(); startCountdown(); refresh(); checkControlIntegration(); }
+      function render() {
+        renderSettings(); startCountdown(); refresh(); loadFileProgress(); checkControlIntegration();
+        if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
+        window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
+      }
       return { render, handleIntervalChange, save, refresh, control };
     })();
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
