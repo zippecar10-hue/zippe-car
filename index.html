@@ -11435,6 +11435,18 @@ return {
       let activeIntervalMinutes = 5;
       let countdownWindowStart = 0;
       let countdownWindowEnd = 0;
+      let workflowPaused = false;
+      let statusRefreshTimer = null;
+      function setWorkflowPaused(paused) {
+        const wasPaused = workflowPaused;
+        workflowPaused = Boolean(paused);
+        if (wasPaused && !workflowPaused) {
+          const window = calculateNextCronWindow(Date.now(), activeIntervalMinutes);
+          countdownWindowStart = window.start;
+          countdownWindowEnd = window.end;
+        }
+        paintCountdown();
+      }
       function formatCountdown(ms) {
         const total = Math.max(0, Math.ceil(ms / 1000));
         const hours = Math.floor(total / 3600);
@@ -11449,6 +11461,15 @@ return {
       }
       function paintCountdown() {
         const now = Date.now();
+        if (workflowPaused) {
+          const value = getElementSafe('robotCountdownValue');
+          const bar = getElementSafe('robotCountdownBar');
+          const next = getElementSafe('robotCountdownNext');
+          if (value) value.textContent = 'PAUSADO';
+          if (bar) bar.style.width = '0%';
+          if (next) next.textContent = 'A contagem está suspensa enquanto a automação estiver pausada no GitHub.';
+          return;
+        }
         if (!countdownWindowEnd || now >= countdownWindowEnd) {
           const window = calculateNextCronWindow(now, activeIntervalMinutes);
           countdownWindowStart = window.start;
@@ -11726,6 +11747,7 @@ return {
           const payload = await runsResponse.json();
           const runs = Array.isArray(payload.workflow_runs) ? payload.workflow_runs : [];
           const latest = runs[0];
+          setWorkflowPaused(workflow.state !== 'active');
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) {
             badge.textContent = workflow.state === 'active' ? 'GitHub conectado • Agendamento ativo' : 'Workflow ' + workflow.state;
@@ -11790,6 +11812,8 @@ return {
         renderSettings(); startCountdown(); refresh(); loadFileProgress(); checkControlIntegration();
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
         window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
+        if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
+        statusRefreshTimer = window.setInterval(refresh, 15000);
       }
       return { render, handleIntervalChange, save, refresh, control };
     })();
