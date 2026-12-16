@@ -31,6 +31,14 @@
     };
   </script>
   <style>
+    .robot-status-light { display:inline-block; width:13px; height:13px; flex:0 0 13px; border-radius:9999px; background:#94a3b8; box-shadow:0 0 0 3px rgba(148,163,184,.16); }
+    .robot-status-idle { background:#94a3b8; }
+    .robot-status-queued { background:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.16); }
+    .robot-status-running { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.18); animation:robotLightPulse 1.1s ease-in-out infinite; }
+    .robot-status-success { background:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.16); }
+    .robot-status-failed { background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.16); }
+    @keyframes robotLightPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(.82); } }
+    @media (prefers-reduced-motion: reduce) { .robot-status-running { animation:none; } }
     body {
       font-family: 'Inter', sans-serif;
       background-color: #F0F5FF;
@@ -2835,7 +2843,7 @@
           </section>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Status do robô</p><p id="robotStatusValue" class="text-lg font-black text-[#002366] mt-1">Aguardando construção</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Status do robô</p><div class="flex items-center gap-2 mt-2"><span id="robotExecutionLight" class="robot-status-light robot-status-idle" aria-hidden="true"></span><span id="robotExecutionLabel" class="text-sm font-extrabold text-slate-600">AGUARDANDO</span></div><p id="robotStatusValue" class="text-lg font-black text-[#002366] mt-1">Aguardando construção</p></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1">Ainda não existe</p></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-[#002366] mt-1">Aguardando robô</p></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1">Aguardando robô</p></div>
@@ -11437,6 +11445,14 @@ return {
       let countdownWindowEnd = 0;
       let workflowPaused = false;
       let statusRefreshTimer = null;
+      function setRobotExecutionIndicator(state, label) {
+        const light = getElementSafe('robotExecutionLight');
+        const text = getElementSafe('robotExecutionLabel');
+        if (!light || !text) return;
+        light.className = 'robot-status-light robot-status-' + state;
+        text.textContent = label;
+        text.className = 'text-sm font-extrabold ' + (state === 'running' || state === 'success' ? 'text-emerald-700' : state === 'failed' ? 'text-rose-700' : state === 'queued' ? 'text-amber-700' : 'text-slate-600');
+      }
       function setWorkflowPaused(paused) {
         const wasPaused = workflowPaused;
         workflowPaused = Boolean(paused);
@@ -11748,6 +11764,12 @@ return {
           const runs = Array.isArray(payload.workflow_runs) ? payload.workflow_runs : [];
           const latest = runs[0];
           setWorkflowPaused(workflow.state !== 'active');
+          if (latest && latest.status === 'in_progress') setRobotExecutionIndicator('running', 'ROBÔ EM EXECUÇÃO');
+          else if (latest && latest.status === 'queued') setRobotExecutionIndicator('queued', 'NA FILA DE EXECUÇÃO');
+          else if (latest && latest.status === 'completed' && latest.conclusion === 'success') setRobotExecutionIndicator('success', 'ÚLTIMA EXECUÇÃO OK');
+          else if (latest && latest.status === 'completed' && latest.conclusion === 'failure') setRobotExecutionIndicator('failed', 'ERRO NA EXECUÇÃO');
+          else if (workflow.state !== 'active') setRobotExecutionIndicator('idle', 'ROBÔ PAUSADO');
+          else setRobotExecutionIndicator('idle', 'AGUARDANDO');
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) {
             badge.textContent = workflow.state === 'active' ? 'GitHub conectado • Agendamento ativo' : 'Workflow ' + workflow.state;
@@ -11770,6 +11792,7 @@ return {
         } catch (error) {
           console.error('Falha ao consultar GitHub Actions:', error);
           setText('robotStatusValue', 'Não foi possível consultar');
+          setRobotExecutionIndicator('idle', 'SEM CONEXÃO COM GITHUB');
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) badge.textContent = 'Falha na consulta ao GitHub';
           const log = getElementSafe('robotActivityLog');
