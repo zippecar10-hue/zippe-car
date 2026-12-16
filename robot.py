@@ -87,30 +87,18 @@ async def click_text(page, patterns, description):
 
 
 async def click_generate_report(page):
-    """Localiza o controle Gerar mesmo quando o painel usa input submit em vez de button."""
-    selector = 'button, input[type="submit"], input[type="button"], a'
-    elements = page.locator(selector)
-    details = await elements.evaluate_all(
-        """els => els.map((e, i) => ({
-            index: i,
-            tag: e.tagName,
-            type: e.getAttribute('type'),
-            text: (e.innerText || e.textContent || '').trim(),
-            value: e.value || '',
-            aria: e.getAttribute('aria-label'),
-            visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)
-        }))"""
-    )
-    log.info("Controles disponíveis no relatório de motoristas: %s", json.dumps(details, ensure_ascii=False))
-    for item in details:
-        label = " ".join(str(item.get(k) or "") for k in ("text", "value", "aria")).strip()
-        if item.get("visible") and re.match(r"^gerar(?:\\b|$)", label, re.I):
-            locator = elements.nth(item["index"])
-            await locator.click()
-            log.info("Ação executada: Gerar relatório de motoristas (controle %s).", item["tag"])
+    """Clica no botão Gerar identificado pelo HTML exato do formulário de motoristas."""
+    locator = page.locator('button[type="submit"].btn.btn-light.btn-block')
+    await locator.wait_for(state="visible", timeout=20000)
+    count = await locator.count()
+    for index in range(count):
+        candidate = locator.nth(index)
+        label = (await candidate.inner_text()).strip()
+        if re.search(r"\\bGerar\\b", label, re.I):
+            await candidate.click()
+            log.info("Ação executada: botão Gerar do formulário de motoristas.")
             return
-    raise RuntimeError("Botão Gerar não encontrado entre os controles visíveis do relatório de motoristas.")
-
+    raise RuntimeError("O botão Gerar com seletor button[type=submit].btn.btn-light.btn-block não foi encontrado.");
 
 async def goto_with_retry(page, url, description, attempts=3):
     """Repete navegações do SVRBR em caso de falha temporária de rede."""
