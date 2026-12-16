@@ -26,6 +26,9 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Preparar pasta do marcador mensal
+        run: mkdir -p .robot_state && touch .robot_state/.keep
+
       - name: Restaurar marcador mensal (somente competência, sem dados de corridas)
         uses: actions/cache@v4
         with:
