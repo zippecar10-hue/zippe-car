@@ -78,21 +78,41 @@ def publish_progress():
                     raise
 
         file_url = f"{api}/contents/{PROGRESS_PATH}?ref={PROGRESS_BRANCH}"
-        try:
-            existing = request_json(file_url)
-            sha = existing.get("sha")
-        except urllib.error.HTTPError as exc:
-            if exc.code != 404:
-                raise
-            sha = None
-        body = {
-            "message": f"Atualiza progresso do robô (execução {PROGRESS_RUN_ID})",
-            "content": base64.b64encode(json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii"),
-            "branch": PROGRESS_BRANCH,
-        }
-        if sha:
-            body["sha"] = sha
-        request_json(f"{api}/contents/{PROGRESS_PATH}", "PUT", body)
+        encoded_payload = base64.b64encode(
+            json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+        ).decode("ascii")
+
+        # Outra execução pode atualizar o mesmo arquivo entre a leitura do SHA e o PUT.
+        # Em HTTP 409, busca o SHA mais recente e tenta publicar novamente.
+        for attempt in range(1, 4):
+            try:
+                existing = request_json(file_url)
+                sha = existing.get("sha")
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                sha = None
+
+            body = {
+                "message": f"Atualiza progresso do robô (execução {PROGRESS_RUN_ID})",
+                "content": encoded_payload,
+                "branch": PROGRESS_BRANCH,
+            }
+            if sha:
+                body["sha"] = sha
+
+            try:
+                request_json(f"{api}/contents/{PROGRESS_PATH}", "PUT", body)
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code != 409 or attempt == 3:
+                    raise
+                log.warning(
+                    "Conflito 409 ao publicar progresso; atualizando SHA e repetindo (%s/3).",
+                    attempt
+                )
+                import time
+                time.sleep(attempt)
     except Exception as exc:
         log.warning("Não foi possível publicar progresso no painel: %s", str(exc).splitlines()[0])
 
