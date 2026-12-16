@@ -2818,6 +2818,22 @@
             <p id="robotSettingsFeedback" class="text-xs text-slate-500" aria-live="polite">Intervalo padrão: a cada 3 horas.</p>
           </section>
 
+          <section class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 sm:p-5 space-y-3" aria-live="polite">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-black text-[#002366]">Contagem para a próxima execução</h2>
+                <p class="text-xs text-slate-500 mt-1">Estimativa baseada no horário programado do GitHub Actions.</p>
+              </div>
+              <span class="text-xs font-bold text-[#0066CC]">Próxima janela</span>
+            </div>
+            <p id="robotCountdownValue" class="text-3xl sm:text-4xl font-black tracking-wider text-[#002366] tabular-nums">--:--:--</p>
+            <div class="w-full h-3 rounded-full bg-blue-100 overflow-hidden">
+              <div id="robotCountdownBar" class="h-full rounded-full bg-[#0066CC] transition-[width] duration-700" style="width:0%"></div>
+            </div>
+            <p id="robotCountdownNext" class="text-xs text-slate-600">Calculando próxima janela prevista…</p>
+            <p class="text-[11px] text-slate-500">A barra indica o tempo até o próximo horário programado. O GitHub pode iniciar o robô com atraso, especialmente quando outra execução ainda estiver em andamento.</p>
+          </section>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Status do robô</p><p id="robotStatusValue" class="text-lg font-black text-[#002366] mt-1">Aguardando construção</p></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1">Ainda não existe</p></div>
@@ -11406,6 +11422,78 @@ return {
       const ALLOWED_INTERVALS = [5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440];
       let loading = false;
       let controlReady = false;
+      let countdownTimer = null;
+      let activeIntervalMinutes = 5;
+      let countdownWindowStart = 0;
+      let countdownWindowEnd = 0;
+      function formatCountdown(ms) {
+        const total = Math.max(0, Math.ceil(ms / 1000));
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const seconds = total % 60;
+        return [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':');
+      }
+      function calculateNextCronWindow(now, minutes) {
+        const periodMs = minutes * 60 * 1000;
+        const end = (Math.floor(now / periodMs) + 1) * periodMs;
+        return { start: end - periodMs, end };
+      }
+      function paintCountdown() {
+        const now = Date.now();
+        if (!countdownWindowEnd || now >= countdownWindowEnd) {
+          const window = calculateNextCronWindow(now, activeIntervalMinutes);
+          countdownWindowStart = window.start;
+          countdownWindowEnd = window.end;
+        }
+        const remaining = countdownWindowEnd - now;
+        const total = countdownWindowEnd - countdownWindowStart;
+        const elapsed = Math.max(0, Math.min(total, now - countdownWindowStart));
+        const percent = total ? Math.round((elapsed / total) * 100) : 0;
+        const value = getElementSafe('robotCountdownValue');
+        const bar = getElementSafe('robotCountdownBar');
+        const next = getElementSafe('robotCountdownNext');
+        if (value) value.textContent = formatCountdown(remaining);
+        if (bar) bar.style.width = percent + '%';
+        if (next) next.textContent = 'Próxima janela prevista: ' + new Date(countdownWindowEnd).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' (horário de Brasília)';
+      }
+      function setActiveInterval(minutes) {
+        if (!ALLOWED_INTERVALS.includes(Number(minutes))) return;
+        activeIntervalMinutes = Number(minutes);
+        const window = calculateNextCronWindow(Date.now(), activeIntervalMinutes);
+        countdownWindowStart = window.start;
+        countdownWindowEnd = window.end;
+        paintCountdown();
+      }
+      async function loadActualInterval() {
+        const cronToMinutes = {
+          '*/5 * * * *': 5, '*/10 * * * *': 10, '*/15 * * * *': 15, '*/30 * * * *': 30,
+          '0 * * * *': 60, '0 */2 * * *': 120, '0 */3 * * *': 180,
+          '0 */4 * * *': 240, '0 */6 * * *': 360, '0 */12 * * *': 720, '0 0 * * *': 1440
+        };
+        try {
+          const response = await fetch('https://raw.githubusercontent.com/zippecar10-hue/zippe-car/main/.github/workflows/robot.yml', { cache: 'no-store' });
+          if (!response.ok) throw new Error('Não foi possível ler o agendamento atual.');
+          const yaml = await response.text();
+          const match = yaml.match(/- cron:\s*["']?([^"'\r\n]+)["']?/);
+          const minutes = match ? cronToMinutes[match[1].trim()] : null;
+          if (minutes) {
+            setActiveInterval(minutes);
+            const select = getElementSafe('robotIntervalSelect');
+            if (select) select.value = String(minutes);
+            const feedback = getElementSafe('robotSettingsFeedback');
+            if (feedback) feedback.textContent = 'Agendamento real do GitHub: a cada ' + formatInterval(minutes) + '.';
+          }
+        } catch (error) {
+          console.warn('Não foi possível sincronizar o cron para o contador:', error);
+          setActiveInterval(readSettings().intervalMinutes);
+        }
+      }
+      function startCountdown() {
+        if (countdownTimer) window.clearInterval(countdownTimer);
+        loadActualInterval();
+        paintCountdown();
+        countdownTimer = window.setInterval(paintCountdown, 1000);
+      }
       function formatInterval(minutes) {
         return minutes < 60 ? minutes + ' minutos' : (minutes / 60) + (minutes === 60 ? ' hora' : ' horas');
       }
@@ -11456,6 +11544,7 @@ return {
         const settings = readSettings();
         const select = getElementSafe('robotIntervalSelect');
         if (select) select.value = String(settings.intervalMinutes);
+        setActiveInterval(settings.intervalMinutes);
         const feedback = getElementSafe('robotSettingsFeedback');
         if (feedback) feedback.textContent = 'Intervalo selecionado/salvo neste navegador: ' + formatInterval(settings.intervalMinutes) + '. O GitHub é atualizado ao clicar em Salvar intervalo.';
       }
@@ -11483,6 +11572,7 @@ return {
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) throw new Error(result.error || 'O GitHub não confirmou a alteração.');
           window.localStorage.setItem('zippe_car_robot_settings_v2', JSON.stringify({ intervalMinutes: minutes }));
+          setActiveInterval(minutes);
           if (feedback) feedback.textContent = result.message + ' O GitHub pode levar alguns minutos para aplicar o novo cron.';
           showToast(result.message || 'Intervalo atualizado no GitHub.', 'success');
         } catch (error) {
@@ -11639,7 +11729,7 @@ return {
           showToast(error.message || 'Falha ao controlar o robô.', 'error');
         } finally { ids.forEach(id => { const button = getElementSafe(id); if (button) button.disabled = !controlReady; }); }
       }
-      function render() { renderSettings(); refresh(); checkControlIntegration(); }
+      function render() { renderSettings(); startCountdown(); refresh(); checkControlIntegration(); }
       return { render, handleIntervalChange, save, refresh, control };
     })();
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
