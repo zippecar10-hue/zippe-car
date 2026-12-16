@@ -184,35 +184,20 @@ async def download_passenger_csv(page, start, end, target):
 async def download_driver_csv(page, start, end, target):
     url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
     await page.goto(url, wait_until="domcontentloaded")
-    await page.wait_for_timeout(700)
+    await page.wait_for_timeout(500)
 
-    # O intervalo é enviado no próprio link. Não clicar em Pesquisar.
-    # O botão fica logo abaixo de "Só motoristas com cupom absorvido";
-    # aceitamos os rótulos usuais sem clicar em outros controles do relatório.
-    generate_patterns = [
-        r"^gerar$",
-        r"^gerar +csv$",
-        r"^gerar +relat[oó]rio$",
-        r"^gerar +relat[oó]rio +csv$",
-    ]
-    try:
-        async with page.expect_download(timeout=60000) as download_info:
-            await click_text(page, generate_patterns, "Gerar CSV (motoristas)")
-        await (await download_info.value).save_as(target)
-        log.info("CSV de motoristas baixado.")
-    except Exception:
-        controls = await page.locator("button:visible, a:visible, input[type=submit]:visible").evaluate_all(
-            """els => els.map(e => ({
-                tag: e.tagName,
-                text: (e.innerText || e.value || e.getAttribute('aria-label') || '').trim(),
-                type: e.getAttribute('type'),
-                name: e.getAttribute('name')
-            }))"""
-        )
-        body_text = (await page.locator("body").inner_text())[-1800:]
-        log.error("Não foi possível acionar a geração do CSV de motoristas. Controles visíveis: %s", json.dumps(controls, ensure_ascii=False))
-        log.error("Trecho final do relatório: %s", body_text.replace("\\n", " | "))
-        raise
+    # Primeiro gera/aplica o relatório usando o botão abaixo dos filtros.
+    await click_text(page, [r"^gerar$"], "Gerar relatório de motoristas")
+    await page.wait_for_load_state("domcontentloaded")
+    await page.get_by_role("button", name=re.compile(r"^csv$", re.I)).wait_for(
+        state="visible", timeout=60000
+    )
+
+    # O botão CSV da tabela é o que inicia o download do arquivo.
+    async with page.expect_download(timeout=60000) as download_info:
+        await click_text(page, [r"^csv$"], "Exportar CSV (motoristas)")
+    await (await download_info.value).save_as(target)
+    log.info("CSV de motoristas baixado.")
 
 
 async def login_panel_supabase(page):
