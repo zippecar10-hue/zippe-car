@@ -2830,8 +2830,9 @@
             <div class="flex items-start gap-3">
               <svg class="w-5 h-5 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>
               <div>
-                <p class="font-extrabold text-amber-900 text-sm">Configuração preparada — automação ainda não conectada</p>
-                <p class="text-xs sm:text-sm text-amber-800 mt-1">O intervalo escolhido fica salvo neste navegador nesta primeira etapa. Para controlar execuções reais, pausar o robô e executar manualmente, ainda vamos criar o robô e conectar esta área ao GitHub Actions. Nenhuma execução será simulada.</p>
+                <p class="font-extrabold text-amber-900 text-sm">Conectado ao GitHub Actions • modo de teste</p>
+                <p id="robotIntegrationNotice" class="text-xs sm:text-sm text-amber-800 mt-1">Consultando o estado real do workflow e suas execuções. Nenhuma importação real será feita enquanto DRY_RUN estiver ativo.</p>
+                <div class="mt-3 flex flex-wrap gap-3 text-xs font-bold"><button type="button" onclick="ZippeRobotPanel.refresh()" class="underline text-[#002366]">Atualizar status</button><a href="https://github.com/zippecar10-hue/zippe-car/actions/workflows/robot.yml" target="_blank" rel="noopener noreferrer" class="underline text-[#002366]">Abrir GitHub Actions</a></div>
               </div>
             </div>
           </section>
@@ -11391,19 +11392,18 @@ return {
     // =====================================================================
     const ZippeRobotPanel = (() => {
       const STORAGE_KEY = 'zippe_car_robot_settings_v1';
+      const API = 'https://api.github.com/repos/zippecar10-hue/zippe-car';
+      const WORKFLOW = 'robot.yml';
       const DEFAULT_SETTINGS = { intervalHours: 3 };
+      let loading = false;
       function readSettings() {
         try {
-          const raw = window.localStorage.getItem(STORAGE_KEY);
-          if (!raw) return { ...DEFAULT_SETTINGS };
-          const parsed = JSON.parse(raw);
+          const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
           const hours = Number(parsed.intervalHours);
           return { intervalHours: Number.isInteger(hours) && hours >= 1 && hours <= 24 ? hours : 3 };
-        } catch (error) {
-          return { ...DEFAULT_SETTINGS };
-        }
+        } catch (_) { return { ...DEFAULT_SETTINGS }; }
       }
-      function render() {
+      function renderSettings() {
         const settings = readSettings();
         const select = getElementSafe('robotIntervalSelect');
         const customWrap = getElementSafe('robotCustomIntervalWrap');
@@ -11419,7 +11419,7 @@ return {
           if (customInput) customInput.value = String(settings.intervalHours);
         }
         const feedback = getElementSafe('robotSettingsFeedback');
-        if (feedback) feedback.textContent = `Intervalo salvo neste navegador: a cada ${settings.intervalHours} hora(s). A integração com o GitHub será ativada na próxima etapa.`;
+        if (feedback) feedback.textContent = 'Frequência real configurada no GitHub: a cada 3 horas. A escolha abaixo ainda é apenas uma preferência local.';
       }
       function handleIntervalChange() {
         const select = getElementSafe('robotIntervalSelect');
@@ -11438,15 +11438,95 @@ return {
         }
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ intervalHours: hours }));
-          render();
-          showToast('Intervalo salvo neste navegador. A automação real será conectada depois.', 'success');
-        } catch (error) {
-          showToast('Não foi possível salvar a configuração neste navegador.', 'error');
-        }
+          renderSettings();
+          showToast('Preferência salva neste navegador. O agendamento ativo continua a cada 3 horas.', 'info');
+        } catch (_) { showToast('Não foi possível salvar a configuração neste navegador.', 'error'); }
       }
-      return { render, handleIntervalChange, save };
+      function formatDate(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      }
+      function setText(id, value) {
+        const el = getElementSafe(id);
+        if (el) el.textContent = value;
+      }
+      function addHistoryItem(container, run) {
+        const row = document.createElement('div');
+        row.className = 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 py-3 text-left';
+        const info = document.createElement('div');
+        const title = document.createElement('p');
+        title.className = 'text-sm font-bold text-[#002366]';
+        title.textContent = run.display_title || ('Execução #' + run.run_number);
+        const meta = document.createElement('p');
+        meta.className = 'text-xs text-slate-500 mt-1';
+        meta.textContent = formatDate(run.updated_at || run.created_at) + ' • ' + (run.event === 'schedule' ? 'Agendada' : run.event === 'workflow_dispatch' ? 'Manual' : run.event);
+        info.append(title, meta);
+        const status = document.createElement('span');
+        status.className = 'text-xs font-extrabold ' + (run.conclusion === 'success' ? 'text-emerald-700' : run.conclusion === 'failure' ? 'text-rose-700' : 'text-amber-700');
+        status.textContent = run.status === 'in_progress' || run.status === 'queued' ? 'Em andamento' : run.conclusion === 'success' ? 'Concluída' : run.conclusion === 'failure' ? 'Falhou' : run.conclusion || run.status || '—';
+        const link = document.createElement('a');
+        link.href = run.html_url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'text-xs font-bold text-[#0066CC] underline';
+        link.textContent = 'Ver execução no GitHub';
+        const right = document.createElement('div');
+        right.className = 'flex items-center gap-3 flex-wrap';
+        right.append(status, link);
+        row.append(info, right);
+        container.appendChild(row);
+      }
+      async function refresh() {
+        if (loading) return;
+        loading = true;
+        setText('robotStatusValue', 'Consultando GitHub…');
+        try {
+          const headers = { Accept: 'application/vnd.github+json' };
+          const [workflowResponse, runsResponse] = await Promise.all([
+            fetch(API + '/actions/workflows/' + WORKFLOW, { headers, cache: 'no-store' }),
+            fetch(API + '/actions/workflows/' + WORKFLOW + '/runs?per_page=10', { headers, cache: 'no-store' })
+          ]);
+          if (!workflowResponse.ok || !runsResponse.ok) throw new Error('GitHub respondeu HTTP ' + (!workflowResponse.ok ? workflowResponse.status : runsResponse.status));
+          const workflow = await workflowResponse.json();
+          const payload = await runsResponse.json();
+          const runs = Array.isArray(payload.workflow_runs) ? payload.workflow_runs : [];
+          const latest = runs[0];
+          const badge = getElementSafe('robotConnectionBadge');
+          if (badge) {
+            badge.textContent = workflow.state === 'active' ? 'GitHub conectado • Agendamento ativo' : 'Workflow ' + workflow.state;
+            badge.className = 'inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold';
+          }
+          setText('robotStatusValue', latest ? (latest.status === 'in_progress' || latest.status === 'queued' ? 'Executando' : latest.conclusion === 'success' ? 'Ativo • última execução OK' : latest.conclusion === 'failure' ? 'Atenção • última falhou' : latest.conclusion || latest.status) : (workflow.state === 'active' ? 'Agendado • aguardando execução' : workflow.state));
+          setText('robotLastRunValue', latest ? formatDate(latest.updated_at || latest.created_at) : 'Ainda não existe');
+          const successful = latest && latest.status === 'completed' && latest.conclusion === 'success';
+          setText('robotDriversValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
+          setText('robotPassengersValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
+          const log = getElementSafe('robotActivityLog');
+          if (log) {
+            log.replaceChildren();
+            if (!runs.length) {
+              log.textContent = 'O GitHub ainda não registrou execuções deste workflow.';
+              log.className = 'p-6 text-center text-sm text-slate-500';
+            } else {
+              log.className = 'px-4 py-1';
+              runs.forEach(run => addHistoryItem(log, run));
+            }
+          }
+          const note = getElementSafe('robotIntegrationNotice');
+          if (note) note.textContent = 'Painel conectado para consulta ao GitHub Actions. As execuções estão em modo de teste (DRY_RUN): os CSVs são coletados, mas nenhum repasse é calculado e nenhum ponto é creditado.';
+        } catch (error) {
+          console.error('Falha ao consultar GitHub Actions:', error);
+          setText('robotStatusValue', 'Não foi possível consultar');
+          const badge = getElementSafe('robotConnectionBadge');
+          if (badge) badge.textContent = 'Falha na consulta ao GitHub';
+          const log = getElementSafe('robotActivityLog');
+          if (log) log.textContent = 'Não foi possível carregar o histórico. Tente atualizar ou consulte o GitHub Actions diretamente.';
+        } finally { loading = false; }
+      }
+      function render() { renderSettings(); refresh(); }
+      return { render, handleIntervalChange, save, refresh };
     })();
-
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
     function saveRobotSettings() { ZippeRobotPanel.save(); }
 
