@@ -184,12 +184,35 @@ async def download_passenger_csv(page, start, end, target):
 async def download_driver_csv(page, start, end, target):
     url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
     await page.goto(url, wait_until="domcontentloaded")
-    # O intervalo é enviado no próprio link. Conforme orientação do operador,
-    # não clicar em Pesquisar: a única ação do relatório é Gerar.
-    async with page.expect_download(timeout=60000) as download_info:
-        await click_text(page, [r"^gerar$"], "Gerar CSV (motoristas)")
-    await (await download_info.value).save_as(target)
-    log.info("CSV de motoristas baixado.")
+    await page.wait_for_timeout(700)
+
+    # O intervalo é enviado no próprio link. Não clicar em Pesquisar.
+    # O botão fica logo abaixo de "Só motoristas com cupom absorvido";
+    # aceitamos os rótulos usuais sem clicar em outros controles do relatório.
+    generate_patterns = [
+        r"^gerar$",
+        r"^gerar\\s+csv$",
+        r"^gerar\\s+relat[oó]rio$",
+        r"^gerar\\s+relat[oó]rio\\s+csv$",
+    ]
+    try:
+        async with page.expect_download(timeout=60000) as download_info:
+            await click_text(page, generate_patterns, "Gerar CSV (motoristas)")
+        await (await download_info.value).save_as(target)
+        log.info("CSV de motoristas baixado.")
+    except Exception:
+        controls = await page.locator("button:visible, a:visible, input[type=submit]:visible").evaluate_all(
+            """els => els.map(e => ({
+                tag: e.tagName,
+                text: (e.innerText || e.value || e.getAttribute('aria-label') || '').trim(),
+                type: e.getAttribute('type'),
+                name: e.getAttribute('name')
+            }))"""
+        )
+        body_text = (await page.locator("body").inner_text())[-1800:]
+        log.error("Não foi possível acionar a geração do CSV de motoristas. Controles visíveis: %s", json.dumps(controls, ensure_ascii=False))
+        log.error("Trecho final do relatório: %s", body_text.replace("\\n", " | "))
+        raise
 
 
 async def login_panel_supabase(page):
