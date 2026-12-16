@@ -2839,11 +2839,11 @@
             <p class="text-[11px] text-slate-500">O GitHub pode iniciar a execução alguns instantes depois do horário previsto.</p>
           </section>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Status do robô</p><div class="flex items-center gap-2 mt-2"><span id="robotExecutionLight" class="robot-status-light robot-status-idle" aria-hidden="true"></span><span id="robotExecutionLabel" class="text-sm font-extrabold text-slate-600">AGUARDANDO</span></div><p id="robotStatusValue" class="text-lg font-black text-[#002366] mt-1">Aguardando construção</p></div>
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1">Ainda não existe</p></div>
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-[#002366] mt-1">Aguardando robô</p></div>
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4"><p class="text-xs font-bold text-slate-500">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1">Aguardando robô</p></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start gap-3">
+            <div id="robotStatusCard" class="self-start min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-3.5"><p class="text-xs font-bold text-slate-600">Status do robô</p><div class="flex items-center gap-2 mt-2"><span id="robotExecutionLight" class="robot-status-light robot-status-idle" aria-hidden="true"></span><span id="robotExecutionLabel" class="text-sm font-extrabold text-slate-700">AGUARDANDO</span></div><p id="robotStatusValue" title="Aguardando construção" class="text-sm leading-snug font-extrabold text-slate-800 mt-1 line-clamp-4 break-words">Aguardando construção</p></div>
+            <div class="self-start min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1 break-words">Ainda não existe</p></div>
+            <div class="self-start min-w-0 rounded-2xl border border-[#002366] bg-[#002366] p-3.5"><p class="text-xs font-bold text-blue-100">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-white mt-1 break-words">Aguardando robô</p></div>
+            <div class="self-start min-w-0 rounded-2xl border border-blue-200 bg-[#DCEBFF] p-3.5"><p class="text-xs font-bold text-[#24518A]">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1 break-words">Aguardando robô</p></div>
           </div>
 
                     <section class="border border-blue-100 rounded-2xl p-4 sm:p-5 space-y-4">
@@ -11451,11 +11451,24 @@ return {
       let latestWorkflowRunId = null;
       let latestWorkflowRunStatus = null;
       function setRobotExecutionIndicator(state, label) {
+        const card = getElementSafe('robotStatusCard');
+        if (card) {
+          const palettes = {
+            running: 'border-blue-300 bg-blue-50',
+            success: 'border-emerald-300 bg-emerald-50',
+            failed: 'border-rose-300 bg-rose-50',
+            queued: 'border-amber-300 bg-amber-50',
+            idle: 'border-slate-200 bg-slate-50'
+          };
+          card.className = 'self-start min-w-0 rounded-2xl border p-3.5 ' + (palettes[state] || palettes.idle);
+        }
         const light = getElementSafe('robotExecutionLight');
         const text = getElementSafe('robotExecutionLabel');
         if (!light || !text) return;
         light.className = 'robot-status-light robot-status-' + state;
         text.textContent = label;
+        const statusValue = getElementSafe('robotStatusValue');
+        if (statusValue) statusValue.className = 'text-sm leading-snug font-extrabold mt-1 line-clamp-4 break-words ' + (state === 'failed' ? 'text-rose-900' : state === 'success' ? 'text-emerald-900' : state === 'running' ? 'text-blue-900' : state === 'queued' ? 'text-amber-900' : 'text-slate-800');
         text.className = 'text-sm font-extrabold ' + (state === 'running' || state === 'success' ? 'text-emerald-700' : state === 'failed' ? 'text-rose-700' : state === 'queued' ? 'text-amber-700' : 'text-slate-600');
       }
       function setWorkflowPaused(paused) {
@@ -11623,7 +11636,10 @@ return {
       }
       function setText(id, value) {
         const el = getElementSafe(id);
-        if (el) el.textContent = value;
+        if (el) {
+          el.textContent = value;
+          if (id === 'robotStatusValue') el.title = String(value ?? '');
+        }
       }
       function addHistoryItem(container, run) {
         const row = document.createElement('div');
