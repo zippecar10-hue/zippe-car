@@ -618,6 +618,13 @@ async def main():
         if run_base and os.getenv("DRY_RUN", "true").strip().lower() in ("0", "false", "no"):
             mark_base_processed()
         log.info("Execução concluída com sucesso.")
+    except Exception as exc:
+        for item in list(PROGRESS_FILES.values()):
+            if item.get("status") == "in_progress":
+                progress_update(item["key"], item["label"], item.get("percent", 0), "failed", "Falha: " + str(exc).splitlines()[0][:180])
+            elif item.get("status") == "queued":
+                progress_update(item["key"], item["label"], 0, "queued", "Não iniciado devido a uma falha anterior")
+        raise
     finally:
         if panel_browser:
             await panel_browser.close()
