@@ -177,10 +177,25 @@ async def login_svrbr(page):
         "senha SVRBR",
     )
     await click_text(page, [r"entrar no sistema", r"^entrar$", r"acessar", r"login"], "login SVRBR")
-    await page.wait_for_load_state("domcontentloaded")
-    await page.wait_for_timeout(1200)
+    try:
+        await page.wait_for_load_state("domcontentloaded", timeout=15000)
+    except PlaywrightTimeoutError:
+        log.warning("A página não concluiu a navegação após o envio do login; verificando o estado atual.")
+    await page.wait_for_timeout(1800)
+    log.info("Após envio do login SVRBR: URL=%s | título=%s", page.url, await page.title())
     if "login.php" in page.url.lower():
-        raise RuntimeError("O SVRBR não confirmou o login. Confira os Secrets ZIPCAR_USERNAME e ZIPCAR_PASSWORD.")
+        post_login_text = (await page.locator("body").inner_text())[:1600]
+        post_login_inputs = await page.locator("input").evaluate_all(
+            """els => els.map(e => ({
+                type: e.getAttribute('type'),
+                name: e.getAttribute('name'),
+                id: e.id,
+                visible: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)
+            }))"""
+        )
+        log.error("O SVRBR permaneceu na tela de login. Texto após envio: %s", post_login_text.replace("\\n", " | "))
+        log.error("Campos após envio: %s", json.dumps(post_login_inputs, ensure_ascii=False))
+        raise RuntimeError("O SVRBR permaneceu na tela de login. Verifique no log se apareceu mensagem de usuário/senha inválidos; nenhum dado secreto foi registrado.")
     log.info("Login no SVRBR confirmado.")
 
 
