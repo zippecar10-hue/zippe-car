@@ -86,6 +86,27 @@ async def click_text(page, patterns, description):
     raise RuntimeError(f"Ação '{description}' não encontrada.")
 
 
+async def goto_with_retry(page, url, description, attempts=3):
+    """Repete navegações do SVRBR em caso de falha temporária de rede."""
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            log.info("Abrindo %s (tentativa %s/%s).", description, attempt, attempts)
+            await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            return
+        except (PlaywrightTimeoutError, PlaywrightError) as exc:
+            last_error = exc
+            log.warning(
+                "Falha ao abrir %s na tentativa %s/%s: %s",
+                description, attempt, attempts, str(exc).splitlines()[0]
+            )
+            if attempt < attempts:
+                await page.wait_for_timeout(15000)
+    raise RuntimeError(
+        f"Não foi possível abrir {description} após {attempts} tentativas."
+    ) from last_error
+
+
 async def login_svrbr(page):
     await goto_with_retry(page, LOGIN_URL, "login do SVRBR")
     await page.wait_for_timeout(800)
