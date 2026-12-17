@@ -243,17 +243,45 @@ async def click_generate_report(page):
             return
     raise RuntimeError("Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log.")
 
-async def check_proxy_endpoint(host, port, attempts=6):
-    """Aguarda a disponibilidade do proxy GTI antes de iniciar o acesso ao SVRBR."""
-    retry_delay = 20
-    connect_timeout = 12
+def log_runner_network_context():
+    """Registra dados não secretos para comparar a rede dos runners entre execuções."""
+    log.info(
+        "Ambiente do runner: OS=%s | arquitetura=%s | ambiente=%s | nome=%s | imagem=%s",
+        os.getenv("RUNNER_OS", "indisponível"),
+        os.getenv("RUNNER_ARCH", "indisponível"),
+        os.getenv("RUNNER_ENVIRONMENT", "indisponível"),
+        os.getenv("RUNNER_NAME", "indisponível"),
+        os.getenv("ImageVersion", "indisponível"),
+    )
+    try:
+        request = urllib.request.Request(
+            "https://api.ipify.org",
+            headers={"User-Agent": "zippe-car-robot-network-diagnostic"},
+        )
+        with urllib.request.urlopen(request, timeout=8) as response:
+            egress_ip = response.read(64).decode("ascii", errors="ignore").strip()
+        if re.fullmatch(r"[0-9a-fA-F:.]+", egress_ip):
+            log.info("IP público de saída do runner (antes do proxy): %s", egress_ip)
+        else:
+            log.warning("O serviço de diagnóstico retornou um formato de IP inesperado.")
+    except Exception as exc:
+        log.warning(
+            "Não foi possível consultar o IP público de saída do runner: %s",
+            str(exc).splitlines()[0],
+        )
+
+
+async def check_proxy_endpoint(host, port, attempts=12):
+    """Aguarda o proxy GTI com janela ampliada para oscilações temporárias de rede."""
+    retry_delay = 15
+    connect_timeout = 15
     last_error = None
 
     for attempt in range(1, attempts + 1):
         try:
             log.info(
-                "Verificando conexão com o proxy residencial GTI (tentativa %s/%s).",
-                attempt, attempts
+                "Verificando conexão TCP com o proxy GTI (tentativa %s/%s; timeout %ss).",
+                attempt, attempts, connect_timeout
             )
             connection = await asyncio.to_thread(
                 socket.create_connection, (host, port), connect_timeout
@@ -269,16 +297,17 @@ async def check_proxy_endpoint(host, port, attempts=6):
             )
             if attempt < attempts:
                 log.info(
-                    "Aguardando %s segundos para a conexão GTI se restabelecer.",
+                    "Aguardando %s segundos antes de testar novamente o endpoint GTI.",
                     retry_delay
                 )
                 await asyncio.sleep(retry_delay)
 
     raise RuntimeError(
         "O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint "
-        f"do proxy GTI ({host}:{port}) após {attempts} tentativas. Isso não confirma "
-        "falha de usuário/senha: verifique se host e porta estão corretos, se o endpoint "
-        "aceita conexões externas e se o provedor permite acesso a partir do GitHub Actions."
+        f"do proxy GTI ({host}:{port}) após {attempts} tentativas, durante cerca de "
+        f"{attempts * connect_timeout + (attempts - 1) * retry_delay} segundos. "
+        "Isso não confirma falha de usuário/senha. Compare o IP público e a região do runner "
+        "com os registros do provedor GTI e verifique bloqueios/limites de conexão."
     ) from last_error
 
 
@@ -590,6 +619,7 @@ async def main():
             proxy_host = os.environ["PROXY_HOST"]
             proxy_port = int(os.environ["PROXY_PORT"])
             proxy_server = f"http://{proxy_host}:{proxy_port}"
+            log_runner_network_context()
             await check_proxy_endpoint(proxy_host, proxy_port)
             browser = await playwright.chromium.launch(
                 headless=True,
