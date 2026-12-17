@@ -1,27 +1,13 @@
 {
-  "run_id": "49925598981",
-  "updated_at": "2026-12-16T19:57:26.688313-03:00",
+  "run_id": "49937232802",
+  "updated_at": "2026-12-16T21:01:58.118525-03:00",
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
       "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: O proxy residencial GTI permaneceu indisponível após aproximadamente 3 minutos de verificações. Confira a disponibilidade do serviço, o endereço e a porta informados pelo"
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: O proxy residencial GTI permaneceu indisponível após aproximadamente 3 minutos de verificações. Confira a disponibilidade do serviço, o endereço e a porta informados pelo"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: O proxy residencial GTI permaneceu indisponível após aproximadamente 3 minutos de verificações. Confira a disponibilidade do serviço, o endereço e a porta informados pelo"
+      "status": "queued",
+      "message": "Aguardando coleta"
     }
   ]
 }
