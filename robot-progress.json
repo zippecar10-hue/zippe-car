@@ -1,6 +1,6 @@
 {
   "run_id": "50117716370",
-  "updated_at": "2026-12-17T14:47:22.981569-03:00",
+  "updated_at": "2026-12-17T14:47:25.845899-03:00",
   "files": [
     {
       "key": "drivers_previous",
@@ -19,9 +19,9 @@
     {
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
-      "percent": 70,
-      "status": "in_progress",
-      "message": "Relatório pronto; baixando CSV"
+      "percent": 100,
+      "status": "completed",
+      "message": "CSV baixado (237281 bytes)"
     }
   ]
 }
