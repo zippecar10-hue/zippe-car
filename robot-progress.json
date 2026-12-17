@@ -1,13 +1,13 @@
 {
   "run_id": "49956596091",
-  "updated_at": "2026-12-16T23:08:18.018874-03:00",
+  "updated_at": "2026-12-16T23:08:27.272882-03:00",
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "percent": 10,
+      "status": "in_progress",
+      "message": "Abrindo relatório no SVRBR"
     },
     {
       "key": "drivers_current",
