@@ -11804,10 +11804,10 @@ return {
       function renderHealthChart(runs) {
         const host = getElementSafe('robotHealthChart');
         if (!host) return;
-        const items = (Array.isArray(runs) ? runs : []).slice(0, 10).reverse();
+        const items = (Array.isArray(runs) ? runs : []).slice(0, 12).reverse();
         const completed = items.filter(run => run.status === 'completed');
         const successful = completed.filter(run => run.conclusion === 'success').length;
-        const failed = completed.filter(run => run.conclusion === 'failure' || run.conclusion === 'cancelled' || run.conclusion === 'timed_out').length;
+        const failed = completed.filter(run => ['failure', 'cancelled', 'timed_out'].includes(run.conclusion)).length;
         const durations = items.map(run => {
           const start = Date.parse(run.created_at || '');
           const end = Date.parse(run.updated_at || '');
@@ -11830,95 +11830,125 @@ return {
         }
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('viewBox', '0 0 720 220');
+        svg.setAttribute('viewBox', '0 0 1000 230');
         svg.setAttribute('role', 'img');
         svg.setAttribute('aria-label', 'Duração e resultado das últimas execuções');
         svg.setAttribute('class', 'w-full h-auto');
-        const maxDuration = Math.max(1, ...durations);
-        const chartTop = 18, chartBottom = 174, chartHeight = chartBottom - chartTop;
-        [0, 0.5, 1].forEach(fraction => {
-          const y = chartBottom - chartHeight * fraction;
-          const line = document.createElementNS(ns, 'line');
-          line.setAttribute('x1', '38'); line.setAttribute('x2', '704');
-          line.setAttribute('y1', String(y)); line.setAttribute('y2', String(y));
-          line.setAttribute('stroke', '#e2e8f0'); line.setAttribute('stroke-dasharray', '4 4');
-          svg.appendChild(line);
-          const label = document.createElementNS(ns, 'text');
-          label.setAttribute('x', '30'); label.setAttribute('y', String(y + 4));
-          label.setAttribute('text-anchor', 'end'); label.setAttribute('font-size', '10');
-          label.setAttribute('fill', '#64748b');
-          label.textContent = Math.round(maxDuration * fraction) + 'm';
-          svg.appendChild(label);
+        const defs = document.createElementNS(ns, 'defs');
+        [['blueBar','#0876d8','#002d70'],['greenBar','#34d399','#059669']].forEach(([id,top,bottom]) => {
+          const gradient = document.createElementNS(ns, 'linearGradient');
+          gradient.setAttribute('id', id); gradient.setAttribute('x1','0'); gradient.setAttribute('x2','0');
+          gradient.setAttribute('y1','0'); gradient.setAttribute('y2','1');
+          const a = document.createElementNS(ns, 'stop'); a.setAttribute('offset','0%'); a.setAttribute('stop-color',top);
+          const b = document.createElementNS(ns, 'stop'); b.setAttribute('offset','100%'); b.setAttribute('stop-color',bottom);
+          gradient.append(a,b); defs.appendChild(gradient);
         });
-        const slot = 666 / items.length;
-        items.forEach((run, index) => {
-          const start = Date.parse(run.created_at || '');
-          const end = Date.parse(run.updated_at || '');
-          const duration = Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 60000 : 0;
-          const height = Math.max(4, duration / maxDuration * chartHeight);
-          const x = 38 + index * slot + slot * 0.18;
-          const width = Math.max(12, slot * 0.62);
-          const y = chartBottom - height;
-          const color = run.status !== 'completed' ? '#2563eb' : run.conclusion === 'success' ? '#16a34a' : '#e11d48';
-          const rect = document.createElementNS(ns, 'rect');
-          rect.setAttribute('x', String(x)); rect.setAttribute('y', String(y));
-          rect.setAttribute('width', String(width)); rect.setAttribute('height', String(height));
-          rect.setAttribute('rx', '5'); rect.setAttribute('fill', color);
-          rect.setAttribute('tabindex', '0'); rect.setAttribute('role', 'button');
-          rect.setAttribute('aria-label', 'Execução ' + (run.run_number || run.id) + ', ' + (run.conclusion || run.status) + ', ' + duration.toFixed(1) + ' minutos');
-          rect.style.cursor = 'pointer';
+        const glow = document.createElementNS(ns, 'filter');
+        glow.setAttribute('id','robotBarGlow'); glow.setAttribute('x','-40%'); glow.setAttribute('y','-30%');
+        glow.setAttribute('width','180%'); glow.setAttribute('height','180%');
+        const blur = document.createElementNS(ns, 'feGaussianBlur'); blur.setAttribute('stdDeviation','3'); blur.setAttribute('result','blur');
+        const merge = document.createElementNS(ns, 'feMerge');
+        const n1 = document.createElementNS(ns, 'feMergeNode'); n1.setAttribute('in','blur');
+        const n2 = document.createElementNS(ns, 'feMergeNode'); n2.setAttribute('in','SourceGraphic');
+        merge.append(n1,n2); glow.append(blur,merge); defs.appendChild(glow);
+        svg.appendChild(defs);
+
+        const chartTop = 12, chartBottom = 184, chartHeight = chartBottom - chartTop;
+        const maxDuration = Math.max(1, ...durations);
+        const slot = 940 / items.length;
+        const barWidth = Math.min(48, Math.max(24, slot * 0.56));
+        // Trilhos altos e claros, com preenchimento vertical em gradiente.
+        items.forEach((run,index) => {
+          const startTime = Date.parse(run.created_at || '');
+          const endTime = Date.parse(run.updated_at || '');
+          const duration = Number.isFinite(startTime) && Number.isFinite(endTime) && endTime >= startTime ? (endTime-startTime)/60000 : 0;
+          const fillHeight = Math.max(7, duration / maxDuration * (chartHeight - 8));
+          const x = 30 + index * slot + (slot - barWidth) / 2;
+          const y = chartBottom - fillHeight;
+          const isLatest = index === items.length - 1;
+          const isSuccess = run.status === 'completed' && run.conclusion === 'success';
+          const isFailure = run.status === 'completed' && !isSuccess;
+          const fill = isLatest && isSuccess ? 'url(#greenBar)' : 'url(#blueBar)';
+          const track = document.createElementNS(ns,'rect');
+          track.setAttribute('x',String(x-3)); track.setAttribute('y','4');
+          track.setAttribute('width',String(barWidth+6)); track.setAttribute('height',String(chartBottom-1));
+          track.setAttribute('rx','15'); track.setAttribute('fill','#ffffff');
+          track.setAttribute('fill-opacity','0.72'); track.setAttribute('stroke',isLatest?'#0876d8':'#dbe5f1');
+          track.setAttribute('stroke-width',isLatest?'2':'1');
+          svg.appendChild(track);
+          const bar = document.createElementNS(ns,'rect');
+          bar.setAttribute('x',String(x)); bar.setAttribute('y',String(y));
+          bar.setAttribute('width',String(barWidth)); bar.setAttribute('height',String(fillHeight));
+          bar.setAttribute('rx',String(barWidth/2)); bar.setAttribute('fill',fill);
+          if (isLatest && isSuccess) bar.setAttribute('filter','url(#robotBarGlow)');
+          if (isFailure) {
+            bar.setAttribute('fill','url(#blueBar)');
+            bar.setAttribute('stroke','#e11d48'); bar.setAttribute('stroke-width','2');
+          }
+          bar.setAttribute('tabindex','0'); bar.setAttribute('role','button');
+          bar.setAttribute('aria-label','Execução '+(run.run_number||run.id)+', '+(run.conclusion||run.status)+', '+duration.toFixed(1)+' minutos');
+          bar.style.cursor='pointer';
           const choose = () => {
             const detail = getElementSafe('robotHealthRunDetail');
             if (!detail) return;
-            const dateText = formatDate(run.created_at);
-            const durationText = duration < 1 ? Math.round(duration * 60) + ' segundos' : duration.toFixed(1).replace('.', ',') + ' minutos';
             detail.replaceChildren();
-            const strong = document.createElement('p');
-            strong.className = 'font-extrabold text-[#002366]';
-            strong.textContent = 'Execução #' + (run.run_number || run.id) + ' • ' + (run.conclusion || run.status);
+            const title = document.createElement('p');
+            title.className='font-extrabold text-[#002366]';
+            title.textContent='Execução #'+(run.run_number||run.id)+' • '+(run.conclusion||run.status);
             const info = document.createElement('p');
-            info.className = 'mt-1';
-            info.textContent = dateText + ' • Duração: ' + durationText + ' • Evento: ' + (run.event || '—');
-            detail.append(strong, info);
-            if (run.html_url) {
-              const link = document.createElement('a');
-              link.href = run.html_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-              link.className = 'inline-block mt-2 font-bold text-[#0066CC] underline';
-              link.textContent = 'Abrir esta execução no GitHub';
-              detail.appendChild(link);
+            info.className='mt-1';
+            info.textContent=formatDate(run.created_at)+' • Duração: '+(duration<1?Math.round(duration*60)+' segundos':duration.toFixed(1).replace('.',',')+' minutos')+' • Evento: '+(run.event||'—');
+            detail.append(title,info);
+            if(run.html_url){
+              const link=document.createElement('a'); link.href=run.html_url; link.target='_blank'; link.rel='noopener noreferrer';
+              link.className='inline-block mt-2 font-bold text-[#0066CC] underline'; link.textContent='Abrir esta execução no GitHub'; detail.appendChild(link);
             }
           };
-          rect.addEventListener('click', choose);
-          rect.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); } });
-          svg.appendChild(rect);
-          const tick = document.createElementNS(ns, 'text');
-          tick.setAttribute('x', String(x + width / 2)); tick.setAttribute('y', '193');
-          tick.setAttribute('text-anchor', 'middle'); tick.setAttribute('font-size', '10');
-          tick.setAttribute('fill', '#64748b');
-          tick.textContent = run.run_number ? '#' + run.run_number : '#' + (index + 1);
+          bar.addEventListener('click',choose);
+          bar.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();choose();}});
+          svg.appendChild(bar);
+          const tick=document.createElementNS(ns,'text');
+          tick.setAttribute('x',String(x+barWidth/2)); tick.setAttribute('y','205');
+          tick.setAttribute('text-anchor','middle'); tick.setAttribute('font-size','11');
+          tick.setAttribute('font-weight','700'); tick.setAttribute('fill','#64748b');
+          tick.textContent=run.run_number?'#'+run.run_number:'#'+(index+1);
           svg.appendChild(tick);
         });
+        // Linha pontilhada da média, com etiqueta laranja.
+        if(avg!==null){
+          const avgY=chartBottom-Math.max(0,Math.min(1,avg/maxDuration))*(chartHeight-8);
+          const line=document.createElementNS(ns,'line');
+          line.setAttribute('x1','8'); line.setAttribute('x2','992');
+          line.setAttribute('y1',String(avgY)); line.setAttribute('y2',String(avgY));
+          line.setAttribute('stroke','#f59e0b'); line.setAttribute('stroke-width','2');
+          line.setAttribute('stroke-dasharray','5 5'); svg.appendChild(line);
+          const label=document.createElementNS(ns,'text');
+          label.setAttribute('x','990'); label.setAttribute('y',String(Math.max(12,avgY-6)));
+          label.setAttribute('text-anchor','end'); label.setAttribute('font-size','11');
+          label.setAttribute('font-weight','800'); label.setAttribute('fill','#ffffff');
+          label.textContent='Média: '+(avg<1?Math.round(avg*60)+' s':avg.toFixed(1).replace('.',',')+' min');
+          const bg=document.createElementNS(ns,'rect');
+          const labelWidth=Math.min(150,Math.max(78,label.textContent.length*6.2+14));
+          bg.setAttribute('x',String(990-labelWidth)); bg.setAttribute('y',String(Math.max(0,avgY-22)));
+          bg.setAttribute('width',String(labelWidth)); bg.setAttribute('height','19');
+          bg.setAttribute('rx','5'); bg.setAttribute('fill','#f59e0b');
+          svg.append(bg,label);
+        }
         host.appendChild(svg);
-        const legend = document.createElement('div');
-        legend.className = 'flex flex-wrap gap-3 justify-center text-[10px] text-slate-500 pt-1';
-        [['#16a34a','Sucesso'],['#e11d48','Falha/cancelada'],['#2563eb','Em andamento']].forEach(([color,label]) => {
-          const item = document.createElement('span');
-          item.className = 'inline-flex items-center gap-1.5';
-          const dot = document.createElement('span');
-          dot.className = 'inline-block w-2.5 h-2.5 rounded-sm';
-          dot.style.backgroundColor = color;
-          item.append(dot, document.createTextNode(label));
-          legend.appendChild(item);
+        const legend=document.createElement('div');
+        legend.className='flex flex-wrap gap-3 justify-center text-[10px] text-slate-500 pt-1';
+        [['#0876d8','Execuções anteriores'],['#10b981','Última execução bem-sucedida'],['#e11d48','Execução com falha'],['#f59e0b','Média de duração']].forEach(([color,label])=>{
+          const item=document.createElement('span'); item.className='inline-flex items-center gap-1.5';
+          const dot=document.createElement('span'); dot.className='inline-block w-2.5 h-2.5 rounded-sm'; dot.style.backgroundColor=color;
+          item.append(dot,document.createTextNode(label)); legend.appendChild(item);
         });
         host.appendChild(legend);
-        if (items.length) {
-          const newest = items[items.length - 1];
-          const detail = getElementSafe('robotHealthRunDetail');
-          if (detail && detail.textContent.startsWith('Selecione')) {
-            const start = Date.parse(newest.created_at || ''), end = Date.parse(newest.updated_at || '');
-            const mins = Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, (end - start) / 60000) : 0;
-            detail.textContent = 'Última execução: #' + (newest.run_number || newest.id) + ' • ' + (newest.conclusion || newest.status) + ' • ' + (mins < 1 ? Math.round(mins * 60) + ' segundos' : mins.toFixed(1).replace('.', ',') + ' minutos') + '. Clique em uma barra para ver os detalhes.';
-          }
+        const newest=items[items.length-1];
+        const detail=getElementSafe('robotHealthRunDetail');
+        if(detail&&detail.textContent.startsWith('Selecione')){
+          const startTime=Date.parse(newest.created_at||''),endTime=Date.parse(newest.updated_at||'');
+          const mins=Number.isFinite(startTime)&&Number.isFinite(endTime)?Math.max(0,(endTime-startTime)/60000):0;
+          detail.textContent='Última execução: #'+(newest.run_number||newest.id)+' • '+(newest.conclusion||newest.status)+' • '+(mins<1?Math.round(mins*60)+' segundos':mins.toFixed(1).replace('.',',')+' minutos')+'. Clique em uma barra para ver os detalhes.';
         }
       }
       async function refresh() {
