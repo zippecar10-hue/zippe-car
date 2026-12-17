@@ -1,6 +1,6 @@
 {
   "run_id": "50025619748",
-  "updated_at": "2026-12-17T06:56:25.024391-03:00",
+  "updated_at": "2026-12-17T06:56:26.670562-03:00",
   "files": [
     {
       "key": "drivers_previous",
@@ -19,9 +19,9 @@
     {
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "percent": 10,
+      "status": "in_progress",
+      "message": "Abrindo relatório no SVRBR"
     }
   ]
 }
