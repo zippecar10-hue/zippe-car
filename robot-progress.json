@@ -1,6 +1,6 @@
 {
   "run_id": "49956596091",
-  "updated_at": "2026-12-16T23:09:14.711260-03:00",
+  "updated_at": "2026-12-16T23:09:16.549471-03:00",
   "files": [
     {
       "key": "drivers_previous",
@@ -21,7 +21,7 @@
       "label": "Passageiros — mês atual",
       "percent": 100,
       "status": "completed",
-      "message": "CSV baixado (229035 bytes)"
+      "message": "CSV validado; DRY_RUN não credita pontos"
     }
   ]
 }
