@@ -1,6 +1,6 @@
 {
   "run_id": "49969265492",
-  "updated_at": "2026-12-17T00:40:07.872367-03:00",
+  "updated_at": "2026-12-17T00:40:12.996660-03:00",
   "files": [
     {
       "key": "drivers_previous",
@@ -19,9 +19,9 @@
     {
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
-      "percent": 10,
+      "percent": 35,
       "status": "in_progress",
-      "message": "Abrindo relatório no SVRBR"
+      "message": "Aplicando período e filtros"
     }
   ]
 }
