@@ -2836,6 +2836,16 @@
             </div>
             <p id="robotNextRunValue" class="text-3xl sm:text-4xl font-black tracking-wider text-[#002366] tabular-nums">--:--</p>
             <p id="robotNextRunNote" class="text-xs text-slate-600">Consultando o agendamento ativo…</p>
+            <div class="pt-1 space-y-2">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-xs font-bold text-[#24518A]">Tempo até a próxima execução</span>
+                <span id="robotNextRunCountdown" class="text-sm font-black text-[#002366] tabular-nums">--:--:--</span>
+              </div>
+              <div id="robotNextRunTrack" class="h-3 w-full overflow-hidden rounded-full bg-blue-100" role="progressbar" aria-label="Progresso do intervalo até a próxima execução" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="robotNextRunBar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#0066CC] to-[#00A3FF] transition-[width] duration-700 ease-linear"></div>
+              </div>
+              <div class="flex justify-between text-[10px] font-semibold text-slate-500"><span>Intervalo iniciado</span><span>Próxima execução</span></div>
+            </div>
             <p class="text-[11px] text-slate-500">O GitHub pode iniciar a execução alguns instantes depois do horário previsto.</p>
           </section>
 
@@ -11494,34 +11504,49 @@ return {
       function setWorkflowPaused(paused) {
         const wasPaused = workflowPaused;
         workflowPaused = Boolean(paused);
-        if (wasPaused && !workflowPaused) {
-          const window = calculateNextCronWindow(Date.now(), activeIntervalMinutes);
-          countdownWindowStart = window.start;
-          countdownWindowEnd = window.end;
-        }
+        if (wasPaused && !workflowPaused) paintNextRun();
         paintNextRun();
       }
       function calculateNextCronWindow(now, minutes) {
         const periodMs = minutes * 60 * 1000;
-        const end = (Math.floor(now / periodMs) + 1) * periodMs;
-        return { end };
+        const start = Math.floor(now / periodMs) * periodMs;
+        const end = start + periodMs;
+        return { start, end };
       }
       function paintNextRun() {
         const value = getElementSafe('robotNextRunValue');
         const note = getElementSafe('robotNextRunNote');
+        const countdown = getElementSafe('robotNextRunCountdown');
+        const bar = getElementSafe('robotNextRunBar');
+        const track = getElementSafe('robotNextRunTrack');
         if (!value || !note) return;
         if (workflowPaused) {
           value.textContent = 'PAUSADO';
           note.textContent = 'O agendamento está suspenso até o robô ser retomado.';
+          if (countdown) countdown.textContent = 'PAUSADO';
+          if (bar) bar.style.width = '0%';
+          if (track) track.setAttribute('aria-valuenow', '0');
           return;
         }
-        const nextRun = calculateNextCronWindow(Date.now(), activeIntervalMinutes).end;
+        const now = Date.now();
+        const window = calculateNextCronWindow(now, activeIntervalMinutes);
+        const remainingMs = Math.max(0, window.end - now);
+        const elapsedPercent = Math.min(100, Math.max(0, ((now - window.start) / (window.end - window.start)) * 100));
+        const totalSeconds = Math.ceil(remainingMs / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        const pad = number => String(number).padStart(2, '0');
+        const nextRun = window.end;
         value.textContent = new Date(nextRun).toLocaleTimeString('pt-BR', {
           timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit'
         });
         note.textContent = 'Próxima execução prevista para ' + new Date(nextRun).toLocaleDateString('pt-BR', {
           timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric'
         }) + '.';
+        if (countdown) countdown.textContent = pad(hours) + ':' + pad(minutes) + ':' + pad(seconds);
+        if (bar) bar.style.width = elapsedPercent.toFixed(2) + '%';
+        if (track) track.setAttribute('aria-valuenow', String(Math.round(elapsedPercent)));
       }
       function setActiveInterval(minutes) {
         if (!ALLOWED_INTERVALS.includes(Number(minutes))) return;
@@ -12067,6 +12092,8 @@ return {
           robotStatusClickBound = true;
         }
         renderSettings(); loadActualInterval(); paintNextRun(); refresh(); loadFileProgress(); checkControlIntegration();
+        if (window.robotNextRunTimer) window.clearInterval(window.robotNextRunTimer);
+        window.robotNextRunTimer = window.setInterval(() => { if (!document.hidden) paintNextRun(); }, 1000);
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
         window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
