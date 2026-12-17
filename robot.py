@@ -498,6 +498,144 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
     log.info("CSV de motoristas baixado.")
 
 
+def is_recoverable_network_error(exc):
+    """Reconhece falhas de transporte; não mascara erros de credenciais ou de lógica."""
+    network_markers = (
+        "err_tunnel_connection_failed",
+        "err_proxy_connection_failed",
+        "err_connection_reset",
+        "err_connection_closed",
+        "err_connection_refused",
+        "err_connection_timed_out",
+        "err_timed_out",
+        "err_name_not_resolved",
+        "proxy server",
+        "proxy connection",
+        "tunnel connection",
+        "connection reset",
+        "connection refused",
+        "connection aborted",
+        "remote end closed connection",
+        "http 502",
+        "http 503",
+        "http 504",
+        "bad gateway",
+        "service unavailable",
+        "gateway timeout",
+    )
+    pending = [exc]
+    seen = set()
+    while pending:
+        current = pending.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        message = str(current).lower()
+        if any(marker in message for marker in network_markers):
+            return True
+        pending.extend((getattr(current, "__cause__", None), getattr(current, "__context__", None)))
+    return False
+
+
+async def collect_svrbr_reports(
+    playwright, proxy_host, proxy_port, run_base,
+    current_start, current_end, passenger_file,
+    driver_current_file, driver_previous_file,
+):
+    """Coleta CSVs com uma recuperação completa de navegador em falhas de rede."""
+    proxy_server = f"http://{proxy_host}:{proxy_port}"
+    proxy_config = {
+        "server": proxy_server,
+        "username": os.environ["PROXY_USERNAME"],
+        "password": os.environ["PROXY_PASSWORD"],
+    }
+    max_browser_cycles = 2
+    last_error = None
+
+    for cycle in range(1, max_browser_cycles + 1):
+        browser = None
+        try:
+            if cycle == 1:
+                log_runner_network_context()
+            else:
+                log.warning(
+                    "AUTORRECUPERAÇÃO: iniciando ciclo %s/%s; "
+                    "o navegador anterior será substituído.",
+                    cycle, max_browser_cycles,
+                )
+                await asyncio.sleep(20)
+
+            # Revalida o endpoint antes de abrir um navegador novo.
+            await check_proxy_endpoint(proxy_host, proxy_port)
+            browser = await playwright.chromium.launch(
+                headless=True,
+                proxy=proxy_config,
+            )
+            context = await browser.new_context(accept_downloads=True)
+            source_page = await context.new_page()
+            await login_svrbr(source_page)
+
+            if run_base:
+                previous_start, previous_end = previous_month_dates()
+                log.info(
+                    "PERÍODO BASE - MOTORISTAS: %s até %s.",
+                    iso(previous_start), iso(previous_end)
+                )
+                await download_driver_csv(
+                    source_page, previous_start, previous_end,
+                    driver_previous_file, "drivers_previous",
+                    "Motoristas — mês anterior (base)",
+                )
+
+            log.info(
+                "PERÍODO ATUAL - MOTORISTAS: %s até %s.",
+                iso(current_start), iso(current_end)
+            )
+            await download_driver_csv(
+                source_page, current_start, current_end,
+                driver_current_file, "drivers_current",
+                "Motoristas — mês atual",
+            )
+
+            log.info(
+                "PERÍODO ATUAL - PASSAGEIROS: %s até %s.",
+                iso(current_start), iso(current_end)
+            )
+            await download_passenger_csv(
+                source_page, current_start, current_end,
+                passenger_file, "passengers_current",
+            )
+            log.info("AUTORRECUPERAÇÃO: coleta do SVRBR concluída no ciclo %s.", cycle)
+            return
+        except Exception as exc:
+            last_error = exc
+            if browser:
+                try:
+                    await browser.close()
+                except Exception as close_exc:
+                    log.warning("Falha ao fechar navegador durante recuperação: %s", close_exc)
+
+            if cycle >= max_browser_cycles or not is_recoverable_network_error(exc):
+                if not is_recoverable_network_error(exc):
+                    log.error(
+                        "AUTORRECUPERAÇÃO não será acionada: erro não classificado "
+                        "como falha de rede. Tipo=%s | detalhe=%s",
+                        type(exc).__name__, str(exc).splitlines()[0][:240],
+                    )
+                raise
+
+            log.warning(
+                "AUTORRECUPERAÇÃO: falha de rede identificada no ciclo %s/%s "
+                "(%s). O robô vai revalidar o proxy, abrir outro navegador, "
+                "refazer o login e repetir somente os downloads.",
+                cycle, max_browser_cycles,
+                str(exc).splitlines()[0][:240],
+            )
+
+    if last_error:
+        raise last_error
+
+
 async def login_panel_supabase(page):
     email = os.environ["SUPABASE_EMAIL"]
     password = os.environ["SUPABASE_PASSWORD"]
@@ -618,62 +756,11 @@ async def main():
         async with async_playwright() as playwright:
             proxy_host = os.environ["PROXY_HOST"]
             proxy_port = int(os.environ["PROXY_PORT"])
-            proxy_server = f"http://{proxy_host}:{proxy_port}"
-            log_runner_network_context()
-            await check_proxy_endpoint(proxy_host, proxy_port)
-            browser = await playwright.chromium.launch(
-                headless=True,
-                proxy={
-                    "server": proxy_server,
-                    "username": os.environ["PROXY_USERNAME"],
-                    "password": os.environ["PROXY_PASSWORD"],
-                },
+            await collect_svrbr_reports(
+                playwright, proxy_host, proxy_port, run_base,
+                current_start, current_end, passenger_file,
+                driver_current_file, driver_previous_file,
             )
-            # Tenta iniciar sessão; se a navegação inicial falhar após as cinco
-            # tentativas, fecha o Chromium e reinicia o navegador uma vez.
-            source_page = None
-            for browser_attempt in range(1, 3):
-                if browser_attempt == 2:
-                    log.warning("Reiniciando o navegador após falhas de conexão com o SVRBR.")
-                    if browser:
-                        await browser.close()
-                    browser = await playwright.chromium.launch(
-                        headless=True,
-                        proxy={
-                            "server": proxy_server,
-                            "username": os.environ["PROXY_USERNAME"],
-                            "password": os.environ["PROXY_PASSWORD"],
-                        },
-                    )
-                context = await browser.new_context(accept_downloads=True)
-                source_page = await context.new_page()
-                try:
-                    await login_svrbr(source_page)
-                    break
-                except RuntimeError as exc:
-                    if browser_attempt == 2 or "Não foi possível abrir login do SVRBR após 5 tentativas" not in str(exc):
-                        raise
-                    log.warning("Primeiro navegador não conseguiu acessar o SVRBR: %s", exc)
-
-            if run_base:
-                previous_start, previous_end = previous_month_dates()
-                log.info(
-                    "PERÍODO BASE - MOTORISTAS: %s até %s.",
-                    iso(previous_start), iso(previous_end)
-                )
-                await download_driver_csv(source_page, previous_start, previous_end, driver_previous_file, "drivers_previous", "Motoristas — mês anterior (base)")
-
-            log.info(
-                "PERÍODO ATUAL - MOTORISTAS: %s até %s.",
-                iso(current_start), iso(current_end)
-            )
-            await download_driver_csv(source_page, current_start, current_end, driver_current_file, "drivers_current", "Motoristas — mês atual")
-
-            log.info(
-                "PERÍODO ATUAL - PASSAGEIROS: %s até %s.",
-                iso(current_start), iso(current_end)
-            )
-            await download_passenger_csv(source_page, current_start, current_end, passenger_file, "passengers_current")
 
             # O painel Zippê Car usa conexão direta; somente o SVRBR passa pelo proxy residencial.
             panel_browser = await playwright.chromium.launch(headless=True)
