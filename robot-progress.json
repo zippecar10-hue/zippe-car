@@ -1,10 +1,17 @@
 {
   "run_id": "50132224929",
-  "updated_at": "2026-12-17T15:58:40.295198-03:00",
+  "updated_at": "2026-12-17T15:58:41.931933-03:00",
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
+      "percent": 0,
+      "status": "queued",
+      "message": "Aguardando coleta"
+    },
+    {
+      "key": "drivers_current",
+      "label": "Motoristas — mês atual",
       "percent": 0,
       "status": "queued",
       "message": "Aguardando coleta"
