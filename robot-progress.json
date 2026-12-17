@@ -1,27 +1,13 @@
 {
-  "run_id": "50041769519",
-  "updated_at": "2026-12-17T08:26:44.717093-03:00",
+  "run_id": "50053130361",
+  "updated_at": "2026-12-17T09:30:53.284671-03:00",
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV baixado (1247 bytes)"
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV validado; DRY_RUN não importa dados"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV validado; DRY_RUN não credita pontos"
+      "percent": 0,
+      "status": "queued",
+      "message": "Aguardando coleta"
     }
   ]
 }
