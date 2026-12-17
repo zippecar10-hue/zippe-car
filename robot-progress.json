@@ -1,13 +1,13 @@
 {
   "run_id": "50150954845",
-  "updated_at": "2026-12-17T17:32:32.458026-03:00",
+  "updated_at": "2026-12-17T17:32:35.724147-03:00",
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
-      "percent": 55,
+      "percent": 75,
       "status": "in_progress",
-      "message": "Relatório gerado; aguardando opção CSV"
+      "message": "CSV disponível; iniciando download"
     },
     {
       "key": "drivers_current",
