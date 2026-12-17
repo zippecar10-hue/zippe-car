@@ -660,7 +660,7 @@ async def login_panel_supabase(page):
     await page.add_init_script(
         f"localStorage.setItem('zippe_car_admin_pin_v1', {pin_json});"
     )
-    await page.goto(PANEL_URL, wait_until="domcontentloaded")
+    await goto_with_retry(page, PANEL_URL, "painel Zippê Car", attempts=3)
     # O painel solicita e-mail/senha do Supabase por prompt quando não há sessão.
     await page.wait_for_function(
         "() => Object.keys(localStorage).some((key) => key.includes('auth-token'))",
