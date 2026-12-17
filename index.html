@@ -2898,6 +2898,24 @@
             <a id="robotErrorLink" href="https://github.com/zippecar10-hue/zippe-car/actions/workflows/robot.yml" target="_blank" rel="noopener noreferrer" class="inline-flex text-xs font-extrabold text-[#0066CC] underline">Abrir logs completos no GitHub</a>
           </section>
 
+          <section class="border border-blue-100 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 class="font-extrabold text-[#002366]">Saúde e desempenho das execuções</h2><p class="text-xs text-slate-500 mt-1">Dados reais das 10 execuções mais recentes informadas pelo GitHub Actions.</p></div>
+              <span id="robotHealthUpdated" class="text-[11px] font-semibold text-slate-500">Aguardando histórico…</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[11px] font-bold text-slate-500">Taxa de sucesso</p><p id="robotHealthSuccessRate" class="text-2xl font-black text-[#002366]">—</p></div>
+              <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[11px] font-bold text-slate-500">Falhas concluídas</p><p id="robotHealthFailures" class="text-2xl font-black text-rose-700">—</p></div>
+              <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[11px] font-bold text-slate-500">Duração média</p><p id="robotHealthAverage" class="text-2xl font-black text-[#002366]">—</p></div>
+            </div>
+            <div class="rounded-xl border border-slate-100 bg-white p-2 sm:p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 px-1 pb-2"><p class="text-xs font-extrabold text-[#002366]">Duração por execução • cor indica o resultado</p><p class="text-[10px] text-slate-400">Clique em uma barra para ver detalhes</p></div>
+              <div id="robotHealthChart" class="w-full min-h-[190px] flex items-center justify-center text-xs text-slate-400" role="group" aria-label="Gráfico interativo das execuções recentes">Aguardando dados reais do GitHub…</div>
+            </div>
+            <div id="robotHealthRunDetail" class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600" aria-live="polite">Selecione uma execução no gráfico para consultar data, duração e resultado.</div>
+            <p class="text-[10px] text-slate-400">A taxa considera somente execuções concluídas. O gráfico mostra o histórico disponível no GitHub; ainda não representa contagem de autorrecuperações internas.</p>
+          </section>
+
           <div class="border border-blue-100 rounded-2xl overflow-hidden">
             <div class="bg-slate-50 px-4 py-3 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2"><h2 class="font-extrabold text-[#002366]">Histórico de atividades</h2><span class="text-[11px] font-semibold text-slate-500">Aguardando as primeiras execuções</span></div>
             <div id="robotActivityLog" class="p-6 text-center text-sm text-slate-500">O histórico aparecerá aqui quando o robô for conectado.</div>
@@ -11783,6 +11801,126 @@ return {
           console.warn('Não foi possível atualizar o progresso dos CSVs:', error);
         }
       }
+      function renderHealthChart(runs) {
+        const host = getElementSafe('robotHealthChart');
+        if (!host) return;
+        const items = (Array.isArray(runs) ? runs : []).slice(0, 10).reverse();
+        const completed = items.filter(run => run.status === 'completed');
+        const successful = completed.filter(run => run.conclusion === 'success').length;
+        const failed = completed.filter(run => run.conclusion === 'failure' || run.conclusion === 'cancelled' || run.conclusion === 'timed_out').length;
+        const durations = items.map(run => {
+          const start = Date.parse(run.created_at || '');
+          const end = Date.parse(run.updated_at || '');
+          return Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 60000 : null;
+        }).filter(value => value !== null);
+        const avg = durations.length ? durations.reduce((sum, value) => sum + value, 0) / durations.length : null;
+        const rate = completed.length ? Math.round(successful / completed.length * 100) : null;
+        const rateEl = getElementSafe('robotHealthSuccessRate');
+        const failuresEl = getElementSafe('robotHealthFailures');
+        const averageEl = getElementSafe('robotHealthAverage');
+        const updatedEl = getElementSafe('robotHealthUpdated');
+        if (rateEl) rateEl.textContent = rate === null ? '—' : rate + '%';
+        if (failuresEl) failuresEl.textContent = String(failed);
+        if (averageEl) averageEl.textContent = avg === null ? '—' : (avg < 1 ? Math.round(avg * 60) + ' s' : avg.toFixed(1).replace('.', ',') + ' min');
+        if (updatedEl) updatedEl.textContent = items.length + ' execuções disponíveis';
+        host.replaceChildren();
+        if (!items.length) {
+          host.textContent = 'O GitHub ainda não forneceu execuções para montar o gráfico.';
+          return;
+        }
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 720 220');
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', 'Duração e resultado das últimas execuções');
+        svg.setAttribute('class', 'w-full h-auto');
+        const maxDuration = Math.max(1, ...durations);
+        const chartTop = 18, chartBottom = 174, chartHeight = chartBottom - chartTop;
+        [0, 0.5, 1].forEach(fraction => {
+          const y = chartBottom - chartHeight * fraction;
+          const line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', '38'); line.setAttribute('x2', '704');
+          line.setAttribute('y1', String(y)); line.setAttribute('y2', String(y));
+          line.setAttribute('stroke', '#e2e8f0'); line.setAttribute('stroke-dasharray', '4 4');
+          svg.appendChild(line);
+          const label = document.createElementNS(ns, 'text');
+          label.setAttribute('x', '30'); label.setAttribute('y', String(y + 4));
+          label.setAttribute('text-anchor', 'end'); label.setAttribute('font-size', '10');
+          label.setAttribute('fill', '#64748b');
+          label.textContent = Math.round(maxDuration * fraction) + 'm';
+          svg.appendChild(label);
+        });
+        const slot = 666 / items.length;
+        items.forEach((run, index) => {
+          const start = Date.parse(run.created_at || '');
+          const end = Date.parse(run.updated_at || '');
+          const duration = Number.isFinite(start) && Number.isFinite(end) && end >= start ? (end - start) / 60000 : 0;
+          const height = Math.max(4, duration / maxDuration * chartHeight);
+          const x = 38 + index * slot + slot * 0.18;
+          const width = Math.max(12, slot * 0.62);
+          const y = chartBottom - height;
+          const color = run.status !== 'completed' ? '#2563eb' : run.conclusion === 'success' ? '#16a34a' : '#e11d48';
+          const rect = document.createElementNS(ns, 'rect');
+          rect.setAttribute('x', String(x)); rect.setAttribute('y', String(y));
+          rect.setAttribute('width', String(width)); rect.setAttribute('height', String(height));
+          rect.setAttribute('rx', '5'); rect.setAttribute('fill', color);
+          rect.setAttribute('tabindex', '0'); rect.setAttribute('role', 'button');
+          rect.setAttribute('aria-label', 'Execução ' + (run.run_number || run.id) + ', ' + (run.conclusion || run.status) + ', ' + duration.toFixed(1) + ' minutos');
+          rect.style.cursor = 'pointer';
+          const choose = () => {
+            const detail = getElementSafe('robotHealthRunDetail');
+            if (!detail) return;
+            const dateText = formatDate(run.created_at);
+            const durationText = duration < 1 ? Math.round(duration * 60) + ' segundos' : duration.toFixed(1).replace('.', ',') + ' minutos';
+            detail.replaceChildren();
+            const strong = document.createElement('p');
+            strong.className = 'font-extrabold text-[#002366]';
+            strong.textContent = 'Execução #' + (run.run_number || run.id) + ' • ' + (run.conclusion || run.status);
+            const info = document.createElement('p');
+            info.className = 'mt-1';
+            info.textContent = dateText + ' • Duração: ' + durationText + ' • Evento: ' + (run.event || '—');
+            detail.append(strong, info);
+            if (run.html_url) {
+              const link = document.createElement('a');
+              link.href = run.html_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+              link.className = 'inline-block mt-2 font-bold text-[#0066CC] underline';
+              link.textContent = 'Abrir esta execução no GitHub';
+              detail.appendChild(link);
+            }
+          };
+          rect.addEventListener('click', choose);
+          rect.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); } });
+          svg.appendChild(rect);
+          const tick = document.createElementNS(ns, 'text');
+          tick.setAttribute('x', String(x + width / 2)); tick.setAttribute('y', '193');
+          tick.setAttribute('text-anchor', 'middle'); tick.setAttribute('font-size', '10');
+          tick.setAttribute('fill', '#64748b');
+          tick.textContent = run.run_number ? '#' + run.run_number : '#' + (index + 1);
+          svg.appendChild(tick);
+        });
+        host.appendChild(svg);
+        const legend = document.createElement('div');
+        legend.className = 'flex flex-wrap gap-3 justify-center text-[10px] text-slate-500 pt-1';
+        [['#16a34a','Sucesso'],['#e11d48','Falha/cancelada'],['#2563eb','Em andamento']].forEach(([color,label]) => {
+          const item = document.createElement('span');
+          item.className = 'inline-flex items-center gap-1.5';
+          const dot = document.createElement('span');
+          dot.className = 'inline-block w-2.5 h-2.5 rounded-sm';
+          dot.style.backgroundColor = color;
+          item.append(dot, document.createTextNode(label));
+          legend.appendChild(item);
+        });
+        host.appendChild(legend);
+        if (items.length) {
+          const newest = items[items.length - 1];
+          const detail = getElementSafe('robotHealthRunDetail');
+          if (detail && detail.textContent.startsWith('Selecione')) {
+            const start = Date.parse(newest.created_at || ''), end = Date.parse(newest.updated_at || '');
+            const mins = Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, (end - start) / 60000) : 0;
+            detail.textContent = 'Última execução: #' + (newest.run_number || newest.id) + ' • ' + (newest.conclusion || newest.status) + ' • ' + (mins < 1 ? Math.round(mins * 60) + ' segundos' : mins.toFixed(1).replace('.', ',') + ' minutos') + '. Clique em uma barra para ver os detalhes.';
+          }
+        }
+      }
       async function refresh() {
         if (loading) return;
         loading = true;
@@ -11804,6 +11942,7 @@ return {
           if (!response.ok || !result.ok) throw new Error(result.error || 'O servidor não conseguiu confirmar o estado do GitHub.');
           const workflowState = result.workflow_state;
           const runs = Array.isArray(result.runs) ? result.runs : [];
+          renderHealthChart(runs);
           setWorkflowPaused(workflowState !== 'active');
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) {
