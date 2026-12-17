@@ -271,6 +271,10 @@ def log_runner_network_context():
         )
 
 
+class ProxyEndpointConnectionError(RuntimeError):
+    """Falha ao abrir conexão TCP com o endpoint do proxy GTI."""
+
+
 async def check_proxy_endpoint(host, port, attempts=12):
     """Aguarda o proxy GTI com janela ampliada para oscilações temporárias de rede."""
     retry_delay = 15
@@ -302,7 +306,7 @@ async def check_proxy_endpoint(host, port, attempts=12):
                 )
                 await asyncio.sleep(retry_delay)
 
-    raise RuntimeError(
+    raise ProxyEndpointConnectionError(
         "O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint "
         f"do proxy GTI ({host}:{port}) após {attempts} tentativas, durante cerca de "
         f"{attempts * connect_timeout + (attempts - 1) * retry_delay} segundos. "
@@ -500,6 +504,9 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
 
 def is_recoverable_network_error(exc):
     """Reconhece falhas de transporte; não mascara erros de credenciais ou de lógica."""
+    if isinstance(exc, ProxyEndpointConnectionError):
+        return True
+
     network_markers = (
         "err_tunnel_connection_failed",
         "err_proxy_connection_failed",
