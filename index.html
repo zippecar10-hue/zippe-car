@@ -11789,18 +11789,26 @@ return {
         setText('robotStatusValue', 'Consultando GitHub…');
         try {
           const headers = { Accept: 'application/vnd.github+json' };
-          const [workflowResponse, runsResponse] = await Promise.all([
-            fetch(API + '/actions/workflows/' + WORKFLOW, { headers, cache: 'no-store' }),
-            fetch(API + '/actions/workflows/' + WORKFLOW + '/runs?per_page=10', { headers, cache: 'no-store' })
-          ]);
-          if (!workflowResponse.ok || !runsResponse.ok) throw new Error('GitHub respondeu HTTP ' + (!workflowResponse.ok ? workflowResponse.status : runsResponse.status));
+          const workflowResponse = await fetch(API + '/actions/workflows/' + WORKFLOW, { headers, cache: 'no-store' });
+          if (!workflowResponse.ok) throw new Error('GitHub respondeu HTTP ' + workflowResponse.status + ' ao consultar o workflow.');
           const workflow = await workflowResponse.json();
-          const payload = await runsResponse.json();
-          const runs = Array.isArray(payload.workflow_runs) ? payload.workflow_runs : [];
+          setWorkflowPaused(workflow.state !== 'active');
+          const badge = getElementSafe('robotConnectionBadge');
+          if (badge) {
+            badge.textContent = workflow.state === 'active' ? 'GitHub conectado • Agendamento ativo' : 'Workflow ' + workflow.state;
+            badge.className = 'inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold';
+          }
+          let runs = [];
+          const runsResponse = await fetch(API + '/actions/workflows/' + WORKFLOW + '/runs?per_page=10', { headers, cache: 'no-store' });
+          if (runsResponse.ok) {
+            const payload = await runsResponse.json();
+            runs = Array.isArray(payload.workflow_runs) ? payload.workflow_runs : [];
+          } else {
+            console.warn('GitHub não retornou o histórico de execuções (HTTP ' + runsResponse.status + '); o estado do agendamento continua confirmado.');
+          }
           const latest = runs[0];
           latestWorkflowRunId = latest ? latest.id : null;
           latestWorkflowRunStatus = latest ? latest.status : null;
-          setWorkflowPaused(workflow.state !== 'active');
           setControlAvailability(controlReady);
           if (latest && latest.status === 'in_progress') setRobotExecutionIndicator('running', 'ROBÔ EM EXECUÇÃO');
           else if (latest && latest.status === 'queued') setRobotExecutionIndicator('queued', 'NA FILA DE EXECUÇÃO');
@@ -11808,11 +11816,6 @@ return {
           else if (latest && latest.status === 'completed' && latest.conclusion === 'failure') setRobotExecutionIndicator('failed', 'ERRO NA EXECUÇÃO');
           else if (workflow.state !== 'active') setRobotExecutionIndicator('idle', 'ROBÔ PAUSADO');
           else setRobotExecutionIndicator('idle', 'AGUARDANDO');
-          const badge = getElementSafe('robotConnectionBadge');
-          if (badge) {
-            badge.textContent = workflow.state === 'active' ? 'GitHub conectado • Agendamento ativo' : 'Workflow ' + workflow.state;
-            badge.className = 'inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold';
-          }
           setText('robotStatusValue', latest ? (latest.status === 'in_progress' || latest.status === 'queued' ? 'Executando' : latest.conclusion === 'success' ? 'Ativo • última execução OK' : latest.conclusion === 'failure' ? 'Atenção • última falhou' : latest.conclusion || latest.status) : (workflow.state === 'active' ? 'Agendado • aguardando execução' : workflow.state));
           setText('robotLastRunValue', latest ? formatDate(latest.updated_at || latest.created_at) : 'Ainda não existe');
           const successful = latest && latest.status === 'completed' && latest.conclusion === 'success';
@@ -11831,10 +11834,10 @@ return {
           console.error('Falha ao consultar GitHub Actions:', error);
           const errorMessage = String(error?.message || '');
           const rateLimited = /HTTP (403|429)/.test(errorMessage);
-          setText('robotStatusValue', rateLimited ? 'Limite temporário de consultas do GitHub' : 'Não foi possível consultar');
+          setText('robotStatusValue', rateLimited ? 'Limite temporário de consultas do GitHub' : 'Não foi possível consultar o agendamento');
           setRobotExecutionIndicator('idle', rateLimited ? 'CONSULTA LIMITADA' : 'FALHA NA CONSULTA');
           const badge = getElementSafe('robotConnectionBadge');
-          if (badge) badge.textContent = rateLimited ? 'Limite temporário da API do GitHub' : 'Falha na consulta ao GitHub';
+          if (badge) badge.textContent = rateLimited ? 'Não foi possível confirmar o GitHub agora' : 'Falha ao consultar o workflow';
           const log = getElementSafe('robotActivityLog');
           if (log) log.textContent = rateLimited
             ? 'O GitHub limitou temporariamente as consultas públicas. O painel agora consulta com intervalo maior; aguarde alguns minutos e tente Atualizar status novamente.'
