@@ -762,38 +762,47 @@ async def unlock_panel_admin(page):
 
 
 async def import_driver_csv(page, file_path, period):
+    set_overall_progress(PROGRESS_OVERALL["percent"], "Importando motoristas", "Enviando o CSV de motoristas para o painel")
     await page.locator("#accumulateImportCheckbox").uncheck()
     await page.locator("#rawPdfTextarea").fill("")
     await page.locator("#pdfFileInput").set_input_files(str(file_path))
+    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Lendo relatório de motoristas", "Painel está lendo e convertendo o CSV")
     await page.wait_for_function(
         "() => (document.getElementById('rawPdfTextarea')?.value || '').trim().length > 0",
         timeout=60000,
     )
+    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Validando motoristas", "Conferindo os registros identificados no relatório")
     await page.wait_for_function(
         "() => !/0 motoristas identificados/.test(document.getElementById('pdfPreviewCount')?.textContent || '')",
         timeout=60000,
     )
     if period == "previous":
+        set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Salvando base mensal", "Gravando o relatório do mês anterior como base")
         await click_text(page, [r"1º salvar como mês anterior"], "Salvar como Mês Anterior (Base)")
     else:
+        set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Calculando repasses", "Importando o relatório do mês atual e calculando os repasses")
         await click_text(page, [r"2º importar como mês atual"], "Importar como Mês Atual (Calcular Repasse)")
     await page.wait_for_timeout(2200)
     log.info("Importação do relatório de motoristas concluída: %s.", period)
 
 
 async def import_passenger_csv(page, file_path):
+    set_overall_progress(PROGRESS_OVERALL["percent"], "Importando passageiros", "Abrindo a área de pontos dos passageiros")
     await page.locator("#adminSubTabPassengerBonusBtn").click()
     await page.wait_for_timeout(500)
     await page.locator("#paxRidesRawTextarea").fill("")
     await page.locator("#paxRidesReportFileInput").set_input_files(str(file_path))
+    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Lendo passageiros", "Painel está lendo e convertendo o CSV de passageiros")
     await page.wait_for_function(
         "() => (document.getElementById('paxRidesRawTextarea')?.value || '').trim().length > 0",
         timeout=60000,
     )
+    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Validando passageiros", "Conferindo as corridas identificadas no CSV")
     await page.wait_for_function(
         "() => !/Carregue um CSV/.test(document.getElementById('paxRidesPreviewList')?.textContent || '')",
         timeout=60000,
     )
+    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Creditando pontos", "Processando relatório e calculando os pontos dos passageiros")
     await click_text(page, [r"processar relatório.*creditar pontos"], "Processar Relatório & Creditar Pontos")
     await page.wait_for_timeout(2200)
     log.info("Importação do relatório de passageiros concluída.")
