@@ -1,10 +1,10 @@
 {
   "run_id": "50206992733",
-  "updated_at": "2026-12-17T23:10:31.149070-03:00",
+  "updated_at": "2026-12-17T23:10:32.545209-03:00",
   "overall": {
-    "percent": 82,
-    "stage": "Validando relatórios",
-    "message": "Painel autenticado; preparando processamento"
+    "percent": 90,
+    "stage": "Importando motoristas",
+    "message": "Processando o relatório de motoristas do mês atual"
   },
   "files": [
     {
