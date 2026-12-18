@@ -3195,6 +3195,28 @@
           }
         }, 450));
       }
+      async function saveNow(moduleName, value) {
+        if (!ready || applyingRemote || !client) {
+          throw new Error('Painel ainda não está conectado à nuvem; importação não confirmada.');
+        }
+        clearTimeout(timers.get(moduleName));
+        pending.delete(moduleName);
+        const saved = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: value });
+        if (saved.error) throw saved.error;
+        const loaded = await client.rpc('zippe_admin_load_state', { p_module: moduleName });
+        if (loaded.error) throw loaded.error;
+        const canonical = (item) => {
+          if (Array.isArray(item)) return item.map(canonical);
+          if (item && typeof item === 'object') {
+            return Object.fromEntries(Object.keys(item).sort().map((key) => [key, canonical(item[key])]));
+          }
+          return item;
+        };
+        if (JSON.stringify(canonical(loaded.data)) !== JSON.stringify(canonical(value))) {
+          throw new Error('A nuvem não confirmou a gravação integral dos dados importados.');
+        }
+        return true;
+      }
       async function lookupDriver(token) {
         if (!client) return null;
         const { data, error } = await client.rpc('zippe_public_driver_lookup', { p_token: token });
@@ -4147,7 +4169,7 @@
         renderPdfPreview();
       }
 
-      function processParsedReport(targetPeriod) {
+      async function processParsedReport(targetPeriod) {
         const raw = getElementSafe('rawPdfTextarea')?.value || '';
         const entries = parseMobilityReportText(raw);
 
@@ -4156,6 +4178,7 @@
           return;
         }
 
+        const previousState = JSON.parse(JSON.stringify(fleetState));
         const accumulate = Boolean(getElementSafe('accumulateImportCheckbox')?.checked);
         let updatedCount = 0;
         let createdCount = 0;
@@ -4185,11 +4208,19 @@
           }
         });
 
-        saveState();
-        refreshAllViews();
-
-        const periodLabel = targetPeriod === 'previous' ? 'Mês Anterior (Base)' : 'Mês Atual (Cálculo de Repasse)';
-        showToast(`${periodLabel}: ${updatedCount} atualizado(s) e ${createdCount} novo(s) motorista(s)!`);
+        try {
+          await ZippeCloudSync.saveNow('fleet', fleetState);
+          memoryState = fleetState;
+          refreshAllViews();
+          const periodLabel = targetPeriod === 'previous' ? 'Mês Anterior (Base)' : 'Mês Atual (Cálculo de Repasse)';
+          showToast(`${periodLabel}: ${updatedCount} atualizado(s) e ${createdCount} novo(s) motorista(s)! Dados confirmados na nuvem.`, 'success');
+        } catch (error) {
+          fleetState = previousState;
+          memoryState = previousState;
+          refreshAllViews();
+          console.error('Falha ao confirmar importação de motoristas na nuvem:', error);
+          showToast('Importação não confirmada: ' + (error?.message || 'falha ao salvar na nuvem.'), 'error');
+        }
       }
 
       function handleDragOver(event) {
@@ -4963,6 +4994,7 @@
 
       return {
         hydrateRemoteState,
+        saveNow,
         getDrivers,
         getActiveDriverToken,
         getOfficialPortalUrl,
