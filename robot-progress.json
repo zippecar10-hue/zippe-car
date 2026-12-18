@@ -1,10 +1,10 @@
 {
   "run_id": "50211208057",
-  "updated_at": "2026-12-17T23:48:01.400617-03:00",
+  "updated_at": "2026-12-17T23:48:03.040598-03:00",
   "overall": {
-    "percent": 90,
-    "stage": "Importando motoristas",
-    "message": "Enviando o CSV de motoristas para o painel"
+    "percent": 91,
+    "stage": "Lendo relatório de motoristas",
+    "message": "Painel está lendo e convertendo o CSV"
   },
   "files": [
     {
