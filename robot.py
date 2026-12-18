@@ -679,6 +679,44 @@ async def login_panel_supabase(page):
     log.info("Autenticação do Supabase concluída no painel.")
 
 
+
+async def load_robot_dry_run(page):
+    """Lê o modo operacional confirmado na nuvem; qualquer dúvida interrompe em modo seguro."""
+    result = await page.evaluate("""async () => {
+      if (typeof ZippeCloudSync === "undefined") {
+        throw new Error("Módulo de sessão da nuvem não está disponível no painel.");
+      }
+      const session = await ZippeCloudSync.getControlSession();
+      if (!session?.access_token) throw new Error("Sessão Supabase ausente ao consultar o modo do robô.");
+      const response = await fetch("https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": "sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw",
+          "Authorization": "Bearer " + session.access_token
+        },
+        body: JSON.stringify({ action: "get_settings" })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok || payload.source !== "supabase_cloud") {
+        throw new Error(payload.error || "A nuvem não confirmou o modo de execução.");
+      }
+      if (typeof payload.dry_run !== "boolean") {
+        throw new Error("A nuvem não retornou um estado DRY_RUN válido.");
+      }
+      return { dry_run: payload.dry_run, updated_at: payload.updated_at };
+    }""")
+    if not isinstance(result, dict) or not isinstance(result.get("dry_run"), bool):
+        raise RuntimeError("Não foi possível validar o DRY_RUN na nuvem; execução interrompida por segurança.")
+    dry_run = result["dry_run"]
+    log.info(
+        "Modo operacional confirmado na nuvem: %s (atualizado em %s).",
+        "DRY_RUN ATIVO — somente coleta/validação" if dry_run else "IMPORTAÇÃO REAL AUTORIZADA",
+        result.get("updated_at", "data não informada"),
+    )
+    return dry_run
+
+
 async def unlock_panel_admin(page):
     pin = page.locator("#adminPinInput")
     if await pin.count() and await pin.is_visible():
@@ -774,9 +812,10 @@ async def main():
             panel_context = await panel_browser.new_context(accept_downloads=True)
             panel_page = await panel_context.new_page()
             await login_panel_supabase(panel_page)
+            dry_run = await load_robot_dry_run(panel_page)
             await unlock_panel_admin(panel_page)
 
-            if os.getenv("DRY_RUN", "true").strip().lower() not in ("0", "false", "no"):
+            if dry_run:
                 progress_update("drivers_current", "Motoristas — mês atual", 100, "completed", "CSV validado; DRY_RUN não importa dados")
                 progress_update("passengers_current", "Passageiros — mês atual", 100, "completed", "CSV validado; DRY_RUN não credita pontos")
                 log.info(
@@ -793,7 +832,7 @@ async def main():
                 await import_driver_csv(panel_page, driver_current_file, "current")
                 await import_passenger_csv(panel_page, passenger_file)
 
-        if run_base and os.getenv("DRY_RUN", "true").strip().lower() in ("0", "false", "no"):
+        if run_base and not dry_run:
             mark_base_processed()
         log.info("Execução concluída com sucesso.")
     except Exception as exc:
