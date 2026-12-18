@@ -364,6 +364,20 @@
             </div>
           </div>
 
+          <!-- Histórico dos CSVs recebidos e confirmados na nuvem -->
+          <section class="bg-white rounded-2xl p-4 sm:p-5 border border-blue-100 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-[#002366]">Histórico de CSVs recebidos do robô</h3>
+                <p class="text-xs text-slate-500 mt-1">Data, horário e faturamento bruto de cada arquivo importado e confirmado na nuvem.</p>
+              </div>
+              <span class="text-[11px] font-bold rounded-full bg-blue-50 text-[#0066CC] border border-blue-100 px-3 py-1">Conferência de importações</span>
+            </div>
+            <div id="fleetCsvImportHistory" class="overflow-x-auto rounded-xl border border-blue-100">
+              <p class="p-4 text-xs text-slate-400">Carregando histórico de importações…</p>
+            </div>
+          </section>
+
           <!-- KPIs Superiores da Frota -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white rounded-2xl p-5 border border-blue-100 shadow-sm">
@@ -3714,7 +3728,8 @@
           meta13Percent: 30,
           maxDropTolerancePercent: 25,
           officialPortalUrl: '',
-          drivers: []
+          drivers: [],
+          importHistory: []
         };
       }
 
@@ -3725,6 +3740,7 @@
       }
 
       let fleetState = loadFleetState();
+      let currentImportFileMeta = null;
 
       function saveState(target = fleetState) {
         memoryState = target;
@@ -3733,7 +3749,12 @@
 
       function hydrateRemoteState(data) {
         if (!data || typeof data !== 'object') return;
-        fleetState = { ...createDefaultFleetState(), ...data, drivers: Array.isArray(data.drivers) ? data.drivers : [] };
+        fleetState = {
+          ...createDefaultFleetState(),
+          ...data,
+          drivers: Array.isArray(data.drivers) ? data.drivers : [],
+          importHistory: Array.isArray(data.importHistory) ? data.importHistory : []
+        };
         memoryState = fleetState;
       }
 
@@ -4173,6 +4194,7 @@
       }
 
       function clearPdfTextarea() {
+        currentImportFileMeta = null;
         setValueSafe('rawPdfTextarea', '');
         setTextSafe('pdfFileStatus', 'Você também pode colar o texto copiado do PDF/CSV diretamente na caixa abaixo.');
         renderPdfPreview();
@@ -4188,6 +4210,9 @@
         }
 
         const previousState = JSON.parse(JSON.stringify(fleetState));
+        const csvImportMeta = currentImportFileMeta && /\.csv$/i.test(currentImportFileMeta.name || '')
+          ? { ...currentImportFileMeta }
+          : null;
         const accumulate = Boolean(getElementSafe('accumulateImportCheckbox')?.checked);
         let updatedCount = 0;
         let createdCount = 0;
@@ -4217,8 +4242,25 @@
           }
         });
 
+        if (csvImportMeta) {
+          const importedAt = new Date().toISOString();
+          const grossTotalCents = entries.reduce((sum, entry) => sum + Math.round((Number(entry.gross) || 0) * 100), 0);
+          fleetState.importHistory = [
+            ...(Array.isArray(fleetState.importHistory) ? fleetState.importHistory : []),
+            {
+              importedAt,
+              fileName: csvImportMeta.name,
+              period: targetPeriod,
+              driverCount: entries.length,
+              grossTotal: grossTotalCents / 100,
+              source: window.__zippeCsvImportSource === 'robot' ? 'Robô' : 'Painel'
+            }
+          ].slice(-100);
+        }
+
         try {
           await ZippeCloudSync.saveNow('fleet', fleetState);
+          if (csvImportMeta) currentImportFileMeta = null;
           memoryState = fleetState;
           refreshAllViews();
           const periodLabel = targetPeriod === 'previous' ? 'Mês Anterior (Base)' : 'Mês Atual (Cálculo de Repasse)';
@@ -4261,6 +4303,7 @@
 
       async function extractTextFromMobilityFile(file) {
         const isCsvOrText = /\.(csv|txt)$/i.test(file.name) || file.type === 'text/csv' || file.type === 'text/plain';
+        currentImportFileMeta = { name: String(file.name || 'arquivo-sem-nome'), type: isCsvOrText ? 'CSV/TXT' : 'PDF' };
         if (isCsvOrText) {
           setTextSafe('pdfFileStatus', `Lendo planilha CSV "${file.name}"...`);
           const reader = new FileReader();
@@ -4533,7 +4576,48 @@
         );
       }
 
+      function renderCsvImportHistory() {
+        const container = getElementSafe('fleetCsvImportHistory');
+        if (!container) return;
+        const history = (Array.isArray(fleetState.importHistory) ? fleetState.importHistory : [])
+          .slice()
+          .sort((a, b) => Date.parse(b.importedAt || 0) - Date.parse(a.importedAt || 0));
+        if (!history.length) {
+          container.innerHTML = '<p class="p-4 text-xs text-slate-400">Nenhum CSV importado pelo robô foi registrado ainda.</p>';
+          return;
+        }
+        const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[ch]);
+        container.innerHTML = `
+          <table class="w-full min-w-[680px] text-left border-collapse">
+            <thead><tr class="bg-blue-50 text-[10px] uppercase tracking-wide text-[#002366]">
+              <th class="px-3 py-2">Data</th><th class="px-3 py-2">Horário</th>
+              <th class="px-3 py-2">Arquivo CSV</th><th class="px-3 py-2">Importação</th>
+              <th class="px-3 py-2 text-right">Motoristas</th><th class="px-3 py-2 text-right">Valor bruto</th>
+            </tr></thead>
+            <tbody class="divide-y divide-slate-100 text-xs">
+              ${history.map((item) => {
+                const date = new Date(item.importedAt);
+                const validDate = !Number.isNaN(date.getTime());
+                const dateLabel = validDate ? date.toLocaleDateString('pt-BR') : '—';
+                const timeLabel = validDate ? date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+                const periodLabel = item.period === 'previous' ? 'Mês anterior (base)' : 'Mês atual';
+                return `<tr class="hover:bg-blue-50/50">
+                  <td class="px-3 py-2.5 whitespace-nowrap font-semibold text-slate-700">${dateLabel}</td>
+                  <td class="px-3 py-2.5 whitespace-nowrap tabular-nums text-slate-600">${timeLabel}</td>
+                  <td class="px-3 py-2.5 max-w-[220px] truncate text-slate-600" title="${safeText(item.fileName)}">${safeText(item.fileName)}</td>
+                  <td class="px-3 py-2.5 whitespace-nowrap"><span class="rounded-md bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#0066CC]">${safeText(item.source || 'Painel')} • ${periodLabel}</span></td>
+                  <td class="px-3 py-2.5 text-right tabular-nums text-slate-600">${Number(item.driverCount) || 0}</td>
+                  <td class="px-3 py-2.5 text-right whitespace-nowrap font-extrabold tabular-nums text-[#002366]">${formatBRL(Number(item.grossTotal) || 0)}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      }
+
       function renderKPIs() {
+        renderCsvImportHistory();
         let totalGross = 0;
         let totalPrev = 0;
         let totalRepasse = 0;
