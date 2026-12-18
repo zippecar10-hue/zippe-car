@@ -828,6 +828,7 @@ async def import_driver_csv(page, file_path, period):
     set_overall_progress(PROGRESS_OVERALL["percent"], "Importando motoristas", "Enviando o CSV de motoristas para o painel")
     await page.locator("#accumulateImportCheckbox").uncheck()
     await page.locator("#rawPdfTextarea").fill("")
+    await page.evaluate("() => { window.__zippeCsvImportSource = 'robot'; }")
     await page.locator("#pdfFileInput").set_input_files(str(file_path))
     set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Lendo relatório de motoristas", "Painel está lendo e convertendo o CSV")
     await page.wait_for_function(
@@ -862,6 +863,7 @@ async def import_driver_csv(page, file_path, period):
         arg=expected_label,
         timeout=60000,
     )
+    await page.evaluate("() => { delete window.__zippeCsvImportSource; }")
     log.info("Importação do relatório de motoristas confirmada na nuvem: %s.", period)
 
 
