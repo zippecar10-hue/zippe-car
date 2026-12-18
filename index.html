@@ -3263,7 +3263,7 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -3274,6 +3274,9 @@
     // =====================================================================
     // 0. UTILITÁRIOS COMPARTILHADOS PUROS (SEM ESTADO DE NEGÓCIO)
     // =====================================================================
+    let zippeFleetModuleReady = false;
+    let zippeRobotPanelReady = false;
+
     const ZippeCore = (() => {
       function getElementSafe(id) {
         return document.getElementById(id);
@@ -5000,7 +5003,6 @@
 
       return {
         hydrateRemoteState,
-        saveNow,
         getDrivers,
         getActiveDriverToken,
         getOfficialPortalUrl,
@@ -5036,6 +5038,7 @@
         lookupDriverByToken
       };
     })();
+    zippeFleetModuleReady = true;
 
     // =====================================================================
     // 3. MÓDULO ISOLADO DE BONIFICAÇÃO DE MOTORISTAS
@@ -12307,11 +12310,15 @@ return {
       }
       return { render, handleIntervalChange, save, refresh, control, toggleDryRun };
     })();
+    zippeRobotPanelReady = true;
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
     function saveRobotSettings() { ZippeRobotPanel.save(); }
     function toggleRobotDryRun() { ZippeRobotPanel.toggleDryRun(); }
 
     function switchView(viewName) {
+      // Evita acessar módulos ainda não inicializados durante a carga inicial.
+      if (viewName === 'robot' && !zippeRobotPanelReady) return;
+      if ((viewName === 'driver' || viewName === 'admin') && !zippeFleetModuleReady) return;
       // Links públicos não podem alternar para áreas de outros perfis.
       const accessParams = new URLSearchParams(window.location.search);
       const isPassengerPublicLink = accessParams.get('view') === 'passenger';
@@ -12397,6 +12404,7 @@ return {
     }
 
     function refreshAllViews() {
+      if (!zippeFleetModuleReady) return;
       syncAdminLockUI();
       if (isAdminSessionUnlocked()) {
         ZippeFleetModule.renderKPIs();
