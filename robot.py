@@ -20,7 +20,6 @@ DRIVER_URL = f"{BASE_URL}/admin/relatorio_viagens_v2.php"
 PANEL_URL = os.getenv("ZIPPE_PANEL_URL", "https://zippecar10-hue.github.io/zippe-car/")
 TZ = ZoneInfo("America/Sao_Paulo")
 DOWNLOAD_DIR = Path("tmp_reports")
-STATE_FILE = Path(".robot_state/processed_base_month_v2.txt")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("zippe-robot")
@@ -233,15 +232,6 @@ def previous_month_dates():
 
 def current_month_key():
     return today_br().strftime("%Y-%m")
-
-
-def is_first_base_run():
-    return not STATE_FILE.exists() or STATE_FILE.read_text(encoding="utf-8").strip() != current_month_key()
-
-
-def mark_base_processed():
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(current_month_key(), encoding="utf-8")
 
 
 async def fill_first(page, selectors, value, description):
@@ -793,6 +783,48 @@ async def unlock_panel_admin(page):
     log.info("Painel Zippê Car autenticado e desbloqueado.")
 
 
+async def panel_has_previous_base_for_current_month(page):
+    """Consulta o histórico persistido no painel; não usa estado local do runner."""
+    history = await page.evaluate("""() => {
+      if (typeof ZippeFleetModule === "undefined" ||
+          typeof ZippeFleetModule.getImportHistory !== "function") {
+        throw new Error("O painel não disponibilizou o histórico de importações da frota.");
+      }
+      return ZippeFleetModule.getImportHistory();
+    }""")
+    if not isinstance(history, list):
+        raise RuntimeError("O painel retornou um histórico de importações inválido.")
+
+    month_key = current_month_key()
+    for item in history:
+        if not isinstance(item, dict) or item.get("period") != "previous":
+            continue
+        imported_at = item.get("importedAt")
+        if not imported_at:
+            continue
+        try:
+            imported_date = datetime.fromisoformat(str(imported_at).replace("Z", "+00:00"))
+            if imported_date.tzinfo is None:
+                imported_date = imported_date.replace(tzinfo=TZ)
+            if imported_date.astimezone(TZ).strftime("%Y-%m") == month_key:
+                log.info(
+                    "Histórico do painel confirma que a base do mês anterior já foi salva "
+                    "neste mês (%s; arquivo=%s; origem=%s).",
+                    imported_at, item.get("fileName", "não informado"),
+                    item.get("source", "não informada"),
+                )
+                return True
+        except (TypeError, ValueError):
+            log.warning("Registro de histórico com data inválida ignorado: %r", imported_at)
+
+    log.info(
+        "O histórico do painel não contém uma base do mês anterior salva em %s; "
+        "o robô fará a exportação e o primeiro envio.",
+        month_key,
+    )
+    return False
+
+
 async def load_driver_csv(page, file_path, period):
     """Carrega o CSV de motoristas no importador correto; só grava a base anterior."""
     verify_original_file(file_path)
@@ -876,8 +908,6 @@ async def main():
         raise RuntimeError("Secrets obrigatórios ausentes: " + ", ".join(missing))
 
     DOWNLOAD_DIR.mkdir(exist_ok=True)
-    run_base = is_first_base_run()
-    initialize_progress(run_base)
     current_start, current_end = current_month_dates()
     passenger_file = DOWNLOAD_DIR / "passageiros.csv"
     driver_current_file = DOWNLOAD_DIR / "motoristas_mes_atual.csv"
@@ -887,6 +917,19 @@ async def main():
     panel_browser = None
     try:
         async with async_playwright() as playwright:
+            # Primeiro consulta o histórico persistido no painel. Assim a decisão
+            # não depende do arquivo local do GitHub runner, que é descartável.
+            set_overall_progress(5, "Autenticando no painel", "Consultando o histórico de bases mensais")
+            panel_browser = await playwright.chromium.launch(headless=True)
+            panel_context = await panel_browser.new_context(accept_downloads=True)
+            panel_page = await panel_context.new_page()
+            await login_panel_supabase(panel_page)
+            dry_run = await load_robot_dry_run(panel_page)
+            await unlock_panel_admin(panel_page)
+            base_ja_salva = await panel_has_previous_base_for_current_month(panel_page)
+            run_base = not base_ja_salva
+            initialize_progress(run_base)
+
             proxy_host = os.environ["PROXY_HOST"]
             proxy_port = int(os.environ["PROXY_PORT"])
             await collect_svrbr_reports(
@@ -895,23 +938,13 @@ async def main():
                 driver_current_file, driver_previous_file,
             )
 
-            set_overall_progress(72, "Autenticando no painel", "CSV coletados; abrindo o painel Zippê Car")
-            # O painel Zippê Car usa conexão direta; somente o SVRBR passa pelo proxy residencial.
-            panel_browser = await playwright.chromium.launch(headless=True)
-            panel_context = await panel_browser.new_context(accept_downloads=True)
-            panel_page = await panel_context.new_page()
-            set_overall_progress(75, "Autenticando no painel", "Validando a sessão administrativa")
-            await login_panel_supabase(panel_page)
-            set_overall_progress(78, "Conferindo configurações", "Consultando o modo de execução na nuvem")
-            dry_run = await load_robot_dry_run(panel_page)
-            await unlock_panel_admin(panel_page)
-            set_overall_progress(82, "Validando relatórios", "Painel autenticado; preparando processamento")
-
+            set_overall_progress(82, "Validando relatórios", "CSVs coletados; painel autenticado e pronto")
             if run_base:
                 set_overall_progress(83, "Enviando base mensal", "Carregando o CSV anterior e salvando a base no painel")
                 await load_driver_csv(panel_page, driver_previous_file, "previous")
-                mark_base_processed()
                 progress_update("drivers_previous", "Motoristas — mês anterior (base)", 100, "completed", "CSV enviado e base anterior salva na nuvem")
+            else:
+                log.info("Exportação do mês anterior ignorada: a base já consta no histórico do painel.")
             set_overall_progress(88, "Enviando motoristas", "Carregando o CSV atual para conferência no painel")
             await load_driver_csv(panel_page, driver_current_file, "current")
             progress_update("drivers_current", "Motoristas — mês atual", 100, "completed", "CSV enviado e pré-visualizado; cálculo não executado")
