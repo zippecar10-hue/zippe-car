@@ -2931,7 +2931,7 @@
               <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[11px] font-bold text-slate-500">Duração média</p><p id="robotHealthAverage" class="text-2xl font-black text-[#002366]">—</p></div>
             </div>
             <div class="rounded-xl border border-slate-100 bg-white p-2 sm:p-3">
-              <div class="flex flex-wrap items-center justify-between gap-2 px-1 pb-2"><p class="text-xs font-extrabold text-[#002366]">Duração por execução • cor indica o resultado</p><p class="text-[10px] text-slate-400">Clique em uma barra para ver detalhes</p></div>
+              <div class="flex flex-wrap items-center justify-between gap-2 px-1 pb-2"><p class="text-xs font-extrabold text-[#002366]">Duração por execução • cor indica o resultado</p><p class="text-[10px] text-slate-400">Clique em um ponto para ver detalhes</p></div>
               <div id="robotHealthChart" class="w-full min-h-[190px] flex items-center justify-center text-xs text-slate-400" role="group" aria-label="Gráfico interativo das execuções recentes">Aguardando dados reais do GitHub…</div>
             </div>
             <div id="robotHealthRunDetail" class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600" aria-live="polite">Selecione uma execução no gráfico para consultar data, duração e resultado.</div>
@@ -11931,127 +11931,156 @@ return {
           host.textContent = 'O GitHub ainda não forneceu execuções para montar o gráfico.';
           return;
         }
+
         const ns = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(ns, 'svg');
-        svg.setAttribute('viewBox', '0 0 1000 230');
+        svg.setAttribute('viewBox', '0 0 1000 250');
         svg.setAttribute('role', 'img');
-        svg.setAttribute('aria-label', 'Duração e resultado das últimas execuções');
+        svg.setAttribute('aria-label', 'Gráfico de linhas da duração e resultado das últimas execuções');
         svg.setAttribute('class', 'w-full h-auto');
-        const defs = document.createElementNS(ns, 'defs');
-        [['blueBar','#0876d8','#002d70'],['greenBar','#34d399','#059669']].forEach(([id,top,bottom]) => {
-          const gradient = document.createElementNS(ns, 'linearGradient');
-          gradient.setAttribute('id', id); gradient.setAttribute('x1','0'); gradient.setAttribute('x2','0');
-          gradient.setAttribute('y1','0'); gradient.setAttribute('y2','1');
-          const a = document.createElementNS(ns, 'stop'); a.setAttribute('offset','0%'); a.setAttribute('stop-color',top);
-          const b = document.createElementNS(ns, 'stop'); b.setAttribute('offset','100%'); b.setAttribute('stop-color',bottom);
-          gradient.append(a,b); defs.appendChild(gradient);
-        });
-        const glow = document.createElementNS(ns, 'filter');
-        glow.setAttribute('id','robotBarGlow'); glow.setAttribute('x','-40%'); glow.setAttribute('y','-30%');
-        glow.setAttribute('width','180%'); glow.setAttribute('height','180%');
-        const blur = document.createElementNS(ns, 'feGaussianBlur'); blur.setAttribute('stdDeviation','3'); blur.setAttribute('result','blur');
-        const merge = document.createElementNS(ns, 'feMerge');
-        const n1 = document.createElementNS(ns, 'feMergeNode'); n1.setAttribute('in','blur');
-        const n2 = document.createElementNS(ns, 'feMergeNode'); n2.setAttribute('in','SourceGraphic');
-        merge.append(n1,n2); glow.append(blur,merge); defs.appendChild(glow);
-        svg.appendChild(defs);
-
-        const chartTop = 12, chartBottom = 184, chartHeight = chartBottom - chartTop;
+        const left = 54, right = 970, top = 22, bottom = 190;
+        const chartHeight = bottom - top;
         const maxDuration = Math.max(1, ...durations);
-        const slot = 940 / items.length;
-        const barWidth = Math.min(48, Math.max(24, slot * 0.56));
-        // Trilhos altos e claros, com preenchimento vertical em gradiente.
-        items.forEach((run,index) => {
+        const yFor = value => bottom - (Math.max(0, value) / maxDuration) * (chartHeight - 8);
+        const xFor = index => items.length === 1 ? (left + right) / 2 : left + index * ((right - left) / (items.length - 1));
+
+        // Linhas de referência e escala vertical.
+        for (let tick = 0; tick <= 4; tick++) {
+          const value = maxDuration * tick / 4;
+          const y = yFor(value);
+          const grid = document.createElementNS(ns, 'line');
+          grid.setAttribute('x1', String(left));
+          grid.setAttribute('x2', String(right));
+          grid.setAttribute('y1', String(y));
+          grid.setAttribute('y2', String(y));
+          grid.setAttribute('stroke', '#e2e8f0');
+          grid.setAttribute('stroke-width', '1');
+          svg.appendChild(grid);
+          const label = document.createElementNS(ns, 'text');
+          label.setAttribute('x', '44');
+          label.setAttribute('y', String(y + 4));
+          label.setAttribute('text-anchor', 'end');
+          label.setAttribute('font-size', '11');
+          label.setAttribute('fill', '#64748b');
+          label.textContent = value < 1 ? Math.round(value * 60) + 's' : value.toFixed(1).replace('.', ',') + 'm';
+          svg.appendChild(label);
+        }
+
+        // Linha média da duração.
+        if (avg !== null) {
+          const avgY = yFor(avg);
+          const avgLine = document.createElementNS(ns, 'line');
+          avgLine.setAttribute('x1', String(left));
+          avgLine.setAttribute('x2', String(right));
+          avgLine.setAttribute('y1', String(avgY));
+          avgLine.setAttribute('y2', String(avgY));
+          avgLine.setAttribute('stroke', '#f59e0b');
+          avgLine.setAttribute('stroke-width', '2');
+          avgLine.setAttribute('stroke-dasharray', '7 6');
+          svg.appendChild(avgLine);
+        }
+
+        const points = items.map((run, index) => {
           const startTime = Date.parse(run.created_at || '');
           const endTime = Date.parse(run.updated_at || '');
-          const duration = Number.isFinite(startTime) && Number.isFinite(endTime) && endTime >= startTime ? (endTime-startTime)/60000 : 0;
-          const fillHeight = Math.max(7, duration / maxDuration * (chartHeight - 8));
-          const x = 30 + index * slot + (slot - barWidth) / 2;
-          const y = chartBottom - fillHeight;
-          const isLatest = index === items.length - 1;
+          const duration = Number.isFinite(startTime) && Number.isFinite(endTime) && endTime >= startTime ? (endTime - startTime) / 60000 : 0;
           const isSuccess = run.status === 'completed' && run.conclusion === 'success';
-          const isFailure = run.status === 'completed' && !isSuccess;
-          const fill = isLatest && isSuccess ? 'url(#greenBar)' : 'url(#blueBar)';
-          const track = document.createElementNS(ns,'rect');
-          track.setAttribute('x',String(x-3)); track.setAttribute('y','4');
-          track.setAttribute('width',String(barWidth+6)); track.setAttribute('height',String(chartBottom-1));
-          track.setAttribute('rx','15'); track.setAttribute('fill','#ffffff');
-          track.setAttribute('fill-opacity','0.72'); track.setAttribute('stroke',isLatest?'#0876d8':'#dbe5f1');
-          track.setAttribute('stroke-width',isLatest?'2':'1');
-          svg.appendChild(track);
-          const bar = document.createElementNS(ns,'rect');
-          bar.setAttribute('x',String(x)); bar.setAttribute('y',String(y));
-          bar.setAttribute('width',String(barWidth)); bar.setAttribute('height',String(fillHeight));
-          bar.setAttribute('rx',String(barWidth/2)); bar.setAttribute('fill',fill);
-          if (isLatest && isSuccess) bar.setAttribute('filter','url(#robotBarGlow)');
-          if (isFailure) {
-            bar.setAttribute('fill','url(#blueBar)');
-            bar.setAttribute('stroke','#e11d48'); bar.setAttribute('stroke-width','2');
-          }
-          bar.setAttribute('tabindex','0'); bar.setAttribute('role','button');
-          bar.setAttribute('aria-label','Execução '+(run.run_number||run.id)+', '+(run.conclusion||run.status)+', '+duration.toFixed(1)+' minutos');
-          bar.style.cursor='pointer';
+          const isFailure = run.status === 'completed' && ['failure', 'cancelled', 'timed_out'].includes(run.conclusion);
+          return { run, index, duration, x: xFor(index), y: yFor(duration), color: isFailure ? '#e11d48' : (isSuccess && index === items.length - 1 ? '#10b981' : '#0876d8') };
+        });
+
+        // Conecta os pontos em ordem cronológica; falhas ficam destacadas em vermelho.
+        const path = document.createElementNS(ns, 'polyline');
+        path.setAttribute('points', points.map(point => point.x + ',' + point.y).join(' '));
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', '#0876d8');
+        path.setAttribute('stroke-width', '3.5');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(path);
+
+        points.forEach(point => {
+          const { run, index, duration, x, y, color } = point;
+          const marker = document.createElementNS(ns, 'circle');
+          marker.setAttribute('cx', String(x));
+          marker.setAttribute('cy', String(y));
+          marker.setAttribute('r', index === items.length - 1 ? '8' : '6');
+          marker.setAttribute('fill', color);
+          marker.setAttribute('stroke', '#ffffff');
+          marker.setAttribute('stroke-width', '3');
+          marker.setAttribute('tabindex', '0');
+          marker.setAttribute('role', 'button');
+          marker.setAttribute('aria-label', 'Execução ' + (run.run_number || run.id) + ', ' + (run.conclusion || run.status) + ', ' + duration.toFixed(1) + ' minutos');
+          marker.style.cursor = 'pointer';
           const choose = () => {
             const detail = getElementSafe('robotHealthRunDetail');
             if (!detail) return;
             detail.replaceChildren();
             const title = document.createElement('p');
-            title.className='font-extrabold text-[#002366]';
-            title.textContent='Execução #'+(run.run_number||run.id)+' • '+(run.conclusion||run.status);
+            title.className = 'font-extrabold text-[#002366]';
+            title.textContent = 'Execução #' + (run.run_number || run.id) + ' • ' + (run.conclusion || run.status);
             const info = document.createElement('p');
-            info.className='mt-1';
-            info.textContent=formatDate(run.created_at)+' • Duração: '+(duration<1?Math.round(duration*60)+' segundos':duration.toFixed(1).replace('.',',')+' minutos')+' • Evento: '+(run.event||'—');
-            detail.append(title,info);
-            if(run.html_url){
-              const link=document.createElement('a'); link.href=run.html_url; link.target='_blank'; link.rel='noopener noreferrer';
-              link.className='inline-block mt-2 font-bold text-[#0066CC] underline'; link.textContent='Abrir esta execução no GitHub'; detail.appendChild(link);
+            info.className = 'mt-1';
+            info.textContent = formatDate(run.created_at) + ' • Duração: ' + (duration < 1 ? Math.round(duration * 60) + ' segundos' : duration.toFixed(1).replace('.', ',') + ' minutos') + ' • Evento: ' + (run.event || '—');
+            detail.append(title, info);
+            if (run.html_url) {
+              const link = document.createElement('a');
+              link.href = run.html_url;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              link.className = 'inline-block mt-2 font-bold text-[#0066CC] underline';
+              link.textContent = 'Abrir esta execução no GitHub';
+              detail.appendChild(link);
             }
           };
-          bar.addEventListener('click',choose);
-          bar.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();choose();}});
-          svg.appendChild(bar);
-          const tick=document.createElementNS(ns,'text');
-          tick.setAttribute('x',String(x+barWidth/2)); tick.setAttribute('y','205');
-          tick.setAttribute('text-anchor','middle'); tick.setAttribute('font-size','11');
-          tick.setAttribute('font-weight','700'); tick.setAttribute('fill','#64748b');
-          tick.textContent=run.run_number?'#'+run.run_number:'#'+(index+1);
+          marker.addEventListener('click', choose);
+          marker.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); } });
+          svg.appendChild(marker);
+
+          const tick = document.createElementNS(ns, 'text');
+          tick.setAttribute('x', String(x));
+          tick.setAttribute('y', '211');
+          tick.setAttribute('text-anchor', 'middle');
+          tick.setAttribute('font-size', '11');
+          tick.setAttribute('font-weight', '700');
+          tick.setAttribute('fill', '#64748b');
+          tick.textContent = run.run_number ? '#' + run.run_number : '#' + (index + 1);
           svg.appendChild(tick);
         });
-        // Linha pontilhada da média, com etiqueta laranja.
-        if(avg!==null){
-          const avgY=chartBottom-Math.max(0,Math.min(1,avg/maxDuration))*(chartHeight-8);
-          const line=document.createElementNS(ns,'line');
-          line.setAttribute('x1','8'); line.setAttribute('x2','992');
-          line.setAttribute('y1',String(avgY)); line.setAttribute('y2',String(avgY));
-          line.setAttribute('stroke','#f59e0b'); line.setAttribute('stroke-width','2');
-          line.setAttribute('stroke-dasharray','5 5'); svg.appendChild(line);
-          const label=document.createElementNS(ns,'text');
-          label.setAttribute('x','990'); label.setAttribute('y',String(Math.max(12,avgY-6)));
-          label.setAttribute('text-anchor','end'); label.setAttribute('font-size','11');
-          label.setAttribute('font-weight','800'); label.setAttribute('fill','#ffffff');
-          label.textContent='Média: '+(avg<1?Math.round(avg*60)+' s':avg.toFixed(1).replace('.',',')+' min');
-          const bg=document.createElementNS(ns,'rect');
-          const labelWidth=Math.min(150,Math.max(78,label.textContent.length*6.2+14));
-          bg.setAttribute('x',String(990-labelWidth)); bg.setAttribute('y',String(Math.max(0,avgY-22)));
-          bg.setAttribute('width',String(labelWidth)); bg.setAttribute('height','19');
-          bg.setAttribute('rx','5'); bg.setAttribute('fill','#f59e0b');
-          svg.append(bg,label);
+
+        if (avg !== null) {
+          const avgLabel = document.createElementNS(ns, 'text');
+          avgLabel.setAttribute('x', String(right));
+          avgLabel.setAttribute('y', '239');
+          avgLabel.setAttribute('text-anchor', 'end');
+          avgLabel.setAttribute('font-size', '11');
+          avgLabel.setAttribute('font-weight', '800');
+          avgLabel.setAttribute('fill', '#b45309');
+          avgLabel.textContent = 'Média: ' + (avg < 1 ? Math.round(avg * 60) + ' s' : avg.toFixed(1).replace('.', ',') + ' min');
+          svg.appendChild(avgLabel);
         }
+
         host.appendChild(svg);
-        const legend=document.createElement('div');
-        legend.className='flex flex-wrap gap-3 justify-center text-[10px] text-slate-500 pt-1';
-        [['#0876d8','Execuções anteriores'],['#10b981','Última execução bem-sucedida'],['#e11d48','Execução com falha'],['#f59e0b','Média de duração']].forEach(([color,label])=>{
-          const item=document.createElement('span'); item.className='inline-flex items-center gap-1.5';
-          const dot=document.createElement('span'); dot.className='inline-block w-2.5 h-2.5 rounded-sm'; dot.style.backgroundColor=color;
-          item.append(dot,document.createTextNode(label)); legend.appendChild(item);
+        const legend = document.createElement('div');
+        legend.className = 'flex flex-wrap gap-3 justify-center text-[10px] text-slate-500 pt-1';
+        [['#0876d8', 'Execuções anteriores'], ['#10b981', 'Última execução bem-sucedida'], ['#e11d48', 'Execução com falha'], ['#f59e0b', 'Média de duração']].forEach(([color, label]) => {
+          const item = document.createElement('span');
+          item.className = 'inline-flex items-center gap-1.5';
+          const dot = document.createElement('span');
+          dot.className = 'inline-block w-2.5 h-2.5 rounded-full';
+          dot.style.backgroundColor = color;
+          item.append(dot, document.createTextNode(label));
+          legend.appendChild(item);
         });
         host.appendChild(legend);
-        const newest=items[items.length-1];
-        const detail=getElementSafe('robotHealthRunDetail');
-        if(detail&&detail.textContent.startsWith('Selecione')){
-          const startTime=Date.parse(newest.created_at||''),endTime=Date.parse(newest.updated_at||'');
-          const mins=Number.isFinite(startTime)&&Number.isFinite(endTime)?Math.max(0,(endTime-startTime)/60000):0;
-          detail.textContent='Última execução: #'+(newest.run_number||newest.id)+' • '+(newest.conclusion||newest.status)+' • '+(mins<1?Math.round(mins*60)+' segundos':mins.toFixed(1).replace('.',',')+' minutos')+'. Clique em uma barra para ver os detalhes.';
+
+        const newest = items[items.length - 1];
+        const detail = getElementSafe('robotHealthRunDetail');
+        if (detail && detail.textContent.startsWith('Selecione')) {
+          const startTime = Date.parse(newest.created_at || '');
+          const endTime = Date.parse(newest.updated_at || '');
+          const mins = Number.isFinite(startTime) && Number.isFinite(endTime) ? Math.max(0, (endTime - startTime) / 60000) : 0;
+          detail.textContent = 'Última execução: #' + (newest.run_number || newest.id) + ' • ' + (newest.conclusion || newest.status) + ' • ' + (mins < 1 ? Math.round(mins * 60) + ' segundos' : mins.toFixed(1).replace('.', ',') + ' minutos') + '. Clique em um ponto para ver os detalhes.';
         }
       }
       async function refresh() {
