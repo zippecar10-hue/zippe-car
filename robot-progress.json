@@ -1,10 +1,10 @@
 {
   "run_id": "50269029468",
-  "updated_at": "2026-12-18T06:45:29.986277-03:00",
+  "updated_at": "2026-12-18T06:45:31.442108-03:00",
   "overall": {
-    "percent": 70,
-    "stage": "Coleta dos relatórios",
-    "message": "CSV baixado (244116 bytes; 1005 linhas)"
+    "percent": 72,
+    "stage": "Autenticando no painel",
+    "message": "CSV coletados; abrindo o painel Zippê Car"
   },
   "files": [
     {
