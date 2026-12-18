@@ -2891,7 +2891,7 @@
             <div class="flex items-start gap-3">
               <svg class="w-5 h-5 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>
               <div>
-                <p class="font-extrabold text-amber-900 text-sm">Conectado ao GitHub Actions • modo de teste</p>
+                <p id="robotIntegrationTitle" class="font-extrabold text-amber-900 text-sm">Consultando modo de execução…</p>
                 <p id="robotIntegrationNotice" class="text-xs sm:text-sm text-amber-800 mt-1">Consultando o estado real do workflow e suas execuções. Nenhuma importação real será feita enquanto DRY_RUN estiver ativo.</p>
                 <div class="mt-3 flex flex-wrap gap-3 text-xs font-bold"><button type="button" onclick="ZippeRobotPanel.refresh()" class="underline text-[#002366]">Atualizar status</button><a href="https://github.com/zippecar10-hue/zippe-car/actions/workflows/robot.yml" target="_blank" rel="noopener noreferrer" class="underline text-[#002366]">Abrir GitHub Actions</a></div>
               </div>
@@ -11697,7 +11697,7 @@ return {
         const runButton = getElementSafe('robotRunButton');
         if (pauseButton) pauseButton.disabled = !controlReady || workflowPaused;
         if (resumeButton) resumeButton.disabled = !controlReady || !workflowPaused;
-        if (runButton) runButton.disabled = !controlReady || workflowPaused;
+        if (runButton) runButton.disabled = !controlReady || workflowPaused || !dryRunSettingsReady || !activeDryRun;
         const badge = getElementSafe('robotControlStatusBadge');
         if (badge) {
           badge.textContent = !controlReady ? 'Integração pendente' : workflowPaused ? 'Integração ativa • robô pausado' : 'Integração ativa • robô liberado';
@@ -11731,10 +11731,21 @@ return {
       }
       function renderSettings() {
         const select = getElementSafe('robotIntervalSelect');
-        if (select) select.value = String(activeIntervalMinutes);
-        setActiveInterval(activeIntervalMinutes);
+        const saveButton = getElementSafe('robotSaveIntervalButton');
+        if (select) select.disabled = !dryRunSettingsReady;
+        if (saveButton) saveButton.disabled = !dryRunSettingsReady;
         const feedback = getElementSafe('robotSettingsFeedback');
-        if (feedback) feedback.textContent = 'Carregando e conferindo o horário ativo diretamente no GitHub…';
+        if (feedback) feedback.textContent = dryRunSettingsReady
+          ? 'Configuração confirmada na nuvem.'
+          : 'Aguardando confirmação do intervalo salvo na nuvem…';
+        if (!dryRunSettingsReady) {
+          const value = getElementSafe('robotNextRunValue');
+          const note = getElementSafe('robotNextRunNote');
+          const countdown = getElementSafe('robotNextRunCountdown');
+          if (value) value.textContent = '--:--';
+          if (note) note.textContent = 'Aguardando confirmação do intervalo salvo na nuvem.';
+          if (countdown) countdown.textContent = '--:--:--';
+        }
       }
       function handleIntervalChange() {
         const select = getElementSafe('robotIntervalSelect');
@@ -12141,6 +12152,24 @@ return {
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) throw new Error(result.error || 'O servidor não conseguiu confirmar o estado do GitHub.');
           const workflowState = result.workflow_state;
+          const cloudInterval = Number(result.interval_minutes);
+          const settingsConfirmed = result.settings_confirmed === true &&
+            typeof result.dry_run === 'boolean' &&
+            ALLOWED_INTERVALS.includes(cloudInterval);
+          dryRunSettingsReady = settingsConfirmed;
+          if (settingsConfirmed) {
+            activeDryRun = result.dry_run;
+            activeIntervalMinutes = cloudInterval;
+            const intervalSelect = getElementSafe('robotIntervalSelect');
+            if (intervalSelect) intervalSelect.value = String(cloudInterval);
+            setActiveInterval(cloudInterval);
+            const settingsFeedback = getElementSafe('robotSettingsFeedback');
+            if (settingsFeedback) settingsFeedback.textContent = 'Configuração confirmada na nuvem e no GitHub: a cada ' + formatInterval(cloudInterval) + '.';
+          } else {
+            const settingsFeedback = getElementSafe('robotSettingsFeedback');
+            if (settingsFeedback) settingsFeedback.textContent = 'ERRO: a nuvem não confirmou o intervalo e o DRY_RUN. Os controles permanecem bloqueados.';
+          }
+          renderDryRunSettings();
           const runs = Array.isArray(result.runs) ? result.runs : [];
           renderHealthChart(runs);
           setWorkflowPaused(workflowState !== 'active');
@@ -12177,9 +12206,22 @@ return {
             }
           }
           const note = getElementSafe('robotIntegrationNotice');
-          if (note) note.textContent = result.runs_error
-            ? 'Estado do workflow confirmado pelo servidor. ' + result.runs_error
-            : 'Painel conectado ao GitHub Actions pelo servidor seguro. O token não é exposto no navegador. O robô permanece em DRY_RUN: coleta e valida os CSVs, sem importar repasses nem creditar pontos.';
+          if (note) {
+            const modeNotice = result.dry_run === true
+              ? 'DRY_RUN ATIVO: coleta e valida os CSVs, sem importar repasses nem creditar pontos.'
+              : result.dry_run === false
+                ? 'ATENÇÃO: DRY_RUN DESATIVADO. As próximas execuções podem importar relatórios e creditar pontos.'
+                : 'O estado do DRY_RUN ainda não foi confirmado na nuvem.';
+            note.textContent = (result.runs_error
+              ? 'Estado do workflow confirmado pelo servidor. ' + result.runs_error + ' '
+              : 'Painel conectado ao GitHub Actions pelo servidor seguro. O token não é exposto no navegador. ') + modeNotice;
+          }
+          const modeTitle = getElementSafe('robotIntegrationTitle');
+          if (modeTitle) modeTitle.textContent = result.dry_run === true
+            ? 'Conectado ao GitHub Actions • modo de teste'
+            : result.dry_run === false
+              ? 'ATENÇÃO • importação real habilitada'
+              : 'Conectado • modo de execução não confirmado';
         } catch (error) {
           console.error('Falha ao consultar GitHub Actions pelo servidor:', error);
           setText('robotStatusValue', 'Não foi possível confirmar o estado do GitHub');
@@ -12193,8 +12235,12 @@ return {
       async function control(action) {
         const labels = { pause: 'pausar a automação', resume: 'retomar a automação', run_now: 'solicitar uma execução manual em modo de teste' };
         if (!labels[action]) return;
+        if (action === 'run_now' && (!dryRunSettingsReady || !activeDryRun)) {
+          showToast('Execução manual bloqueada: confirme que o DRY_RUN está ativado na nuvem.', 'error');
+          return;
+        }
         const promptText = action === 'run_now'
-          ? 'Deseja iniciar uma execução manual? Ela continuará em DRY_RUN: apenas coleta e validação, sem importar repasses ou creditar pontos.'
+          ? 'Deseja iniciar uma execução manual em DRY_RUN? Ela fará apenas coleta e validação, sem importar repasses ou creditar pontos.'
           : action === 'pause'
             ? 'Deseja pausar o workflow? As execuções agendadas deixarão de ocorrer até você retomar.'
             : 'Deseja reativar o workflow? O intervalo configurado na seção acima será aplicado.';
@@ -12236,7 +12282,7 @@ return {
           });
           robotStatusClickBound = true;
         }
-        renderSettings(); loadActualInterval(); paintNextRun(); refresh(); loadFileProgress(); checkControlIntegration();
+        renderSettings(); paintNextRun(); refresh(); loadFileProgress(); checkControlIntegration();
         if (window.robotNextRunTimer) window.clearInterval(window.robotNextRunTimer);
         window.robotNextRunTimer = window.setInterval(() => { if (!document.hidden) paintNextRun(); }, 1000);
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
