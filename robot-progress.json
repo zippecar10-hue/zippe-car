@@ -1,25 +1,10 @@
 {
-  "run_id": "50384212923",
-  "updated_at": "2026-12-18T17:43:48.229311-03:00",
+  "run_id": "50392292710",
+  "updated_at": "2026-12-18T18:30:52.035198-03:00",
   "overall": {
-    "percent": 100,
-    "stage": "Envio concluído",
-    "message": "CSVs enviados aos locais corretos; nenhum cálculo ou crédito automático executado"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV enviado e pré-visualizado; cálculo não executado"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV enviado e pré-visualizado; pontos não creditados"
-    }
-  ]
+  "files": []
 }
