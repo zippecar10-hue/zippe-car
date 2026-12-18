@@ -1,10 +1,10 @@
 {
   "run_id": "50398483894",
-  "updated_at": "2026-12-18T19:09:17.221854-03:00",
+  "updated_at": "2026-12-18T19:09:18.661028-03:00",
   "overall": {
     "percent": 88,
-    "stage": "Enviando motoristas",
-    "message": "Carregando o CSV atual para conferência no painel"
+    "stage": "Coleta dos relatórios",
+    "message": "CSV enviado e pré-visualizado; cálculo não executado"
   },
   "files": [
     {
@@ -12,7 +12,7 @@
       "label": "Motoristas — mês atual",
       "percent": 100,
       "status": "completed",
-      "message": "CSV original baixado (1241 bytes)"
+      "message": "CSV enviado e pré-visualizado; cálculo não executado"
     },
     {
       "key": "passengers_current",
