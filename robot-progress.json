@@ -1,18 +1,18 @@
 {
   "run_id": "50384212923",
-  "updated_at": "2026-12-18T17:42:56.238977-03:00",
+  "updated_at": "2026-12-18T17:42:58.454188-03:00",
   "overall": {
-    "percent": 7,
-    "stage": "Coletando relatórios",
-    "message": "Login no SVRBR confirmado; iniciando relatórios"
+    "percent": 8,
+    "stage": "Coleta dos relatórios",
+    "message": "Abrindo relatório no SVRBR"
   },
   "files": [
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "percent": 10,
+      "status": "in_progress",
+      "message": "Abrindo relatório no SVRBR"
     },
     {
       "key": "passengers_current",
