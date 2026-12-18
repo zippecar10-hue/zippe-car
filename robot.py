@@ -1,7 +1,6 @@
 import asyncio
-import csv
-import io
 import calendar
+import hashlib
 import logging
 import json
 import os
@@ -190,19 +189,35 @@ def iso(value):
     return value.strftime("%Y-%m-%d")
 
 
-def count_csv_data_rows(path):
-    """Conta registros não vazios após o cabeçalho, sem registrar dados pessoais."""
-    raw = Path(path).read_text(encoding="utf-8-sig", errors="replace")
-    if not raw.strip():
-        return 0
-    sample = raw[:8192]
-    try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=";,\t|")
-        rows = csv.reader(io.StringIO(raw), dialect)
-    except csv.Error:
-        rows = csv.reader(io.StringIO(raw), delimiter=";")
-    nonempty = [row for row in rows if any(str(cell).strip() for cell in row)]
-    return max(0, len(nonempty) - 1)
+FILE_SHA256 = {}
+
+def sha256_file(path):
+    """Calcula a impressão digital dos bytes, sem interpretar nem alterar o CSV."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def remember_downloaded_file(path):
+    file_path = Path(path)
+    digest = sha256_file(file_path)
+    FILE_SHA256[str(file_path)] = digest
+    log.info("CSV original salvo: %s bytes | SHA-256=%s", file_path.stat().st_size, digest)
+    return digest
+
+
+def verify_original_file(path):
+    file_path = Path(path)
+    expected = FILE_SHA256.get(str(file_path))
+    actual = sha256_file(file_path)
+    if not expected or actual != expected:
+        raise RuntimeError(
+            f"O arquivo CSV {file_path.name} foi alterado ou não corresponde ao download original. "
+            "Envio cancelado para preservar a integridade."
+        )
+    log.info("Integridade do CSV confirmada antes do envio: %s | SHA-256=%s", file_path.name, actual)
 
 
 def current_month_dates():
@@ -501,36 +516,8 @@ async def download_passenger_csv(page, start, end, target, progress_key="passeng
     async with page.expect_download(timeout=60000) as download_info:
         await click_text(page, [r"baixar csv"], "Baixar CSV (passageiros)")
     await (await download_info.value).save_as(target)
-    data_rows = count_csv_data_rows(target)
-    if data_rows <= 0:
-        raise RuntimeError("O CSV de passageiros foi baixado sem registros de dados; importação interrompida.")
-    progress_update(progress_key, "Passageiros — mês atual", 100, "completed", f"CSV baixado ({target.stat().st_size} bytes; {data_rows} linhas)")
-    log.info("CSV de passageiros baixado: %s linhas de dados.", data_rows)
-
-
-async def get_driver_table_stats(page):
-    """Obtém a quantidade total filtrada diretamente do DataTables, sem ler dados pessoais."""
-    try:
-        stats = await page.evaluate(
-            """() => {
-              const $ = window.jQuery;
-              if (!$ || !$.fn?.dataTable?.isDataTable?.("#tabelaRepasses")) return null;
-              const table = $("#tabelaRepasses").DataTable();
-              const info = table.page.info();
-              return {
-                recordsDisplay: Number(info.recordsDisplay),
-                recordsTotal: Number(info.recordsTotal),
-                pageLength: Number(info.length),
-                serverSide: Boolean(table.settings()[0]?.oFeatures?.bServerSide)
-              };
-            }"""
-        )
-        if not isinstance(stats, dict):
-            return None
-        return stats
-    except Exception as exc:
-        log.warning("Não foi possível ler a contagem total da tabela de motoristas: %s", exc)
-        return None
+    remember_downloaded_file(target)
+    progress_update(progress_key, "Passageiros — mês atual", 100, "completed", f"CSV original baixado ({target.stat().st_size} bytes)")
 
 
 async def download_driver_csv(page, start, end, target, progress_key="drivers_current", progress_label="Motoristas — mês atual"):
@@ -561,31 +548,13 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
         log.error("Texto da página após Gerar: %s", body_after_generate.replace("\\n", " | "))
         raise RuntimeError("O botão CSV da tabela de repasses não apareceu após Gerar.")
 
-    table_stats = await get_driver_table_stats(page)
-    if table_stats:
-        log.info(
-            "Tabela SVRBR de motoristas: %s registros filtrados (total %s; página %s; server-side=%s).",
-            table_stats.get("recordsDisplay"),
-            table_stats.get("recordsTotal"),
-            table_stats.get("pageLength"),
-            table_stats.get("serverSide"),
-        )
-
     # Exporta somente CSV; não aciona Excel, PDF ou impressão.
     progress_update(progress_key, progress_label, 75, "in_progress", "CSV disponível; iniciando download")
     async with page.expect_download(timeout=60000) as download_info:
         await csv_locator.click()
     await (await download_info.value).save_as(target)
-    data_rows = count_csv_data_rows(target)
-    if data_rows <= 0:
-        raise RuntimeError("O CSV de motoristas foi baixado sem registros de dados; importação interrompida.")
-    if table_stats and int(table_stats.get("recordsDisplay") or 0) > 0 and data_rows != int(table_stats["recordsDisplay"]):
-        raise RuntimeError(
-            "O CSV de motoristas não contém todos os registros exibidos pelo SVRBR: "
-            f"tabela={table_stats['recordsDisplay']}, CSV={data_rows}. Importação cancelada para evitar repasses incompletos."
-        )
-    progress_update(progress_key, progress_label, 100, "completed", f"CSV baixado ({target.stat().st_size} bytes; {data_rows} linhas)")
-    log.info("CSV de motoristas baixado: %s linhas de dados.", data_rows)
+    remember_downloaded_file(target)
+    progress_update(progress_key, progress_label, 100, "completed", f"CSV original baixado ({target.stat().st_size} bytes)")
 
 
 def is_recoverable_network_error(exc):
@@ -825,7 +794,8 @@ async def unlock_panel_admin(page):
 
 
 async def import_driver_csv(page, file_path, period):
-    set_overall_progress(PROGRESS_OVERALL["percent"], "Importando motoristas", "Enviando o CSV de motoristas para o painel")
+    set_overall_progress(PROGRESS_OVERALL["percent"], "Importando motoristas", "Enviando o CSV original para o painel")
+    verify_original_file(file_path)
     await page.locator("#accumulateImportCheckbox").uncheck()
     await page.locator("#rawPdfTextarea").fill("")
     await page.evaluate("() => { window.__zippeCsvImportSource = 'robot'; }")
@@ -869,6 +839,7 @@ async def import_driver_csv(page, file_path, period):
 
 async def import_passenger_csv(page, file_path):
     set_overall_progress(PROGRESS_OVERALL["percent"], "Importando passageiros", "Abrindo a área de pontos dos passageiros")
+    verify_original_file(file_path)
     await page.locator("#adminSubTabPassengerBonusBtn").click()
     await page.wait_for_timeout(500)
     await page.locator("#paxRidesRawTextarea").fill("")
