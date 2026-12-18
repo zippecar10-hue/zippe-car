@@ -3152,19 +3152,25 @@
         });
       }
 
+      let ensureSessionPromise = null;
       async function ensureSession() {
-        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão com a internet.');
-        let { data: { session } } = await client.auth.getSession();
-        if (!session) {
-          const email = window.prompt('E-mail de acesso ao Supabase:', 'zippecar1.0@gmail.com');
-          if (!email) return null;
-          const password = window.prompt('Digite a senha do Supabase (não é o PIN do painel):');
-          if (!password) return null;
-          const result = await client.auth.signInWithPassword({ email: email.trim(), password });
-          if (result.error) throw result.error;
-          session = result.data.session;
-        }
-        return session;
+        if (ensureSessionPromise) return ensureSessionPromise;
+        ensureSessionPromise = (async () => {
+          if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão com a internet.');
+          let { data: { session } } = await client.auth.getSession();
+          if (!session) {
+            const email = window.prompt('E-mail de acesso ao Supabase:', 'zippecar1.0@gmail.com');
+            if (!email) return null;
+            const password = window.prompt('Digite a senha do Supabase (não é o PIN do painel):');
+            if (!password) return null;
+            const result = await client.auth.signInWithPassword({ email: email.trim(), password });
+            if (result.error) throw result.error;
+            session = result.data.session;
+          }
+          return session;
+        })();
+        try { return await ensureSessionPromise; }
+        finally { ensureSessionPromise = null; }
       }
       async function initializeAdmin(handlers) {
         const session = await ensureSession();
@@ -11705,29 +11711,14 @@ return {
             (controlReady ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800');
         }
       }
-      async function checkControlIntegration() {
-        setControlAvailability(false);
+      function checkControlIntegration() {
         const feedback = getElementSafe('robotControlFeedback');
-        if (feedback) feedback.textContent = 'Validando sessão Supabase e acesso ao GitHub…';
-        try {
-          const session = await ZippeCloudSync.getControlSession();
-          if (!session?.access_token) throw new Error('Entre na conta Supabase autorizada para habilitar os comandos.');
-          const response = await fetch('https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'apikey': 'sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw', 'Authorization': 'Bearer ' + session.access_token },
-            body: JSON.stringify({ action: 'status' })
-          });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok || !result.ok) throw new Error(result.error || 'Não foi possível validar o token do GitHub.');
-          setWorkflowPaused(result.workflow_state !== 'active');
-          setControlAvailability(true);
-          if (feedback) feedback.textContent = result.workflow_state === 'active'
-            ? 'Integração validada. O intervalo configurado no painel altera o agendamento real do GitHub. A execução manual só fica liberada quando o DRY_RUN estiver confirmado e ativado.'
-            : 'Integração validada. Estado do workflow: ' + result.workflow_state + '.';
-        } catch (error) {
-          setControlAvailability(false);
-          if (feedback) feedback.textContent = error.message || 'Não foi possível validar a integração.';
+        if (controlReady) {
+          if (feedback) feedback.textContent = 'Sessão e acesso ao GitHub confirmados pela consulta principal do painel.';
+        } else {
+          if (feedback) feedback.textContent = 'Aguardando a consulta principal confirmar a sessão e o acesso ao GitHub…';
         }
+        setControlAvailability(controlReady);
       }
       function renderSettings() {
         const select = getElementSafe('robotIntervalSelect');
@@ -12182,6 +12173,9 @@ return {
           const runs = Array.isArray(result.runs) ? result.runs : [];
           renderHealthChart(runs);
           setWorkflowPaused(workflowState !== 'active');
+          controlReady = true;
+          const controlFeedback = getElementSafe('robotControlFeedback');
+          if (controlFeedback) controlFeedback.textContent = 'Sessão Supabase e acesso ao GitHub confirmados pelo servidor.';
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) {
             badge.textContent = workflowState === 'active' ? 'GitHub conectado • Agendamento ativo' : 'Workflow ' + workflowState;
@@ -12233,12 +12227,24 @@ return {
               : 'Conectado • modo de execução não confirmado';
         } catch (error) {
           console.error('Falha ao consultar GitHub Actions pelo servidor:', error);
+          const message = error?.message || 'Não foi possível consultar o GitHub pelo servidor. Verifique a sessão autorizada e tente novamente.';
+          dryRunSettingsReady = false;
+          renderDryRunSettings();
           setText('robotStatusValue', 'Não foi possível confirmar o estado do GitHub');
           setRobotExecutionIndicator('idle', 'FALHA NA CONSULTA');
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) badge.textContent = 'Falha na consulta segura ao GitHub';
           const log = getElementSafe('robotActivityLog');
-          if (log) log.textContent = error.message || 'Não foi possível consultar o GitHub pelo servidor. Verifique a sessão autorizada e tente novamente.';
+          if (log) log.textContent = message;
+          const settingsFeedback = getElementSafe('robotSettingsFeedback');
+          if (settingsFeedback) settingsFeedback.textContent = 'Falha ao consultar as configurações: ' + message;
+          const integrationTitle = getElementSafe('robotIntegrationTitle');
+          if (integrationTitle) integrationTitle.textContent = 'Falha na autenticação ou consulta';
+          const integrationNotice = getElementSafe('robotIntegrationNotice');
+          if (integrationNotice) integrationNotice.textContent = message;
+          const controlFeedback = getElementSafe('robotControlFeedback');
+          if (controlFeedback) controlFeedback.textContent = message;
+          setControlAvailability(false);
         } finally { loading = false; }
       }
       async function control(action) {
@@ -12291,7 +12297,7 @@ return {
           });
           robotStatusClickBound = true;
         }
-        renderSettings(); paintNextRun(); refresh(); loadFileProgress(); checkControlIntegration();
+        renderSettings(); paintNextRun(); checkControlIntegration(); refresh(); loadFileProgress();
         if (window.robotNextRunTimer) window.clearInterval(window.robotNextRunTimer);
         window.robotNextRunTimer = window.setInterval(() => { if (!document.hidden) paintNextRun(); }, 1000);
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
