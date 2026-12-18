@@ -1,10 +1,10 @@
 {
   "run_id": "50206992733",
-  "updated_at": "2026-12-17T23:09:30.565541-03:00",
+  "updated_at": "2026-12-17T23:09:32.538978-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Coleta dos relatórios",
-    "message": "Aguardando coleta"
+    "stage": "Preparando conexão",
+    "message": "Verificando a rede e preparando o acesso ao SVRBR"
   },
   "files": [
     {
