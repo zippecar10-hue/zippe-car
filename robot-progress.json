@@ -1,10 +1,10 @@
 {
   "run_id": "50211208057",
-  "updated_at": "2026-12-17T23:48:16.436533-03:00",
+  "updated_at": "2026-12-17T23:48:20.451710-03:00",
   "overall": {
-    "percent": 99,
-    "stage": "Creditando pontos",
-    "message": "Processando relatório e calculando os pontos dos passageiros"
+    "percent": 100,
+    "stage": "Execução concluída",
+    "message": "Todas as etapas foram concluídas com sucesso"
   },
   "files": [
     {
