@@ -1,25 +1,10 @@
 {
-  "run_id": "50404594416",
-  "updated_at": "2026-12-18T19:48:14.534019-03:00",
+  "run_id": "50410123587",
+  "updated_at": "2026-12-18T20:26:31.022639-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Execução com falha",
-    "message": "Page.title: Execution context was destroyed, most likely because of a navigation"
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: Page.title: Execution context was destroyed, most likely because of a navigation"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: Page.title: Execution context was destroyed, most likely because of a navigation"
-    }
-  ]
+  "files": []
 }
