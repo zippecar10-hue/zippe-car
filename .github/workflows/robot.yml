@@ -33,9 +33,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .robot_state
-          key: zippe-robot-base-${{ github.run_id }}
+          key: zippe-robot-base-v2-${{ github.run_id }}
           restore-keys: |
-            zippe-robot-base-
+            zippe-robot-base-v2-
 
       - name: Instalar dependências
         run: |
