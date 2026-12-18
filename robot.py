@@ -1,4 +1,6 @@
 import asyncio
+import csv
+import io
 import calendar
 import logging
 import json
@@ -186,6 +188,21 @@ def today_br():
 
 def iso(value):
     return value.strftime("%Y-%m-%d")
+
+
+def count_csv_data_rows(path):
+    """Conta registros não vazios após o cabeçalho, sem registrar dados pessoais."""
+    raw = Path(path).read_text(encoding="utf-8-sig", errors="replace")
+    if not raw.strip():
+        return 0
+    sample = raw[:8192]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=";,\\t|")
+        rows = csv.reader(io.StringIO(raw), dialect)
+    except csv.Error:
+        rows = csv.reader(io.StringIO(raw), delimiter=";")
+    nonempty = [row for row in rows if any(str(cell).strip() for cell in row)]
+    return max(0, len(nonempty) - 1)
 
 
 def current_month_dates():
@@ -484,8 +501,11 @@ async def download_passenger_csv(page, start, end, target, progress_key="passeng
     async with page.expect_download(timeout=60000) as download_info:
         await click_text(page, [r"baixar csv"], "Baixar CSV (passageiros)")
     await (await download_info.value).save_as(target)
-    progress_update(progress_key, "Passageiros — mês atual", 100, "completed", f"CSV baixado ({target.stat().st_size} bytes)")
-    log.info("CSV de passageiros baixado.")
+    data_rows = count_csv_data_rows(target)
+    if data_rows <= 0:
+        raise RuntimeError("O CSV de passageiros foi baixado sem registros de dados; importação interrompida.")
+    progress_update(progress_key, "Passageiros — mês atual", 100, "completed", f"CSV baixado ({target.stat().st_size} bytes; {data_rows} linhas)")
+    log.info("CSV de passageiros baixado: %s linhas de dados.", data_rows)
 
 
 async def download_driver_csv(page, start, end, target, progress_key="drivers_current", progress_label="Motoristas — mês atual"):
@@ -521,8 +541,11 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
     async with page.expect_download(timeout=60000) as download_info:
         await csv_locator.click()
     await (await download_info.value).save_as(target)
-    progress_update(progress_key, progress_label, 100, "completed", f"CSV baixado ({target.stat().st_size} bytes)")
-    log.info("CSV de motoristas baixado.")
+    data_rows = count_csv_data_rows(target)
+    if data_rows <= 0:
+        raise RuntimeError("O CSV de motoristas foi baixado sem registros de dados; importação interrompida.")
+    progress_update(progress_key, progress_label, 100, "completed", f"CSV baixado ({target.stat().st_size} bytes; {data_rows} linhas)")
+    log.info("CSV de motoristas baixado: %s linhas de dados.", data_rows)
 
 
 def is_recoverable_network_error(exc):
@@ -773,9 +796,17 @@ async def import_driver_csv(page, file_path, period):
     )
     set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Validando motoristas", "Conferindo os registros identificados no relatório")
     await page.wait_for_function(
-        "() => !/0 motoristas identificados/.test(document.getElementById('pdfPreviewCount')?.textContent || '')",
+        """() => /\\d+\\s+motorista/.test(document.getElementById('pdfPreviewCount')?.textContent || '')""",
         timeout=60000,
     )
+    preview_count_text = await page.locator("#pdfPreviewCount").inner_text()
+    count_match = re.search(r"(\\d+)\\s+motorista", preview_count_text, re.I)
+    if not count_match or int(count_match.group(1)) <= 0:
+        raise RuntimeError(
+            "O painel não identificou nenhum motorista no CSV. "
+            f"Prévia recebida: {preview_count_text!r}. Importação cancelada para proteger os repasses."
+        )
+    log.info("Painel identificou %s motorista(s) no CSV.", int(count_match.group(1)))
     if period == "previous":
         set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Salvando base mensal", "Gravando o relatório do mês anterior como base")
         await click_text(page, [r"1º salvar como mês anterior"], "Salvar como Mês Anterior (Base)")
@@ -811,9 +842,24 @@ async def import_passenger_csv(page, file_path):
         timeout=60000,
     )
     set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Creditando pontos", "Processando relatório e calculando os pontos dos passageiros")
+    await page.locator("#toastContainer").evaluate("(el) => el.replaceChildren()")
     await click_text(page, [r"processar relatório.*creditar pontos"], "Processar Relatório & Creditar Pontos")
-    await page.wait_for_timeout(2200)
-    log.info("Importação do relatório de passageiros concluída.")
+    await page.wait_for_function(
+        """() => {
+          const text = document.getElementById("toastContainer")?.textContent || "";
+          return /corrida\\(s\\) processada\\(s\\)/i.test(text)
+            || /nenhuma corrida nova para pontuar/i.test(text)
+            || /corrida\\(s\\) finalizada\\(s\\) registrada\\(s\\)/i.test(text)
+            || /nenhuma linha de corrida válida encontrada/i.test(text)
+            || /nenhuma corrida elegível encontrada/i.test(text);
+        }""",
+        timeout=60000,
+    )
+    result_text = (await page.locator("#toastContainer").inner_text()).strip()
+    if re.search(r"nenhuma linha de corrida válida encontrada|nenhuma corrida elegível encontrada", result_text, re.I):
+        raise RuntimeError("O painel não encontrou corridas elegíveis para processar: " + result_text[:220])
+    await page.wait_for_timeout(1500)
+    log.info("Resultado do processamento de passageiros confirmado pelo painel: %s", result_text[:220])
 
 
 async def main():
