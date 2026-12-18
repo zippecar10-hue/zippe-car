@@ -304,6 +304,7 @@ async def check_proxy_endpoint(host, port, attempts=12):
 
     for attempt in range(1, attempts + 1):
         try:
+            set_overall_progress(4, "Conectando ao SVRBR", f"Testando conexão com proxy GTI — tentativa {attempt}/{attempts}")
             log.info(
                 "Verificando conexão TCP com o proxy GTI (tentativa %s/%s; timeout %ss).",
                 attempt, attempts, connect_timeout
@@ -342,6 +343,7 @@ async def goto_with_retry(page, url, description, attempts=5):
     delays_ms = (15000, 30000, 45000, 60000)
     for attempt in range(1, attempts + 1):
         try:
+            set_overall_progress(PROGRESS_OVERALL["percent"], "Acessando sistema", f"Abrindo {description} — tentativa {attempt}/{attempts}")
             log.info("Abrindo %s (tentativa %s/%s).", description, attempt, attempts)
             # 'commit' evita esperar indefinidamente por recursos secundários do site.
             await page.goto(url, wait_until="commit", timeout=60000)
@@ -872,7 +874,6 @@ async def main():
         log.info("Execução concluída com sucesso.")
     except Exception as exc:
         error_summary = str(exc).splitlines()[0][:180] or exc.__class__.__name__
-        set_overall_progress(PROGRESS_OVERALL["percent"], "Execução com falha", error_summary)
         for item in list(PROGRESS_FILES.values()):
             if item.get("status") == "completed":
                 continue
@@ -887,6 +888,7 @@ async def main():
                 "failed",
                 message[:220],
             )
+        set_overall_progress(PROGRESS_OVERALL["percent"], "Execução com falha", error_summary)
         raise
     finally:
         if panel_browser:
