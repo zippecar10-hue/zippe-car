@@ -1,10 +1,10 @@
 {
   "run_id": "50384212923",
-  "updated_at": "2026-12-18T17:43:43.315302-03:00",
+  "updated_at": "2026-12-18T17:43:46.349982-03:00",
   "overall": {
     "percent": 94,
-    "stage": "Enviando passageiros",
-    "message": "Carregando o CSV na área de passageiros"
+    "stage": "Coleta dos relatórios",
+    "message": "CSV enviado e pré-visualizado; pontos não creditados"
   },
   "files": [
     {
@@ -19,7 +19,7 @@
       "label": "Passageiros — mês atual",
       "percent": 100,
       "status": "completed",
-      "message": "CSV original baixado (255430 bytes)"
+      "message": "CSV enviado e pré-visualizado; pontos não creditados"
     }
   ]
 }
