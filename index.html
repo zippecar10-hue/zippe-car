@@ -11844,7 +11844,7 @@ return {
           const inProgress = files.some(file => file.status === 'in_progress');
           const failed = files.some(file => file.status === 'failed');
           const allCompleted = files.every(file => file.status === 'completed');
-          const fresh = ageSeconds <= 90;
+          const fresh = ageSeconds <= 15;
           const fallbackPercent = Math.round(files.reduce((sum, file) => sum + Math.max(0, Math.min(100, Number(file.percent) || 0)), 0) / files.length);
           const overallPercent = Math.max(0, Math.min(100, Number(data.overall?.percent ?? fallbackPercent) || 0));
           const overallPercentEl = getElementSafe('robotOverallProgressPercent');
@@ -12175,7 +12175,7 @@ return {
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
         window.robotProgressTimer = window.setInterval(() => { if (!document.hidden) loadFileProgress(); }, 1000);
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
-        statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+        statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 10000);
       }
       return { render, handleIntervalChange, save, refresh, control, toggleDryRun };
     })();
