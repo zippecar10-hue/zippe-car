@@ -4188,6 +4188,7 @@
       const debouncedRenderPdfPreview = debounce(renderPdfPreview, 150);
 
       function loadSampleReport() {
+        currentImportFileMeta = null;
         setValueSafe('rawPdfTextarea', SAMPLE_MOBILITY_REPORT);
         renderPdfPreview();
         showToast('Exemplo real carregado! Escolha salvar como Mês Anterior ou Mês Atual.', 'info');
@@ -4566,7 +4567,8 @@
               meta13Percent: 30,
               maxDropTolerancePercent: 25,
               officialPortalUrl: fleetState.officialPortalUrl || '',
-              drivers: []
+              drivers: [],
+              importHistory: Array.isArray(fleetState.importHistory) ? fleetState.importHistory : []
             };
             saveState();
             clearPdfTextarea();
