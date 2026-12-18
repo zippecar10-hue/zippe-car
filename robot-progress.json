@@ -1,10 +1,10 @@
 {
   "run_id": "50243548046",
-  "updated_at": "2026-12-18T03:55:00.222871-03:00",
+  "updated_at": "2026-12-18T03:55:02.386553-03:00",
   "overall": {
-    "percent": 87,
-    "stage": "Salvando base mensal",
-    "message": "Gravando o relatório do mês anterior como base"
+    "percent": 92,
+    "stage": "Importando motoristas",
+    "message": "Processando o relatório de motoristas do mês atual"
   },
   "files": [
     {
