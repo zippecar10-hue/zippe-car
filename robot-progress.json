@@ -1,10 +1,10 @@
 {
   "run_id": "50243548046",
-  "updated_at": "2026-12-18T03:54:23.098085-03:00",
+  "updated_at": "2026-12-18T03:54:27.581028-03:00",
   "overall": {
-    "percent": 51,
-    "stage": "Acessando sistema",
-    "message": "Abrindo relatório de passageiros — tentativa 1/5"
+    "percent": 56,
+    "stage": "Coleta dos relatórios",
+    "message": "Aplicando período e filtros"
   },
   "files": [
     {
@@ -24,9 +24,9 @@
     {
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
-      "percent": 10,
+      "percent": 35,
       "status": "in_progress",
-      "message": "Abrindo relatório no SVRBR"
+      "message": "Aplicando período e filtros"
     }
   ]
 }
