@@ -2826,6 +2826,18 @@
             <p id="robotSettingsFeedback" class="text-xs text-slate-500" aria-live="polite">Agendamento atual do GitHub: a cada 10 minutos.</p>
           </section>
 
+          <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div><h2 class="text-base font-black text-[#002366]">Modo de execução • DRY_RUN</h2><p class="text-xs sm:text-sm text-slate-500 mt-1">No modo de teste, o robô baixa e valida os CSVs sem importar dados nem creditar pontos.</p></div>
+              <span id="robotDryRunBadge" class="rounded-full bg-amber-100 text-amber-800 px-3 py-1.5 text-xs font-extrabold">CONSULTANDO NUVEM…</span>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl bg-[#F0F5FF] p-3">
+              <div><p id="robotDryRunState" class="text-sm font-extrabold text-[#002366]">Carregando estado confirmado…</p><p id="robotDryRunDescription" class="text-xs text-slate-600 mt-1">A configuração é consultada e salva na nuvem.</p></div>
+              <button id="robotDryRunToggleButton" type="button" disabled onclick="toggleRobotDryRun()" class="shrink-0 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-3 text-xs font-extrabold transition-colors">Aguardando confirmação</button>
+            </div>
+            <p id="robotDryRunFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">O DRY_RUN permanece ativado até a nuvem confirmar outro estado.</p>
+          </section>
+
           <section class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 sm:p-5 space-y-3" aria-live="polite">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -11474,6 +11486,8 @@ return {
       let loading = false;
       let controlReady = false;
       let activeIntervalMinutes = 10;
+      let activeDryRun = true;
+      let dryRunSettingsReady = false;
       let workflowPaused = false;
       let statusRefreshTimer = null;
       let latestWorkflowRunId = null;
@@ -11568,6 +11582,10 @@ return {
           }
           const minutes = Number(result.settings?.intervalMinutes);
           if (!ALLOWED_INTERVALS.includes(minutes)) throw new Error('O intervalo salvo na nuvem não corresponde às opções do painel.');
+          if (typeof result.dry_run !== 'boolean') throw new Error('A nuvem não confirmou o estado do DRY_RUN.');
+          activeDryRun = result.dry_run;
+          dryRunSettingsReady = true;
+          renderDryRunSettings();
           setActiveInterval(minutes);
           const select = getElementSafe('robotIntervalSelect');
           if (select) select.value = String(minutes);
@@ -11576,10 +11594,60 @@ return {
           return true;
         } catch (error) {
           console.warn('Não foi possível carregar as configurações da nuvem:', error);
+          dryRunSettingsReady = false;
+          const dryFeedback = getElementSafe('robotDryRunFeedback');
+          if (dryFeedback) dryFeedback.textContent = 'NÃO FOI POSSÍVEL CONFIRMAR O ESTADO NA NUVEM. O controle fica bloqueado e o robô deve permanecer em modo seguro. ' + (error.message || '');
+          renderDryRunSettings();
           const feedback = getElementSafe('robotSettingsFeedback');
           if (feedback) feedback.textContent = 'ERRO AO CARREGAR DA NUVEM. O painel mantém apenas o último valor em memória e não considera nenhuma alteração como salva. ' + (error.message || '');
           return false;
         }
+      }
+      function renderDryRunSettings() {
+        const badge = getElementSafe('robotDryRunBadge');
+        const state = getElementSafe('robotDryRunState');
+        const description = getElementSafe('robotDryRunDescription');
+        const button = getElementSafe('robotDryRunToggleButton');
+        if (badge) {
+          badge.textContent = dryRunSettingsReady ? (activeDryRun ? 'MODO DE TESTE ATIVO' : 'IMPORTAÇÃO REAL LIBERADA') : 'ESTADO NÃO CONFIRMADO';
+          badge.className = 'rounded-full px-3 py-1.5 text-xs font-extrabold ' + (!dryRunSettingsReady ? 'bg-slate-200 text-slate-700' : activeDryRun ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
+        }
+        if (state) state.textContent = !dryRunSettingsReady ? 'Estado aguardando confirmação da nuvem' : activeDryRun ? 'DRY_RUN está ATIVADO' : 'DRY_RUN está DESATIVADO';
+        if (description) description.textContent = !dryRunSettingsReady ? 'Por segurança, nenhuma mudança pode ser feita até confirmar a configuração.' : activeDryRun ? 'O robô coleta e valida os relatórios, mas não importa dados nem credita pontos.' : 'As próximas execuções poderão importar relatórios de motoristas e creditar pontos de passageiros.';
+        if (button) {
+          button.disabled = !dryRunSettingsReady;
+          button.textContent = !dryRunSettingsReady ? 'Aguardando confirmação' : activeDryRun ? 'Desativar DRY_RUN' : 'Ativar DRY_RUN';
+          button.className = 'shrink-0 rounded-xl px-4 py-3 text-xs font-extrabold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed ' + (activeDryRun ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700');
+        }
+      }
+      async function toggleDryRun() {
+        if (!dryRunSettingsReady) { showToast('Entre na conta autorizada e aguarde a confirmação da nuvem.', 'error'); return; }
+        const nextDryRun = !activeDryRun;
+        if (!nextDryRun && !confirm('ATENÇÃO: você está desativando o DRY_RUN. As próximas execuções poderão importar os dados dos motoristas e creditar pontos dos passageiros. Deseja continuar?')) return;
+        if (nextDryRun && !confirm('Ativar o modo de teste? As próximas execuções apenas baixarão e validarão os CSVs, sem importações.')) return;
+        const button = getElementSafe('robotDryRunToggleButton');
+        const feedback = getElementSafe('robotDryRunFeedback');
+        if (button) button.disabled = true;
+        if (feedback) feedback.textContent = 'Salvando o novo modo na nuvem e conferindo a gravação…';
+        try {
+          const session = await ZippeCloudSync.getControlSession();
+          if (!session?.access_token) throw new Error('Entre na conta Supabase autorizada para alterar o modo do robô.');
+          const response = await fetch('https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': 'sb_publishable_t3Tp2nloMLqcmG2GwnhAuQ_aFC9mLIw', 'Authorization': 'Bearer ' + session.access_token },
+            body: JSON.stringify({ action: 'set_dry_run', dryRun: nextDryRun })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.ok || result.verified !== true || result.cloud_saved !== true || result.dry_run !== nextDryRun || result.settings?.dryRun !== nextDryRun) throw new Error(result.error || 'A nuvem não confirmou a alteração do DRY_RUN.');
+          activeDryRun = nextDryRun;
+          dryRunSettingsReady = true;
+          renderDryRunSettings();
+          if (feedback) feedback.textContent = 'CONFIRMADO NA NUVEM: ' + (activeDryRun ? 'DRY_RUN ativado. Nenhuma importação real será executada.' : 'DRY_RUN desativado. As próximas execuções poderão importar dados reais.');
+          showToast(activeDryRun ? 'Modo de teste ativado e confirmado na nuvem.' : 'DRY_RUN desativado e confirmado na nuvem.', 'success');
+        } catch (error) {
+          if (feedback) feedback.textContent = 'ALTERAÇÃO NÃO CONFIRMADA. O estado anterior continua ativo: ' + (activeDryRun ? 'DRY_RUN ligado. ' : 'DRY_RUN desligado. ') + (error.message || '');
+          showToast(error.message || 'Falha ao salvar o modo de execução.', 'error');
+        } finally { renderDryRunSettings(); }
       }
       function formatInterval(minutes) {
         return minutes < 60 ? minutes + ' minutos' : (minutes / 60) + (minutes === 60 ? ' hora' : ' horas');
@@ -12099,10 +12167,11 @@ return {
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
         statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 60000);
       }
-      return { render, handleIntervalChange, save, refresh, control };
+      return { render, handleIntervalChange, save, refresh, control, toggleDryRun };
     })();
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
     function saveRobotSettings() { ZippeRobotPanel.save(); }
+    function toggleRobotDryRun() { ZippeRobotPanel.toggleDryRun(); }
 
     function switchView(viewName) {
       // Links públicos não podem alternar para áreas de outros perfis.
