@@ -1,10 +1,10 @@
 {
   "run_id": "50384212923",
-  "updated_at": "2026-12-18T17:43:16.498294-03:00",
+  "updated_at": "2026-12-18T17:43:18.272759-03:00",
   "overall": {
-    "percent": 37,
+    "percent": 41,
     "stage": "Coleta dos relatórios",
-    "message": "CSV original baixado (1241 bytes)"
+    "message": "Abrindo relatório no SVRBR"
   },
   "files": [
     {
@@ -17,9 +17,9 @@
     {
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "percent": 10,
+      "status": "in_progress",
+      "message": "Abrindo relatório no SVRBR"
     }
   ]
 }
