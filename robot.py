@@ -805,11 +805,11 @@ async def load_driver_csv(page, file_path, period):
         timeout=60000,
     )
     await page.wait_for_function(
-        r"""() => /\\d+\\s+motorista/.test(document.getElementById('pdfPreviewCount')?.textContent || '')""",
+        r"""() => /\d+\s+motorista/.test(document.getElementById('pdfPreviewCount')?.textContent || '')""",
         timeout=60000,
     )
     preview_count_text = await page.locator("#pdfPreviewCount").inner_text()
-    count_match = re.search(r"(\\d+)\\s+motorista", preview_count_text, re.I)
+    count_match = re.search(r"(\d+)\s+motorista", preview_count_text, re.I)
     if not count_match or int(count_match.group(1)) <= 0:
         raise RuntimeError(
             f"O painel não identificou motoristas no arquivo {file_path.name}. "
