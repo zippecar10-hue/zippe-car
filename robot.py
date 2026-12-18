@@ -19,7 +19,7 @@ DRIVER_URL = f"{BASE_URL}/admin/relatorio_viagens_v2.php"
 PANEL_URL = os.getenv("ZIPPE_PANEL_URL", "https://zippecar10-hue.github.io/zippe-car/")
 TZ = ZoneInfo("America/Sao_Paulo")
 DOWNLOAD_DIR = Path("tmp_reports")
-STATE_FILE = Path(".robot_state/processed_base_month.txt")
+STATE_FILE = Path(".robot_state/processed_base_month_v2.txt")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("zippe-robot")
@@ -782,8 +782,16 @@ async def import_driver_csv(page, file_path, period):
     else:
         set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Calculando repasses", "Importando o relatório do mês atual e calculando os repasses")
         await click_text(page, [r"2º importar como mês atual"], "Importar como Mês Atual (Calcular Repasse)")
-    await page.wait_for_timeout(2200)
-    log.info("Importação do relatório de motoristas concluída: %s.", period)
+    expected_label = "Mês Anterior (Base):" if period == "previous" else "Mês Atual (Cálculo de Repasse):"
+    await page.wait_for_function(
+        """(label) => {
+          const text = document.getElementById("toastContainer")?.textContent || "";
+          return text.includes(label) && text.includes("Dados confirmados na nuvem.");
+        }""",
+        arg=expected_label,
+        timeout=60000,
+    )
+    log.info("Importação do relatório de motoristas confirmada na nuvem: %s.", period)
 
 
 async def import_passenger_csv(page, file_path):
