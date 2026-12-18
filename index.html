@@ -2922,7 +2922,7 @@
               <button id="robotResumeButton" disabled type="button" onclick="window.zippeRobotControl('resume')" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Retomar automação</button>
               <button id="robotRunButton" disabled type="button" onclick="window.zippeRobotControl('run_now')" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Executar agora</button>
             </div>
-            <p id="robotControlFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">Os comandos exigem uma sessão Supabase autorizada. A execução manual só é liberada com DRY_RUN confirmado e ativado.</p>
+            <p id="robotControlFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">Os comandos exigem uma sessão Supabase autorizada. A execução manual exige sessão autorizada e estado do DRY_RUN confirmado na nuvem.</p>
           </section>
 
           <section id="robotErrorPanel" class="hidden rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:p-5 space-y-3" aria-live="polite">
@@ -11792,7 +11792,7 @@ return {
         const runButton = getElementSafe('robotRunButton');
         if (pauseButton) pauseButton.disabled = !controlReady || workflowPaused;
         if (resumeButton) resumeButton.disabled = !controlReady || !workflowPaused;
-        if (runButton) runButton.disabled = !controlReady || workflowPaused || !dryRunSettingsReady || !activeDryRun;
+        if (runButton) runButton.disabled = !controlReady || workflowPaused || !dryRunSettingsReady;
         const badge = getElementSafe('robotControlStatusBadge');
         if (badge) {
           badge.textContent = !controlReady ? 'Integração pendente' : workflowPaused ? 'Integração ativa • robô pausado' : 'Integração ativa • robô liberado';
@@ -12337,14 +12337,16 @@ return {
         } finally { loading = false; }
       }
       async function control(action) {
-        const labels = { pause: 'pausar a automação', resume: 'retomar a automação', run_now: 'solicitar uma execução manual em modo de teste' };
+        const labels = { pause: 'pausar a automação', resume: 'retomar a automação', run_now: activeDryRun ? 'solicitar uma execução manual em modo de teste' : 'solicitar uma execução manual com importação real' };
         if (!labels[action]) return;
-        if (action === 'run_now' && (!dryRunSettingsReady || !activeDryRun)) {
-          showToast('Execução manual bloqueada: confirme que o DRY_RUN está ativado na nuvem.', 'error');
+        if (action === 'run_now' && !dryRunSettingsReady) {
+          showToast('Execução manual bloqueada: aguarde a confirmação do estado do DRY_RUN na nuvem.', 'error');
           return;
         }
         const promptText = action === 'run_now'
-          ? 'Deseja iniciar uma execução manual em DRY_RUN? Ela fará apenas coleta e validação, sem importar repasses ou creditar pontos.'
+          ? (activeDryRun
+            ? 'Deseja iniciar uma execução manual em DRY_RUN? Ela fará apenas coleta e validação, sem importar repasses ou creditar pontos.'
+            : 'ATENÇÃO: o DRY_RUN está DESATIVADO. Deseja iniciar uma execução REAL? Ela poderá importar relatórios de motoristas e creditar pontos de passageiros.')
           : action === 'pause'
             ? 'Deseja pausar o workflow? As execuções agendadas deixarão de ocorrer até você retomar.'
             : 'Deseja reativar o workflow? O intervalo configurado na seção acima será aplicado.';
