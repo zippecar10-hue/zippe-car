@@ -3762,6 +3762,12 @@
         return Array.isArray(fleetState.drivers) ? fleetState.drivers : [];
       }
 
+      function getImportHistory() {
+        return Array.isArray(fleetState.importHistory)
+          ? fleetState.importHistory.map((item) => ({ ...item }))
+          : [];
+      }
+
       function getActiveDriverToken() {
         return activeDriverToken;
       }
@@ -5090,6 +5096,7 @@
       return {
         hydrateRemoteState,
         getDrivers,
+        getImportHistory,
         getActiveDriverToken,
         getOfficialPortalUrl,
         renderPdfPreview,
