@@ -2918,9 +2918,9 @@
               <span id="robotControlStatusBadge" class="text-[11px] font-bold rounded-full bg-amber-100 text-amber-800 px-3 py-1">Verificando integração…</span>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button id="robotPauseButton" disabled type="button" onclick="ZippeRobotPanel.control('pause')" class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Pausar automação</button>
-              <button id="robotResumeButton" disabled type="button" onclick="ZippeRobotPanel.control('resume')" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Retomar automação</button>
-              <button id="robotRunButton" disabled type="button" onclick="ZippeRobotPanel.control('run_now')" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Executar agora</button>
+              <button id="robotPauseButton" disabled type="button" onclick="window.zippeRobotControl('pause')" class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Pausar automação</button>
+              <button id="robotResumeButton" disabled type="button" onclick="window.zippeRobotControl('resume')" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Retomar automação</button>
+              <button id="robotRunButton" disabled type="button" onclick="window.zippeRobotControl('run_now')" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Executar agora</button>
             </div>
             <p id="robotControlFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">Os comandos exigem uma sessão Supabase autorizada. A execução manual só é liberada com DRY_RUN confirmado e ativado.</p>
           </section>
@@ -12396,6 +12396,8 @@ return {
       }
       return { render, handleIntervalChange, save, refresh, control, toggleDryRun };
     })();
+    // Expõe o acionador explicitamente no objeto window para os onclick do HTML.
+    window.zippeRobotControl = function (action) { return ZippeRobotPanel.control(action); };
     zippeRobotPanelReady = true;
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
     function saveRobotSettings() { ZippeRobotPanel.save(); }
