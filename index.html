@@ -2794,7 +2794,7 @@
               <h1 class="text-2xl sm:text-3xl font-black mt-1">Área do Robô</h1>
               <p class="text-sm text-blue-100 mt-2">Configure a frequência e acompanhe a automação dos relatórios.</p>
             </div>
-            <span id="robotConnectionBadge" class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold"><span class="w-2 h-2 rounded-full bg-amber-300"></span> Robô ainda não criado</span>
+            <span id="robotConnectionBadge" class="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold"><span class="w-2 h-2 rounded-full bg-amber-300"></span> Verificando integração…</span>
           </div>
         </div>
 
@@ -12163,7 +12163,7 @@ return {
           setText('robotLastRunValue', latest ? formatDate(latest.updated_at || latest.created_at) : 'Ainda não existe');
           const successful = latest && latest.status === 'completed' && latest.conclusion === 'success';
           await loadFailureDetails(latest && latest.status === 'completed' && latest.conclusion === 'failure' ? latest : null);
-          setText('robotDriversValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
+          setText('robotDriversValue', successful ? (result.dry_run === true ? 'Coleta concluída (DRY_RUN)' : result.dry_run === false ? 'Importação concluída' : 'Execução concluída') : latest ? 'Verificar execução' : 'Aguardando execução');
           setText('robotPassengersValue', successful ? 'Coleta concluída (DRY_RUN)' : latest ? 'Verificar execução' : 'Aguardando execução');
           const log = getElementSafe('robotActivityLog');
           if (log) {
