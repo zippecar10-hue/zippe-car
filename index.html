@@ -4071,7 +4071,8 @@
           const key = getCanonicalDriverKey(name);
           if (!key) return;
 
-          // Evita duplicar linhas repetidas do mesmo motorista no PDF/CSV
+          // Consolida todas as linhas do mesmo motorista. Alguns relatórios podem
+          // trazer mais de uma linha por motorista; descartar as seguintes perde faturamento.
           if (!deduplicated.has(key)) {
             deduplicated.set(key, {
               key,
@@ -4080,6 +4081,11 @@
               card,
               gross
             });
+          } else {
+            const existing = deduplicated.get(key);
+            existing.cashPix = sumCentsExact(existing.cashPix, cashPix);
+            existing.card = sumCentsExact(existing.card, card);
+            existing.gross = sumCentsExact(existing.gross, gross);
           }
         });
 
