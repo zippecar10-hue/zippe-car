@@ -1,10 +1,10 @@
 {
   "run_id": "50206214802",
-  "updated_at": "2026-12-17T23:05:40.029764-03:00",
+  "updated_at": "2026-12-17T23:05:42.121070-03:00",
   "overall": {
-    "percent": 96,
-    "stage": "Importando passageiros",
-    "message": "Abrindo a área de pontos dos passageiros"
+    "percent": 97,
+    "stage": "Lendo passageiros",
+    "message": "Painel está lendo e convertendo o CSV de passageiros"
   },
   "files": [
     {
