@@ -1,10 +1,10 @@
 {
   "run_id": "50211208057",
-  "updated_at": "2026-12-17T23:48:14.980130-03:00",
+  "updated_at": "2026-12-17T23:48:16.436533-03:00",
   "overall": {
-    "percent": 98,
-    "stage": "Validando passageiros",
-    "message": "Conferindo as corridas identificadas no CSV"
+    "percent": 99,
+    "stage": "Creditando pontos",
+    "message": "Processando relatório e calculando os pontos dos passageiros"
   },
   "files": [
     {
