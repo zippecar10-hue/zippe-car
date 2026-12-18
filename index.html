@@ -11817,9 +11817,11 @@ return {
         if (lines.length <= 4) lines.push('', 'O GitHub ainda não disponibilizou o detalhe técnico nesta consulta. Abra os logs completos pelo link abaixo.');
         details.textContent = lines.join('\n');
       }
+      let robotProgressLoading = false;
       async function loadFileProgress() {
         const list = getElementSafe('robotFileProgressList');
-        if (!list) return;
+        if (!list || robotProgressLoading) return;
+        robotProgressLoading = true;
         try {
           const response = await fetch('https://raw.githubusercontent.com/zippecar10-hue/zippe-car/robot-status/robot-progress.json?ts=' + Date.now(), { cache: 'no-store' });
           if (!response.ok) {
@@ -11834,20 +11836,26 @@ return {
           const progressTime = Date.parse(data.updated_at || '');
           const ageSeconds = Number.isFinite(progressTime) ? Math.max(0, Math.floor((Date.now() - progressTime) / 1000)) : Infinity;
           const sameRun = !latestWorkflowRunId || String(data.run_id) === String(latestWorkflowRunId);
+          if (!sameRun) {
+            const note = getElementSafe('robotOverallProgressNote');
+            if (note) note.textContent = 'Aguardando o progresso da execução atual; dados de execuções anteriores foram ignorados.';
+            return;
+          }
           const inProgress = files.some(file => file.status === 'in_progress');
           const failed = files.some(file => file.status === 'failed');
           const allCompleted = files.every(file => file.status === 'completed');
           const fresh = ageSeconds <= 90;
-          const overallPercent = Math.round(files.reduce((sum, file) => sum + Math.max(0, Math.min(100, Number(file.percent) || 0)), 0) / files.length);
+          const fallbackPercent = Math.round(files.reduce((sum, file) => sum + Math.max(0, Math.min(100, Number(file.percent) || 0)), 0) / files.length);
+          const overallPercent = Math.max(0, Math.min(100, Number(data.overall?.percent ?? fallbackPercent) || 0));
           const overallPercentEl = getElementSafe('robotOverallProgressPercent');
           const overallBar = getElementSafe('robotOverallProgressBar');
           const overallNote = getElementSafe('robotOverallProgressNote');
           if (sameRun) {
             if (overallPercentEl) overallPercentEl.textContent = overallPercent + '%';
             if (overallBar) overallBar.style.width = overallPercent + '%';
-            if (overallNote) overallNote.textContent = allCompleted ? 'Todas as etapas dos relatórios foram concluídas.' : failed ? 'Execução com falha em uma ou mais etapas.' : inProgress ? 'Percentual calculado a partir das etapas reais informadas pelo robô.' : 'Último percentual real registrado para esta execução.';
+            if (overallNote) overallNote.textContent = data.overall?.message || (allCompleted ? 'Todas as etapas dos relatórios foram concluídas.' : failed ? 'Execução com falha em uma ou mais etapas.' : inProgress ? 'Percentual calculado a partir das etapas reais informadas pelo robô.' : 'Último percentual real registrado para esta execução.');
           }
-          if (updated) updated.textContent = 'Último sinal: ' + formatDate(data.updated_at) + (Number.isFinite(ageSeconds) ? ' • há ' + ageSeconds + ' s' : '');
+          if (updated) updated.textContent = (data.overall?.stage ? data.overall.stage + ' • ' : '') + 'Último sinal: ' + formatDate(data.updated_at) + (Number.isFinite(ageSeconds) ? ' • há ' + ageSeconds + ' s' : '');
           if (run) run.textContent = 'Execução #' + (data.run_id || '—');
           if (sameRun && latestWorkflowRunStatus === 'in_progress' && fresh && inProgress) {
             setRobotExecutionIndicator('running', 'ROBÔ TRABALHANDO');
@@ -11892,6 +11900,8 @@ return {
           });
         } catch (error) {
           console.warn('Não foi possível atualizar o progresso dos CSVs:', error);
+        } finally {
+          robotProgressLoading = false;
         }
       }
       function renderHealthChart(runs) {
@@ -12163,7 +12173,7 @@ return {
         if (window.robotNextRunTimer) window.clearInterval(window.robotNextRunTimer);
         window.robotNextRunTimer = window.setInterval(() => { if (!document.hidden) paintNextRun(); }, 1000);
         if (window.robotProgressTimer) window.clearInterval(window.robotProgressTimer);
-        window.robotProgressTimer = window.setInterval(loadFileProgress, 5000);
+        window.robotProgressTimer = window.setInterval(() => { if (!document.hidden) loadFileProgress(); }, 1000);
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
         statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 60000);
       }
