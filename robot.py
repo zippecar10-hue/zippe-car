@@ -793,86 +793,70 @@ async def unlock_panel_admin(page):
     log.info("Painel Zippê Car autenticado e desbloqueado.")
 
 
-async def import_driver_csv(page, file_path, period):
-    set_overall_progress(PROGRESS_OVERALL["percent"], "Importando motoristas", "Enviando o CSV original para o painel")
+async def load_driver_csv(page, file_path, period):
+    """Carrega o CSV de motoristas no importador correto; só grava a base anterior."""
     verify_original_file(file_path)
     await page.locator("#accumulateImportCheckbox").uncheck()
     await page.locator("#rawPdfTextarea").fill("")
     await page.evaluate("() => { window.__zippeCsvImportSource = 'robot'; }")
     await page.locator("#pdfFileInput").set_input_files(str(file_path))
-    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Lendo relatório de motoristas", "Painel está lendo e convertendo o CSV")
     await page.wait_for_function(
         "() => (document.getElementById('rawPdfTextarea')?.value || '').trim().length > 0",
         timeout=60000,
     )
-    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Validando motoristas", "Conferindo os registros identificados no relatório")
     await page.wait_for_function(
-        r"""() => /\d+\s+motorista/.test(document.getElementById('pdfPreviewCount')?.textContent || '')""",
+        r"""() => /\\d+\\s+motorista/.test(document.getElementById('pdfPreviewCount')?.textContent || '')""",
         timeout=60000,
     )
     preview_count_text = await page.locator("#pdfPreviewCount").inner_text()
-    count_match = re.search(r"(\d+)\s+motorista", preview_count_text, re.I)
+    count_match = re.search(r"(\\d+)\\s+motorista", preview_count_text, re.I)
     if not count_match or int(count_match.group(1)) <= 0:
         raise RuntimeError(
-            "O painel não identificou nenhum motorista no CSV. "
-            f"Prévia recebida: {preview_count_text!r}. Importação cancelada para proteger os repasses."
+            f"O painel não identificou motoristas no arquivo {file_path.name}. "
+            f"Prévia: {preview_count_text!r}."
         )
-    log.info("Painel identificou %s motorista(s) no CSV.", int(count_match.group(1)))
+    log.info("CSV %s carregado no importador de motoristas: %s motorista(s).",
+             file_path.name, int(count_match.group(1)))
+
     if period == "previous":
-        set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Salvando base mensal", "Gravando o relatório do mês anterior como base")
-        await click_text(page, [r"1º salvar como mês anterior"], "Salvar como Mês Anterior (Base)")
+        set_overall_progress(PROGRESS_OVERALL["percent"], "Salvando base mensal",
+                              "Gravando somente a base do mês anterior no painel")
+        await click_text(page, [r"1º salvar como mês anterior"],
+                         "Salvar como Mês Anterior (Base)")
+        await page.wait_for_function(
+            """() => {
+              const text = document.getElementById("toastContainer")?.textContent || "";
+              return text.includes("Mês Anterior (Base):") && text.includes("Dados confirmados na nuvem.");
+            }""",
+            timeout=60000,
+        )
+        log.info("Base do mês anterior salva e confirmada na nuvem.")
     else:
-        set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Calculando repasses", "Importando o relatório do mês atual e calculando os repasses")
-        await click_text(page, [r"2º importar como mês atual"], "Importar como Mês Atual (Calcular Repasse)")
-    expected_label = "Mês Anterior (Base):" if period == "previous" else "Mês Atual (Cálculo de Repasse):"
-    await page.wait_for_function(
-        """(label) => {
-          const text = document.getElementById("toastContainer")?.textContent || "";
-          return text.includes(label) && text.includes("Dados confirmados na nuvem.");
-        }""",
-        arg=expected_label,
-        timeout=60000,
-    )
+        log.info("CSV do mês atual carregado e pré-visualizado; cálculo/importação não acionados.")
+
     await page.evaluate("() => { delete window.__zippeCsvImportSource; }")
-    log.info("Importação do relatório de motoristas confirmada na nuvem: %s.", period)
 
 
-async def import_passenger_csv(page, file_path):
-    set_overall_progress(PROGRESS_OVERALL["percent"], "Importando passageiros", "Abrindo a área de pontos dos passageiros")
+async def load_passenger_csv(page, file_path):
+    """Carrega o CSV na área de passageiros e mostra a prévia, sem processar pontos."""
     verify_original_file(file_path)
     await page.locator("#adminSubTabPassengerBonusBtn").click()
     await page.wait_for_timeout(500)
+    await page.evaluate("() => { window.__zippeRobotPreviewOnly = true; }")
     await page.locator("#paxRidesRawTextarea").fill("")
     await page.locator("#paxRidesReportFileInput").set_input_files(str(file_path))
-    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Lendo passageiros", "Painel está lendo e convertendo o CSV de passageiros")
     await page.wait_for_function(
         "() => (document.getElementById('paxRidesRawTextarea')?.value || '').trim().length > 0",
         timeout=60000,
     )
-    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Validando passageiros", "Conferindo as corridas identificadas no CSV")
     await page.wait_for_function(
         "() => !/Carregue um CSV/.test(document.getElementById('paxRidesPreviewList')?.textContent || '')",
         timeout=60000,
     )
-    set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Creditando pontos", "Processando relatório e calculando os pontos dos passageiros")
-    await page.locator("#toastContainer").evaluate("(el) => el.replaceChildren()")
-    await click_text(page, [r"processar relatório.*creditar pontos"], "Processar Relatório & Creditar Pontos")
-    await page.wait_for_function(
-        """() => {
-          const text = document.getElementById("toastContainer")?.textContent || "";
-          return /corrida\\(s\\) processada\\(s\\)/i.test(text)
-            || /nenhuma corrida nova para pontuar/i.test(text)
-            || /corrida\\(s\\) finalizada\\(s\\) registrada\\(s\\)/i.test(text)
-            || /nenhuma linha de corrida válida encontrada/i.test(text)
-            || /nenhuma corrida elegível encontrada/i.test(text);
-        }""",
-        timeout=60000,
-    )
-    result_text = (await page.locator("#toastContainer").inner_text()).strip()
-    if re.search(r"nenhuma linha de corrida válida encontrada|nenhuma corrida elegível encontrada", result_text, re.I):
-        raise RuntimeError("O painel não encontrou corridas elegíveis para processar: " + result_text[:220])
-    await page.wait_for_timeout(1500)
-    log.info("Resultado do processamento de passageiros confirmado pelo painel: %s", result_text[:220])
+    preview_text = await page.locator("#paxRidesPreviewBadge").inner_text()
+    log.info("CSV de passageiros %s carregado na área correta; prévia: %s. "
+             "Crédito de pontos e atualização de corridas dos motoristas não acionados.",
+             file_path.name, preview_text)
 
 
 async def main():
@@ -923,30 +907,19 @@ async def main():
             await unlock_panel_admin(panel_page)
             set_overall_progress(82, "Validando relatórios", "Painel autenticado; preparando processamento")
 
-            if dry_run:
-                progress_update("drivers_current", "Motoristas — mês atual", 100, "completed", "CSV validado; DRY_RUN não importa dados")
-                progress_update("passengers_current", "Passageiros — mês atual", 100, "completed", "CSV validado; DRY_RUN não credita pontos")
-                log.info(
-                    "DRY_RUN ativo: downloads e acesso ao painel validados "
-                    "(motoristas=%s bytes; passageiros=%s bytes). Nenhum importador foi acionado.",
-                    driver_current_file.stat().st_size,
-                    passenger_file.stat().st_size,
-                )
-                if run_base:
-                    log.info("O CSV de mês anterior também foi baixado para a primeira base mensal.")
-                set_overall_progress(100, "Concluído em modo de teste", "Todos os CSVs foram coletados e validados; nenhuma importação foi realizada")
-            else:
-                if run_base:
-                    set_overall_progress(84, "Importando base mensal", "Salvando o relatório do mês anterior como base")
-                    await import_driver_csv(panel_page, driver_previous_file, "previous")
-                set_overall_progress(90 if not run_base else 92, "Importando motoristas", "Processando o relatório de motoristas do mês atual")
-                await import_driver_csv(panel_page, driver_current_file, "current")
-                set_overall_progress(96, "Processando passageiros", "Importando relatório e calculando pontos")
-                await import_passenger_csv(panel_page, passenger_file)
+            if run_base:
+                set_overall_progress(83, "Enviando base mensal", "Carregando o CSV anterior e salvando a base no painel")
+                await load_driver_csv(panel_page, driver_previous_file, "previous")
+                mark_base_processed()
+                progress_update("drivers_previous", "Motoristas — mês anterior (base)", 100, "completed", "CSV enviado e base anterior salva na nuvem")
+            set_overall_progress(88, "Enviando motoristas", "Carregando o CSV atual para conferência no painel")
+            await load_driver_csv(panel_page, driver_current_file, "current")
+            progress_update("drivers_current", "Motoristas — mês atual", 100, "completed", "CSV enviado e pré-visualizado; cálculo não executado")
+            set_overall_progress(94, "Enviando passageiros", "Carregando o CSV na área de passageiros")
+            await load_passenger_csv(panel_page, passenger_file)
+            progress_update("passengers_current", "Passageiros — mês atual", 100, "completed", "CSV enviado e pré-visualizado; pontos não creditados")
 
-        if run_base and not dry_run:
-            mark_base_processed()
-        set_overall_progress(100, "Execução concluída", "Todas as etapas foram concluídas com sucesso")
+        set_overall_progress(100, "Envio concluído", "CSVs enviados aos locais corretos; nenhum cálculo ou crédito automático executado")
         log.info("Execução concluída com sucesso.")
     except Exception as exc:
         error_summary = str(exc).splitlines()[0][:180] or exc.__class__.__name__
