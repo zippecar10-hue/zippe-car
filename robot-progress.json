@@ -1,10 +1,10 @@
 {
   "run_id": "50308059748",
-  "updated_at": "2026-12-18T10:47:27.905000-03:00",
+  "updated_at": "2026-12-18T10:47:32.009495-03:00",
   "overall": {
-    "percent": 78,
-    "stage": "Conferindo configurações",
-    "message": "Consultando o modo de execução na nuvem"
+    "percent": 82,
+    "stage": "Validando relatórios",
+    "message": "Painel autenticado; preparando processamento"
   },
   "files": [
     {
