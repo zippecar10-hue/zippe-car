@@ -2908,7 +2908,7 @@
               <button id="robotResumeButton" disabled type="button" onclick="ZippeRobotPanel.control('resume')" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Retomar automação</button>
               <button id="robotRunButton" disabled type="button" onclick="ZippeRobotPanel.control('run_now')" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-4 py-2.5 text-xs font-extrabold transition-colors">Executar agora</button>
             </div>
-            <p id="robotControlFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">Os comandos exigem uma sessão Supabase autorizada. A execução manual continuará em DRY_RUN.</p>
+            <p id="robotControlFeedback" class="text-xs text-slate-500" role="status" aria-live="polite">Os comandos exigem uma sessão Supabase autorizada. A execução manual só é liberada com DRY_RUN confirmado e ativado.</p>
           </section>
 
           <section id="robotErrorPanel" class="hidden rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:p-5 space-y-3" aria-live="polite">
@@ -11722,7 +11722,7 @@ return {
           setWorkflowPaused(result.workflow_state !== 'active');
           setControlAvailability(true);
           if (feedback) feedback.textContent = result.workflow_state === 'active'
-            ? 'Integração validada. O intervalo configurado no painel altera o agendamento real do GitHub. O robô permanece em DRY_RUN.'
+            ? 'Integração validada. O intervalo configurado no painel altera o agendamento real do GitHub. A execução manual só fica liberada quando o DRY_RUN estiver confirmado e ativado.'
             : 'Integração validada. Estado do workflow: ' + result.workflow_state + '.';
         } catch (error) {
           setControlAvailability(false);
@@ -12161,11 +12161,20 @@ return {
             activeDryRun = result.dry_run;
             activeIntervalMinutes = cloudInterval;
             const intervalSelect = getElementSafe('robotIntervalSelect');
-            if (intervalSelect) intervalSelect.value = String(cloudInterval);
+            const intervalSaveButton = getElementSafe('robotSaveIntervalButton');
+            if (intervalSelect) {
+              intervalSelect.value = String(cloudInterval);
+              intervalSelect.disabled = false;
+            }
+            if (intervalSaveButton) intervalSaveButton.disabled = false;
             setActiveInterval(cloudInterval);
             const settingsFeedback = getElementSafe('robotSettingsFeedback');
             if (settingsFeedback) settingsFeedback.textContent = 'Configuração confirmada na nuvem e no GitHub: a cada ' + formatInterval(cloudInterval) + '.';
           } else {
+            const intervalSelect = getElementSafe('robotIntervalSelect');
+            const intervalSaveButton = getElementSafe('robotSaveIntervalButton');
+            if (intervalSelect) intervalSelect.disabled = true;
+            if (intervalSaveButton) intervalSaveButton.disabled = true;
             const settingsFeedback = getElementSafe('robotSettingsFeedback');
             if (settingsFeedback) settingsFeedback.textContent = 'ERRO: a nuvem não confirmou o intervalo e o DRY_RUN. Os controles permanecem bloqueados.';
           }
