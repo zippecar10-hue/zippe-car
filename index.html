@@ -9827,8 +9827,9 @@ return {
         // o histórico dos motoristas, usando exclusivamente a coluna Motorista.
         // A função é idempotente por ID da corrida: não duplica registros quando
         // o usuário depois clica em "Processar Relatório & Creditar Pontos".
-        const driverRidesAddedAutomatically = recordDriverRidesFromReport(parsedRows);
-        if (driverRidesAddedAutomatically > 0 && typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
+        const robotPreviewOnly = window.__zippeRobotPreviewOnly === true;
+        const driverRidesAddedAutomatically = robotPreviewOnly ? 0 : recordDriverRidesFromReport(parsedRows);
+        if (!robotPreviewOnly && driverRidesAddedAutomatically > 0 && typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
           ZippeDriverBonusModule.renderBonusAdminSection();
         }
 
