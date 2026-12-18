@@ -197,7 +197,7 @@ def count_csv_data_rows(path):
         return 0
     sample = raw[:8192]
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=";,\\t|")
+        dialect = csv.Sniffer().sniff(sample, delimiters=";,\t|")
         rows = csv.reader(io.StringIO(raw), dialect)
     except csv.Error:
         rows = csv.reader(io.StringIO(raw), delimiter=";")
@@ -796,11 +796,11 @@ async def import_driver_csv(page, file_path, period):
     )
     set_overall_progress(PROGRESS_OVERALL["percent"] + 1, "Validando motoristas", "Conferindo os registros identificados no relatório")
     await page.wait_for_function(
-        """() => /\\d+\\s+motorista/.test(document.getElementById('pdfPreviewCount')?.textContent || '')""",
+        r"""() => /\d+\s+motorista/.test(document.getElementById('pdfPreviewCount')?.textContent || '')""",
         timeout=60000,
     )
     preview_count_text = await page.locator("#pdfPreviewCount").inner_text()
-    count_match = re.search(r"(\\d+)\\s+motorista", preview_count_text, re.I)
+    count_match = re.search(r"(\d+)\s+motorista", preview_count_text, re.I)
     if not count_match or int(count_match.group(1)) <= 0:
         raise RuntimeError(
             "O painel não identificou nenhum motorista no CSV. "
