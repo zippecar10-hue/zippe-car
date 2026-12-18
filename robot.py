@@ -34,6 +34,20 @@ PROGRESS_BRANCH = "robot-status"
 PROGRESS_PATH = "robot-progress.json"
 PROGRESS_FILES = {}
 PROGRESS_RUN_ID = os.getenv("GITHUB_RUN_ID", "local")
+PROGRESS_OVERALL = {"percent": 0, "stage": "Inicializando", "message": "Preparando a execução"}
+
+
+def set_overall_progress(percent, stage, message):
+    """Publica o avanço geral real da execução, sem voltar percentuais."""
+    value = max(0, min(100, int(percent)))
+    if value < PROGRESS_OVERALL["percent"]:
+        value = PROGRESS_OVERALL["percent"]
+    PROGRESS_OVERALL.update({
+        "percent": value,
+        "stage": str(stage),
+        "message": str(message),
+    })
+    publish_progress()
 
 
 def publish_progress():
@@ -44,6 +58,7 @@ def publish_progress():
     payload = {
         "run_id": PROGRESS_RUN_ID,
         "updated_at": datetime.now(TZ).isoformat(),
+        "overall": dict(PROGRESS_OVERALL),
         "files": list(PROGRESS_FILES.values()),
     }
     api = "https://api.github.com/repos/zippecar10-hue/zippe-car"
@@ -147,11 +162,17 @@ def progress_update(key, label, percent, status, message):
         "message": message,
     }
     log.info("PROGRESSO | %s | %s%% | %s", label, percent, message)
-    publish_progress()
+    if PROGRESS_FILES:
+        average = sum(item["percent"] for item in PROGRESS_FILES.values()) / len(PROGRESS_FILES)
+        collection_percent = 5 + round(average * 0.65)
+        set_overall_progress(collection_percent, "Coleta dos relatórios", message)
+    else:
+        publish_progress()
 
 
 def initialize_progress(run_base):
     PROGRESS_FILES.clear()
+    PROGRESS_OVERALL.update({"percent": 0, "stage": "Inicializando", "message": "Preparando a execução"})
     if run_base:
         progress_update("drivers_previous", "Motoristas — mês anterior (base)", 0, "queued", "Aguardando coleta")
     progress_update("drivers_current", "Motoristas — mês atual", 0, "queued", "Aguardando coleta")
@@ -559,6 +580,7 @@ async def collect_svrbr_reports(
     max_browser_cycles = 2
     last_error = None
 
+    set_overall_progress(2, "Preparando conexão", "Verificando a rede e preparando o acesso ao SVRBR")
     for cycle in range(1, max_browser_cycles + 1):
         browser = None
         try:
@@ -573,14 +595,18 @@ async def collect_svrbr_reports(
                 await asyncio.sleep(20)
 
             # Revalida o endpoint antes de abrir um navegador novo.
+            set_overall_progress(4, "Conectando ao SVRBR", f"Validando proxy GTI — ciclo {cycle}/{max_browser_cycles}")
             await check_proxy_endpoint(proxy_host, proxy_port)
+            set_overall_progress(5, "Conectando ao SVRBR", "Proxy GTI conectado; abrindo navegador")
             browser = await playwright.chromium.launch(
                 headless=True,
                 proxy=proxy_config,
             )
             context = await browser.new_context(accept_downloads=True)
             source_page = await context.new_page()
+            set_overall_progress(5, "Acessando o SVRBR", "Fazendo login no sistema de relatórios")
             await login_svrbr(source_page)
+            set_overall_progress(7, "Coletando relatórios", "Login no SVRBR confirmado; iniciando relatórios")
 
             if run_base:
                 previous_start, previous_end = previous_month_dates()
@@ -807,13 +833,17 @@ async def main():
                 driver_current_file, driver_previous_file,
             )
 
+            set_overall_progress(72, "Autenticando no painel", "CSV coletados; abrindo o painel Zippê Car")
             # O painel Zippê Car usa conexão direta; somente o SVRBR passa pelo proxy residencial.
             panel_browser = await playwright.chromium.launch(headless=True)
             panel_context = await panel_browser.new_context(accept_downloads=True)
             panel_page = await panel_context.new_page()
+            set_overall_progress(75, "Autenticando no painel", "Validando a sessão administrativa")
             await login_panel_supabase(panel_page)
+            set_overall_progress(78, "Conferindo configurações", "Consultando o modo de execução na nuvem")
             dry_run = await load_robot_dry_run(panel_page)
             await unlock_panel_admin(panel_page)
+            set_overall_progress(82, "Validando relatórios", "Painel autenticado; preparando processamento")
 
             if dry_run:
                 progress_update("drivers_current", "Motoristas — mês atual", 100, "completed", "CSV validado; DRY_RUN não importa dados")
@@ -826,17 +856,23 @@ async def main():
                 )
                 if run_base:
                     log.info("O CSV de mês anterior também foi baixado para a primeira base mensal.")
+                set_overall_progress(100, "Concluído em modo de teste", "Todos os CSVs foram coletados e validados; nenhuma importação foi realizada")
             else:
                 if run_base:
+                    set_overall_progress(84, "Importando base mensal", "Salvando o relatório do mês anterior como base")
                     await import_driver_csv(panel_page, driver_previous_file, "previous")
+                set_overall_progress(90 if not run_base else 92, "Importando motoristas", "Processando o relatório de motoristas do mês atual")
                 await import_driver_csv(panel_page, driver_current_file, "current")
+                set_overall_progress(96, "Processando passageiros", "Importando relatório e calculando pontos")
                 await import_passenger_csv(panel_page, passenger_file)
 
         if run_base and not dry_run:
             mark_base_processed()
+        set_overall_progress(100, "Execução concluída", "Todas as etapas foram concluídas com sucesso")
         log.info("Execução concluída com sucesso.")
     except Exception as exc:
         error_summary = str(exc).splitlines()[0][:180] or exc.__class__.__name__
+        set_overall_progress(PROGRESS_OVERALL["percent"], "Execução com falha", error_summary)
         for item in list(PROGRESS_FILES.values()):
             if item.get("status") == "completed":
                 continue
