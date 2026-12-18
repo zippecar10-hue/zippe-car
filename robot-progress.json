@@ -1,25 +1,18 @@
 {
-  "run_id": "50308059748",
-  "updated_at": "2026-12-18T10:47:53.603161-03:00",
+  "run_id": "50317836312",
+  "updated_at": "2026-12-18T11:41:28.940156-03:00",
   "overall": {
-    "percent": 100,
-    "stage": "Execução concluída",
-    "message": "Todas as etapas foram concluídas com sucesso"
+    "percent": 5,
+    "stage": "Coleta dos relatórios",
+    "message": "Aguardando coleta"
   },
   "files": [
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV original baixado (1241 bytes)"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV original baixado (249027 bytes)"
+      "percent": 0,
+      "status": "queued",
+      "message": "Aguardando coleta"
     }
   ]
 }
