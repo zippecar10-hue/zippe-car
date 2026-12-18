@@ -1,10 +1,10 @@
 {
   "run_id": "50211208057",
-  "updated_at": "2026-12-17T23:48:05.952676-03:00",
+  "updated_at": "2026-12-17T23:48:09.728421-03:00",
   "overall": {
-    "percent": 93,
-    "stage": "Calculando repasses",
-    "message": "Importando o relatório do mês atual e calculando os repasses"
+    "percent": 96,
+    "stage": "Processando passageiros",
+    "message": "Importando relatório e calculando pontos"
   },
   "files": [
     {
