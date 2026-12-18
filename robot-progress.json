@@ -1,10 +1,10 @@
 {
   "run_id": "50308059748",
-  "updated_at": "2026-12-18T10:47:42.481300-03:00",
+  "updated_at": "2026-12-18T10:47:44.031858-03:00",
   "overall": {
     "percent": 96,
-    "stage": "Processando passageiros",
-    "message": "Importando relatório e calculando pontos"
+    "stage": "Importando passageiros",
+    "message": "Abrindo a área de pontos dos passageiros"
   },
   "files": [
     {
