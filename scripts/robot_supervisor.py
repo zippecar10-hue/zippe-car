@@ -8,7 +8,7 @@ REPO = os.getenv("GITHUB_REPOSITORY", "zippecar10-hue/zippe-car")
 RUN_ID = os.getenv("SUPERVISED_RUN_ID", "").strip()
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "").strip() or "gpt-4.1-mini"
 API_ROOT = "https://api.github.com"
 
 def request(url, token, accept="application/vnd.github+json", timeout=40):
