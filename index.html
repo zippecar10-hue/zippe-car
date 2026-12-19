@@ -617,7 +617,7 @@
                     </div>
                   </div>
                   <div class="bg-white rounded-xl p-3 border border-blue-100 text-xs text-slate-700">
-                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong id="tier2ExampleValue" class="text-[#0066CC]">R$ 140,00</strong> (economia de R$ 10,00).
+                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong id="tier2ExampleValue" class="text-[#0066CC]">R$ 140,00</strong> (economia de <strong id="tier2ExampleSaving">R$ 10,00</strong>).
                   </div>
                 </div>
 
@@ -647,7 +647,7 @@
                     </div>
                   </div>
                   <div class="bg-white rounded-xl p-3 border border-blue-100 text-xs text-slate-700">
-                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong id="tier3ExampleValue" class="text-emerald-700">R$ 130,00</strong> (economia de R$ 20,00).
+                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong id="tier3ExampleValue" class="text-emerald-700">R$ 130,00</strong> (economia de <strong id="tier3ExampleSaving">R$ 20,00</strong>).
                   </div>
                 </div>
               </div>
@@ -4529,7 +4529,7 @@
         const rows = fleetState.drivers
           .map((drv) => {
             const ev = evaluateDriverCommission(drv);
-            const growthStr = ev.growthPct !== null ? ev.growthPct.toFixed(1).replace('.', ',') + '%' : 'Novo (Base 15%)';
+            const growthStr = ev.growthPct !== null ? ev.growthPct.toFixed(1).replace('.', ',') + '%' : `Novo (Base ${Number(fleetState.tier1RatePercent ?? fleetState.baseRatePercent) || 15}%)`;
             return [
               drv.name,
               drv.token,
@@ -4736,6 +4736,8 @@
         setTextSafe('tier1ExampleValue', formatBRL(1000 * rate1 / 100));
         setTextSafe('tier2ExampleValue', formatBRL(1000 * rate2 / 100));
         setTextSafe('tier3ExampleValue', formatBRL(1000 * rate3 / 100));
+        setTextSafe('tier2ExampleSaving', formatBRL(Math.max(0, 1000 * (rate1 - rate2) / 100)));
+        setTextSafe('tier3ExampleSaving', formatBRL(Math.max(0, 1000 * (rate1 - rate3) / 100)));
         setValueSafe('meta14Input', fleetState.meta14Percent);
         setValueSafe('meta13Input', fleetState.meta13Percent);
         setValueSafe('maxDropToleranceInput', fleetState.maxDropTolerancePercent || 25);
