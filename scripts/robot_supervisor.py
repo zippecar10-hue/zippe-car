@@ -45,11 +45,11 @@ def request_json(url, token):
 
 def mask_sensitive(value):
     patterns = [
-        (r"(?i)(authorization\\s*:\\s*bearer\\s+)\\S+", r"\\1[OCULTO]"),
-        (r"(?i)(password|senha|token|secret|api[_-]?key)(\\s*[=:]\\s*)\\S+", r"\\1\\2[OCULTO]"),
-        (r"\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "[CPF OCULTO]"),
-        (r"\\b\\d{2}\\s?9?\\d{4}-?\\d{4}\\b", "[TELEFONE OCULTO]"),
-        (r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[EMAIL OCULTO]"),
+        (r"(?i)(authorization\s*:\s*bearer\s+)\S+", r"\1[OCULTO]"),
+        (r"(?i)(password|senha|token|secret|api[_-]?key)(\s*[=:]\s*)\S+", r"\1\2[OCULTO]"),
+        (r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b", "[CPF OCULTO]"),
+        (r"\b\d{2}\s?9?\d{4}-?\d{4}\b", "[TELEFONE OCULTO]"),
+        (r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[EMAIL OCULTO]"),
     ]
     for pattern, replacement in patterns:
         value = re.sub(pattern, replacement, value)
@@ -59,7 +59,7 @@ def mask_sensitive(value):
 def collect_error_excerpt(log_text):
     keywords = re.compile(
         r"error|exception|traceback|timed out|timeout|connection refused|connection reset|"
-        r"execution context was destroyed|proxy|http [45]\\d\\d|não foi possível|falha|erro",
+        r"execution context was destroyed|proxy|http [45]\d\d|não foi possível|falha|erro",
         re.IGNORECASE,
     )
     lines = []
@@ -98,7 +98,7 @@ def collect_diagnostics(token, run):
             )
             try:
                 with zipfile.ZipFile(io.BytesIO(raw_log)) as archive:
-                    log_text = "\\n".join(
+                    log_text = "\n".join(
                         archive.read(name).decode("utf-8", errors="replace")
                         for name in archive.namelist()
                         if name.lower().endswith(".txt")
@@ -138,7 +138,7 @@ def collect_diagnostics(token, run):
 
 def triage(data):
     conclusion = (data.get("conclusion") or "").lower()
-    excerpt = "\\n".join(data.get("error_excerpt", [])).lower()
+    excerpt = "\n".join(data.get("error_excerpt", [])).lower()
     if conclusion == "success":
         return (
             "Resultado: execução concluída com sucesso. Nenhuma falha foi identificada "
@@ -190,7 +190,7 @@ def write_summary(markdown):
     summary_path = os.getenv("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as target:
-            target.write(markdown + "\\n")
+            target.write(markdown + "\n")
     print(markdown)
 
 
@@ -233,7 +233,7 @@ def main():
             f"<sub>Relatório gerado em {datetime.now(timezone.utc).isoformat()}.</sub>",
         ]
     )
-    write_summary("\\n".join(report))
+    write_summary("\n".join(report))
 
 
 if __name__ == "__main__":
@@ -241,7 +241,7 @@ if __name__ == "__main__":
         main()
     except Exception as exc:
         write_summary(
-            "## Supervisor Zippê Car\\n\\nConsulta não concluída: "
+            "## Supervisor Zippê Car\n\nConsulta não concluída: "
             + type(exc).__name__
             + ": "
             + mask_sensitive(str(exc))
