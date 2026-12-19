@@ -579,7 +579,7 @@
                   <div>
                     <label for="tier1RateInput" class="block text-xs font-bold text-slate-700 mb-1">Percentual de repasse (%)</label>
                     <div class="flex items-center gap-2">
-                      <input id="tier1RateInput" type="number" min="0.01" max="100" step="0.01" value="15" onchange="updateTierThresholds()" oninput="updateTierThresholds()" class="w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-sm font-extrabold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
+                      <input id="tier1RateInput" type="number" min="0.01" max="100" step="0.01" value="15" onchange="updateTierThresholds()" class="w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-sm font-extrabold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
                       <span class="text-sm font-black text-[#002366]">%</span>
                     </div>
                   </div>
@@ -627,7 +627,7 @@
                     <span id="tier3RateBadge" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-black">Repasse: 13%</span>
                   </div>
                   <div>
-                    <div><label for="tier3RateInput" class="block text-xs font-bold text-slate-700 mb-1">Percentual de repasse (%)</label><div class="flex items-center gap-2"><input id="tier3RateInput" type="number" min="0.01" max="100" step="0.01" value="13" onchange="updateTierThresholds()" oninput="updateTierThresholds()" class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm font-extrabold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" /><span class="text-sm font-black text-emerald-700">%</span></div></div>
+                    <div><label for="tier3RateInput" class="block text-xs font-bold text-slate-700 mb-1">Percentual de repasse (%)</label><div class="flex items-center gap-2"><input id="tier3RateInput" type="number" min="0.01" max="100" step="0.01" value="13" onchange="updateTierThresholds()" class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm font-extrabold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" /><span class="text-sm font-black text-emerald-700">%</span></div></div>
                   <label for="meta13Input" class="block text-xs font-bold text-slate-700 mb-1">
                       Crescimento mínimo sobre o Mês Anterior (%)
                     </label>
@@ -5009,7 +5009,7 @@
               : 'rounded-xl bg-emerald-50/70 border border-emerald-200 p-2 text-center';
         }
 
-        if (ev.rate === 13) {
+        if (currentTier === 3) {
           setTextSafe('drvGoalHeadline', `Parabéns! Você atingiu a taxa da Faixa 3 (${tier3Rate}%)!`);
           setTextSafe('drvGoalBadge', `Nível Máximo: ${tier3Rate}%`);
           setTextSafe('drvBarMissingLabel', 'Meta máxima conquistada!');
@@ -5055,7 +5055,7 @@
                 <span class="text-[#0066CC]">${formatBRL(rep14)}</span>
               </div>
               <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-[#0066CC] rounded-full" style="width: 93.3%"></div>
+                <div class="h-full bg-[#0066CC] rounded-full" style="width: ${baseRate > 0 ? Math.min(100, (tier2Rate / baseRate) * 100) : 0}%"></div>
               </div>
             </div>
 
@@ -5065,7 +5065,7 @@
                 <span class="text-emerald-700">${formatBRL(rep13)}</span>
               </div>
               <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div class="h-full bg-emerald-600 rounded-full" style="width: 86.6%"></div>
+                <div class="h-full bg-emerald-600 rounded-full" style="width: ${baseRate > 0 ? Math.min(100, (tier3Rate / baseRate) * 100) : 0}%"></div>
               </div>
             </div>
           `;
