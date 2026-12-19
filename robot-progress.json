@@ -1,18 +1,18 @@
 {
   "run_id": "50438342720",
-  "updated_at": "2026-12-19T00:35:43.095870-03:00",
+  "updated_at": "2026-12-19T00:35:44.587131-03:00",
   "overall": {
     "percent": 29,
     "stage": "Coleta dos relatórios",
-    "message": "CSV disponível; iniciando download"
+    "message": "Falha: CSV de motoristas bloqueado: os cabeçalhos exportados não correspondem aos cabeçalhos da tabela original do SVRBR."
   },
   "files": [
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
       "percent": 75,
-      "status": "in_progress",
-      "message": "CSV disponível; iniciando download"
+      "status": "failed",
+      "message": "Falha: CSV de motoristas bloqueado: os cabeçalhos exportados não correspondem aos cabeçalhos da tabela original do SVRBR."
     },
     {
       "key": "passengers_current",
