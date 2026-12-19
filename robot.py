@@ -589,13 +589,13 @@ async def capture_driver_table_snapshot(page):
         };
         const headerRow = Array.from(table.querySelectorAll("thead tr")).slice(-1)[0];
         if (!headerRow) throw new Error("Cabeçalho da tabela de motoristas não encontrado.");
+        // Captura também colunas ocultas: o CSV do DataTables pode exportar
+        // campos que não aparecem visualmente na tabela.
         const headers = Array.from(headerRow.querySelectorAll("th"))
-            .filter(visible)
             .map(cell => (cell.innerText || cell.textContent || "").trim());
         const rows = Array.from(table.querySelectorAll("tbody tr"))
             .filter(row => !row.querySelector("td.dataTables_empty"))
             .map(row => Array.from(row.querySelectorAll("td"))
-                .filter(visible)
                 .map(cell => (cell.innerText || cell.textContent || "").trim()))
             .filter(row => row.some(value => value.trim()));
         return { headers, rows };
