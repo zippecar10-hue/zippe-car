@@ -1,10 +1,10 @@
 {
   "run_id": "50435387619",
-  "updated_at": "2026-12-19T00:05:50.953652-03:00",
+  "updated_at": "2026-12-19T00:05:52.526071-03:00",
   "overall": {
     "percent": 17,
     "stage": "Coleta dos relatórios",
-    "message": "Falha: name 'JSON' is not defined"
+    "message": "Não iniciado: a execução foi interrompida. Causa: name 'JSON' is not defined"
   },
   "files": [
     {
@@ -18,8 +18,8 @@
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: name 'JSON' is not defined"
     },
     {
       "key": "passengers_current",
