@@ -2430,7 +2430,7 @@
             </div>
 
             <div id="drvNoBaselineNotice" class="hidden bg-white rounded-2xl p-4 border border-blue-100 text-xs text-slate-600 leading-relaxed">
-              Você está no seu <strong>primeiro mês de histórico</strong> na Zippê Car com a taxa inicial de <strong>15%</strong>. A partir do próximo mês, seu faturamento atual servirá de base para liberar automaticamente as faixas reduzidas de <strong>14%</strong> e <strong>13%</strong>!
+              Você está no seu <strong>primeiro mês de histórico</strong> na Zippê Car com a taxa inicial configurada de <strong id="drvNoBaselineRate">15%</strong>. A partir do próximo mês, seu faturamento atual servirá de base para liberar automaticamente as próximas faixas de repasse.
             </div>
           </div>
 
@@ -4792,8 +4792,8 @@
             }
 
             let rateBadgeClass = 'bg-[#002366] text-white';
-            if (ev.rate === 14) rateBadgeClass = 'bg-[#0066CC] text-white';
-            if (ev.rate === 13) rateBadgeClass = 'bg-emerald-600 text-white';
+            if (ev.hasBaseline && !ev.isSharpDrop && ev.growthPct >= Number(fleetState.meta13Percent || 30)) rateBadgeClass = 'bg-emerald-600 text-white';
+            else if (ev.hasBaseline && !ev.isSharpDrop && ev.growthPct >= Number(fleetState.meta14Percent || 25)) rateBadgeClass = 'bg-[#0066CC] text-white';
 
             return `
               <tr class="hover:bg-[#F0F5FF]/50 transition-colors">
@@ -4966,9 +4966,10 @@
         setTextSafe('drvTier1RateLabel', `Taxa ${baseRate}%`);
         setTextSafe('drvTier2RateLabel', `Taxa ${tier2Rate}%`);
         setTextSafe('drvTier3RateLabel', `Taxa ${tier3Rate}%`);
+        setTextSafe('drvNoBaselineRate', `${baseRate}%`);
 
         if (!ev.hasBaseline) {
-          setTextSafe('drvGoalHeadline', 'Construindo sua base para liberar 14% e 13%');
+          setTextSafe('drvGoalHeadline', `Construindo sua base para liberar ${tier2Rate}% e ${tier3Rate}%`);
           setTextSafe('drvGoalBadge', `Taxa Inicial: ${baseRate}%`);
           if (noBaseEl) noBaseEl.classList.remove('hidden');
           if (barWrapper) barWrapper.classList.add('hidden');
@@ -4987,6 +4988,7 @@
         setTextSafe('drvTarget13Value', `Meta: +${meta13}%`);
 
         const currentGrowth = ev.growthPct !== null ? ev.growthPct : 0;
+        const currentTier = !ev.hasBaseline || ev.isSharpDrop || currentGrowth < meta14 ? 1 : (currentGrowth >= meta13 ? 3 : 2);
         const sign = currentGrowth >= 0 ? '+' : '';
         setTextSafe('drvBarCurrentLabel', `${sign}${currentGrowth.toFixed(1).replace('.', ',')}%`);
 
@@ -4996,37 +4998,37 @@
 
         if (box14) {
           box14.className =
-            ev.rate <= 14
+            currentTier >= 2
               ? 'rounded-xl bg-[#0066CC] text-white p-2 text-center shadow-sm'
               : 'rounded-xl bg-blue-50/70 border border-blue-200 p-2 text-center';
         }
         if (box13) {
           box13.className =
-            ev.rate === 13
+            currentTier === 3
               ? 'rounded-xl bg-emerald-600 text-white p-2 text-center shadow-sm'
               : 'rounded-xl bg-emerald-50/70 border border-emerald-200 p-2 text-center';
         }
 
         if (ev.rate === 13) {
-          setTextSafe('drvGoalHeadline', 'Parabéns! Você atingiu a taxa mínima de 13%!');
-          setTextSafe('drvGoalBadge', 'Nível Máximo: 13%');
+          setTextSafe('drvGoalHeadline', `Parabéns! Você atingiu a taxa da Faixa 3 (${tier3Rate}%)!`);
+          setTextSafe('drvGoalBadge', `Nível Máximo: ${tier3Rate}%`);
           setTextSafe('drvBarMissingLabel', 'Meta máxima conquistada!');
           if (progressBar) progressBar.style.width = '100%';
-        } else if (ev.rate === 14) {
+        } else if (currentTier === 2) {
           const missingPctTo13 = Math.max(0.1, meta13 - currentGrowth);
           const missingPctFormatted = `${missingPctTo13.toFixed(1).replace('.', ',')}%`;
           const pctProgress = Math.min(99, Math.max(55, (ev.curr / targetGross13) * 100));
-          setTextSafe('drvGoalHeadline', `Falta apenas ${missingPctFormatted} para baixar sua taxa para 13%`);
-          setTextSafe('drvGoalBadge', 'Próximo nível: 13%');
-          setTextSafe('drvBarMissingLabel', `Falta ${missingPctFormatted} para 13%`);
+          setTextSafe('drvGoalHeadline', `Falta apenas ${missingPctFormatted} para baixar sua taxa para ${tier3Rate}%`);
+          setTextSafe('drvGoalBadge', `Próximo nível: ${tier3Rate}%`);
+          setTextSafe('drvBarMissingLabel', `Falta ${missingPctFormatted} para ${tier3Rate}%`);
           if (progressBar) progressBar.style.width = `${pctProgress.toFixed(1)}%`;
         } else {
           const missingPctTo14 = Math.max(0.1, meta14 - currentGrowth);
           const missingPctFormatted = `${missingPctTo14.toFixed(1).replace('.', ',')}%`;
           const pctProgress = Math.min(48, Math.max(6, (ev.curr / targetGross14) * 50));
-          setTextSafe('drvGoalHeadline', `Falta ${missingPctFormatted} para reduzir sua taxa de 15% para 14%`);
-          setTextSafe('drvGoalBadge', 'Próximo nível: 14%');
-          setTextSafe('drvBarMissingLabel', `Falta ${missingPctFormatted} para 14%`);
+          setTextSafe('drvGoalHeadline', `Falta ${missingPctFormatted} para reduzir sua taxa de ${baseRate}% para ${tier2Rate}%`);
+          setTextSafe('drvGoalBadge', `Próximo nível: ${tier2Rate}%`);
+          setTextSafe('drvBarMissingLabel', `Falta ${missingPctFormatted} para ${tier2Rate}%`);
           if (progressBar) progressBar.style.width = `${pctProgress.toFixed(1)}%`;
         }
 
