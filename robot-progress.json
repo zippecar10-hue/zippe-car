@@ -1,10 +1,10 @@
 {
   "run_id": "50454825554",
-  "updated_at": "2026-12-19T03:32:56.615577-03:00",
+  "updated_at": "2026-12-19T03:32:57.952860-03:00",
   "overall": {
     "percent": 8,
-    "stage": "Coleta dos relatórios",
-    "message": "Abrindo relatório no SVRBR"
+    "stage": "Acessando sistema",
+    "message": "Abrindo relatório de motoristas — tentativa 1/5"
   },
   "files": [
     {
