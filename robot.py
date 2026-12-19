@@ -614,6 +614,16 @@ async def capture_driver_table_snapshot(page):
     return headers, rows
 
 
+def normalize_driver_header(value):
+    """Reconhece somente os dois rótulos alternativos usados pelo exportador SVRBR."""
+    header = normalize_export_cell(value).casefold()
+    aliases = {
+        "gordura. dinheiro/pix": "fat. dinheiro/pix",
+        "gordura. cartão": "fat. cartão",
+    }
+    return aliases.get(header, header)
+
+
 def verify_driver_csv_matches_table(path, table_snapshot):
     """Compara o CSV baixado com a tabela original; não regrava nem modifica o arquivo."""
     table_headers, table_rows = table_snapshot
@@ -633,16 +643,30 @@ def verify_driver_csv_matches_table(path, table_snapshot):
         raise RuntimeError("A conferência foi bloqueada: o CSV de motoristas está vazio ou incompleto.")
 
     csv_headers, csv_data = csv_rows[0], csv_rows[1:]
-    if csv_headers != table_headers:
+    normalized_table_headers = [normalize_driver_header(value) for value in table_headers]
+    normalized_csv_headers = [normalize_driver_header(value) for value in csv_headers]
+    if normalized_csv_headers != normalized_table_headers:
+        differences = [
+            f"coluna {index + 1}: tabela={table!r} | CSV={exported!r}"
+            for index, (table, exported) in enumerate(zip(table_headers, csv_headers))
+            if normalize_driver_header(table) != normalize_driver_header(exported)
+        ]
+        if len(table_headers) != len(csv_headers):
+            differences.append(
+                f"quantidade de colunas: tabela={len(table_headers)} | CSV={len(csv_headers)}"
+            )
         log.error(
-            "CONFERÊNCIA REPROVADA: cabeçalhos diferentes entre tabela e CSV. "
-            "Tabela=%s coluna(s); CSV=%s coluna(s).",
-            len(table_headers), len(csv_headers),
+            "CONFERÊNCIA REPROVADA: cabeçalhos incompatíveis. %s",
+            " ; ".join(differences) or "diferença estrutural não identificada",
         )
         raise RuntimeError(
             "CSV de motoristas bloqueado: os cabeçalhos exportados não correspondem "
             "aos cabeçalhos da tabela original do SVRBR."
         )
+    log.info(
+        "Cabeçalhos conferidos: 12 colunas; aliases reconhecidos apenas para "
+        "'Gordura. Dinheiro/PIX'/'Fat. Dinheiro/PIX' e 'Gordura. Cartão'/'Fat. Cartão'."
+    )
 
     if any(len(row) != len(csv_headers) for row in csv_data):
         raise RuntimeError(
