@@ -697,14 +697,43 @@ def verify_driver_csv_matches_table(path, table_snapshot):
     )
 
 
+async def set_driver_report_dates(page, start, end):
+    """Preenche e confirma os campos reais de data do relatório de motoristas."""
+    expected = {"date1": iso(start), "date2": iso(end)}
+    for name, value in expected.items():
+        locator = page.locator(f'input[type="date"][name="{name}"]')
+        count = await locator.count()
+        if count != 1:
+            raise RuntimeError(
+                f"Esperado exatamente um campo de data '{name}', encontrados: {count}."
+            )
+        if not await locator.is_visible():
+            raise RuntimeError(f"Campo de data '{name}' não está visível.")
+
+        await locator.fill(value)
+        actual = await locator.input_value()
+        if actual != value:
+            raise RuntimeError(
+                f"Data '{name}' não foi aplicada corretamente: esperado {value}, "
+                f"campo retornou {actual or '(vazio)'}."
+            )
+        log.info("Campo real %s confirmado: %s", name, actual)
+
+    log.info(
+        "Período confirmado nos campos reais do SVRBR: %s até %s.",
+        expected["date1"], expected["date2"],
+    )
+
+
 async def download_driver_csv(page, start, end, target, progress_key="drivers_current", progress_label="Motoristas — mês atual"):
     progress_update(progress_key, progress_label, 10, "in_progress", "Abrindo relatório no SVRBR")
     url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
     await goto_with_retry(page, url, "relatório de motoristas")
     await page.wait_for_timeout(500)
-    progress_update(progress_key, progress_label, 30, "in_progress", "Página aberta; preparando relatório")
+    progress_update(progress_key, progress_label, 30, "in_progress", "Preenchendo e conferindo as datas reais")
+    await set_driver_report_dates(page, start, end)
 
-    # Primeiro gera/aplica o relatório usando o controle abaixo dos filtros.
+    # Só gera o relatório depois de confirmar os dois campos reais de data.
     await click_generate_report(page)
     progress_update(progress_key, progress_label, 55, "in_progress", "Relatório gerado; aguardando opção CSV")
     try:
