@@ -1,10 +1,10 @@
 {
   "run_id": "50512938353",
-  "updated_at": "2026-12-19T13:48:04.138536-03:00",
+  "updated_at": "2026-12-19T13:48:05.849184-03:00",
   "overall": {
-    "percent": 94,
-    "stage": "Coleta dos relatórios",
-    "message": "Relatório processado pelo painel; resultado confirmado"
+    "percent": 100,
+    "stage": "Execução concluída",
+    "message": "Importações confirmadas pelo painel"
   },
   "files": [
     {
