@@ -1,0 +1,36 @@
+name: Zippê Car - Supervisor Inteligente
+
+on:
+  workflow_run:
+    workflows: ["Zippê Car - Robô de Relatórios"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: zippe-car-supervisor
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    name: Analisar execução do robô
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fiscalizar e gerar diagnóstico
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SUPERVISED_RUN_ID: ${{ github.event.workflow_run.id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: python scripts/robot_supervisor.py
