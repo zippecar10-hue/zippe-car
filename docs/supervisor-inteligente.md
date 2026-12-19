@@ -1,31 +1,27 @@
-# Supervisor Inteligente Zippê Car
+# Supervisor Zippê Car — modo gratuito, sem API da OpenAI
 
 ## Objetivo
-Acompanhar cada conclusão do workflow Zippê Car - Robô de Relatórios, reunir informações técnicas da execução e produzir uma triagem que ajude a identificar a causa de falhas.
+Fiscalizar cada conclusão do workflow do robô, reunir informações técnicas e produzir um diagnóstico inicial sem contratar API de inteligência artificial.
 
 ## Funcionamento
-1. O evento workflow_run.completed inicia o supervisor quando o robô termina.
-2. O supervisor consulta metadados, etapas e logs da execução pela API do GitHub.
-3. A triagem local reconhece padrões como timeout de TCP/proxy e interrupção de contexto do Playwright.
-4. Se OPENAI_API_KEY estiver configurada, envia à API da OpenAI somente metadados e trechos de erro filtrados para análise em português.
-5. O diagnóstico fica no resumo da execução do supervisor, com link para a execução original.
+1. O evento `workflow_run.completed` inicia o supervisor quando o robô termina.
+2. O supervisor consulta metadados, etapas e logs pela API do GitHub.
+3. Regras locais identificam padrões como timeout, falha de conexão, respostas HTTP 401/403/429/5xx e interrupções do Playwright.
+4. O relatório aparece no resumo da execução do supervisor, com link para a execução original.
 
-## Configuração necessária para a análise por IA
-No repositório GitHub, em Settings → Secrets and variables → Actions → New repository secret, crie:
-- Nome: OPENAI_API_KEY
-- Valor: uma chave de API da OpenAI criada pelo titular da conta.
+## Custo e privacidade
+- Não precisa de `OPENAI_API_KEY`, cadastro de cartão ou cobrança da API da OpenAI.
+- Não envia logs a serviços externos de IA.
+- Usa apenas o `GITHUB_TOKEN` fornecido pelo próprio GitHub Actions para leitura.
+- O uso do GitHub Actions continua sujeito aos limites e condições da conta GitHub.
 
-Opcionalmente, em Settings → Secrets and variables → Actions → Variables, defina OPENAI_MODEL. O padrão é gpt-4.1-mini.
-
-A API é cobrada separadamente da assinatura do ChatGPT. Não cole a chave em código, issues, commits ou conversas.
-
-## Segurança e limites da primeira versão
-- Permissões GitHub somente de leitura: actions: read e contents: read.
-- Não altera painel, robot.py, workflows de produção, intervalo, regras de cálculo ou dados.
+## Segurança e limites
+- Permissões somente de leitura: `actions: read` e `contents: read`.
+- Não altera painel, `robot.py`, workflows de produção, intervalo, regras de cálculo ou dados.
 - Não baixa nem lê CSVs de corridas; coleta somente trechos técnicos dos logs.
 - Não inicia novas execuções nem repete importações.
-- Não corrige código automaticamente. Entrega diagnóstico e próximos testes para revisão humana.
-- Sem a chave de API, a triagem determinística continua funcionando e informa que a análise por IA está pendente.
+- Não corrige código automaticamente. Entrega diagnóstico e próximos pontos de verificação para revisão humana.
+- A análise é baseada em padrões programados; não equivale à interpretação aberta de um modelo de IA e pode não classificar erros novos.
 
 ## Ativação
-O workflow é adicionado em uma branch separada. Só começa a fiscalizar automaticamente depois que a alteração for revisada e integrada à branch principal. A primeira validação pode ser feita manualmente no GitHub Actions, sem disparar o workflow de importação.
+O supervisor está em uma branch separada. Só começa a fiscalizar automaticamente depois de revisado e integrado à branch principal. A validação manual pode ser feita pelo GitHub Actions sem disparar o workflow de importação.
