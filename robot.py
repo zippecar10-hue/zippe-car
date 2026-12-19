@@ -510,6 +510,69 @@ async def download_passenger_csv(page, start, end, target, progress_key="passeng
     progress_update(progress_key, "Passageiros — mês atual", 100, "completed", f"CSV original baixado ({target.stat().st_size} bytes)")
 
 
+async def wait_for_driver_table_ready(page, timeout=60000):
+    """Aguarda a tabela de motoristas terminar de carregar e estabilizar antes da exportação."""
+    table = page.locator("#tabelaRepasses")
+    await table.wait_for(state="visible", timeout=timeout)
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout / 1000
+    previous_signature = None
+    stable_samples = 0
+    last_state = None
+
+    while loop.time() < deadline:
+        last_state = await table.evaluate("""table => {
+            const rows = Array.from(table.querySelectorAll("tbody tr"));
+            const processingSelectors = [
+                "#tabelaRepasses_processing",
+                "#tabelaRepasses_wrapper .dataTables_processing",
+                "#tabelaRepasses_wrapper .dt-processing"
+            ];
+            const processing = processingSelectors.some(selector => {
+                const el = document.querySelector(selector);
+                if (!el) return false;
+                const style = window.getComputedStyle(el);
+                return style.display !== "none" && style.visibility !== "hidden"
+                    && (el.offsetWidth > 0 || el.offsetHeight > 0);
+            });
+            const rowTexts = rows.map(row => (row.innerText || row.textContent || "").trim());
+            const hasRealRows = rowTexts.some(text =>
+                text && !/^(nenhum registro|no matching records|sem registros)/i.test(text)
+            );
+            return {
+                processing,
+                rowCount: rows.length,
+                hasRealRows,
+                rowTexts
+            };
+        }""")
+
+        signature = JSON.stringify({
+            rowCount: last_state["rowCount"],
+            rowTexts: last_state["rowTexts"]
+        })
+        if not last_state["processing"] and last_state["hasRealRows"] and signature == previous_signature:
+            stable_samples += 1
+        else:
+            stable_samples = 0
+
+        if stable_samples >= 3:
+            log.info(
+                "Tabela tabelaRepasses pronta e estável: %s linhas de conteúdo.",
+                last_state["rowCount"],
+            )
+            return
+
+        previous_signature = signature
+        await asyncio.sleep(0.5)
+
+    raise RuntimeError(
+        "A tabela tabelaRepasses não ficou pronta/estável antes do prazo. "
+        f"Último estado: {json.dumps(last_state, ensure_ascii=False)}"
+    )
+
+
 async def download_driver_csv(page, start, end, target, progress_key="drivers_current", progress_label="Motoristas — mês atual"):
     progress_update(progress_key, progress_label, 10, "in_progress", "Abrindo relatório no SVRBR")
     url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
@@ -524,6 +587,20 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
         await page.wait_for_load_state("domcontentloaded", timeout=15000)
     except PlaywrightTimeoutError:
         log.warning("A página do relatório não concluiu nova navegação após clicar em Gerar.")
+
+    # Aguarda também o fim das requisições assíncronas (AJAX/DataTables).
+    try:
+        await page.wait_for_load_state("networkidle", timeout=20000)
+    except PlaywrightTimeoutError:
+        log.warning(
+            "A página não atingiu networkidle após Gerar; "
+            "a prontidão será confirmada diretamente na tabela."
+        )
+
+    # Não basta o botão CSV aparecer: a tabela precisa estar sem processamento
+    # e com o conteúdo estabilizado em leituras consecutivas.
+    await wait_for_driver_table_ready(page)
+
     # CSV e Excel compartilham a classe; diferencia pelo texto exato do span interno.
     csv_locator = page.locator(
         'button.buttons-csv[aria-controls="tabelaRepasses"]:has(span:text-is("CSV"))'
