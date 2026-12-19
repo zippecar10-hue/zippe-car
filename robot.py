@@ -11,6 +11,7 @@ import socket
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from urllib.parse import parse_qs, urlparse
 
 from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeoutError, Error as PlaywrightError
 
@@ -733,13 +734,60 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
     progress_update(progress_key, progress_label, 30, "in_progress", "Preenchendo e conferindo as datas reais")
     await set_driver_report_dates(page, start, end)
 
-    # Só gera o relatório depois de confirmar os dois campos reais de data.
-    await click_generate_report(page)
-    progress_update(progress_key, progress_label, 55, "in_progress", "Relatório gerado; aguardando opção CSV")
+    # O botão Gerar precisa concluir uma navegação real do formulário.
+    # Sem isso, a tabela antiga poderia continuar visível e parecer "estável".
     try:
-        await page.wait_for_load_state("domcontentloaded", timeout=15000)
-    except PlaywrightTimeoutError:
-        log.warning("A página do relatório não concluiu nova navegação após clicar em Gerar.")
+        async with page.expect_navigation(
+            wait_until="domcontentloaded",
+            timeout=30000,
+        ) as navigation_info:
+            await click_generate_report(page)
+    except PlaywrightTimeoutError as exc:
+        raise RuntimeError(
+            "Relatório de motoristas bloqueado: o botão Gerar foi acionado, "
+            "mas o SVRBR não confirmou uma nova navegação. Nenhum CSV será baixado."
+        ) from exc
+
+    navigation_response = await navigation_info.value
+    if navigation_response is None:
+        raise RuntimeError(
+            "Relatório de motoristas bloqueado: não foi recebida uma resposta "
+            "de navegação do SVRBR após clicar em Gerar."
+        )
+
+    request = navigation_response.request
+    request_url = urlparse(request.url)
+    if request_url.path != urlparse(DRIVER_URL).path:
+        raise RuntimeError(
+            "Relatório de motoristas bloqueado: após Gerar, o navegador foi "
+            f"direcionado para uma página inesperada ({request_url.path})."
+        )
+
+    submitted_dates = parse_qs(request_url.query)
+    if request.post_data:
+        submitted_dates.update(parse_qs(request.post_data))
+    expected_dates = {"date1": iso(start), "date2": iso(end)}
+    for field, expected_value in expected_dates.items():
+        received_values = submitted_dates.get(field, [])
+        if expected_value not in received_values:
+            raise RuntimeError(
+                "Relatório de motoristas bloqueado: a requisição confirmada pelo "
+                f"SVRBR não contém {field}={expected_value}. Recebido: {received_values!r}."
+            )
+
+    if navigation_response.status >= 400:
+        raise RuntimeError(
+            "Relatório de motoristas bloqueado: o SVRBR respondeu com HTTP "
+            f"{navigation_response.status} após Gerar."
+        )
+
+    log.info(
+        "GERAÇÃO CONFIRMADA: SVRBR respondeu HTTP %s para o período %s até %s "
+        "(método %s).",
+        navigation_response.status, expected_dates["date1"],
+        expected_dates["date2"], request.method,
+    )
+    progress_update(progress_key, progress_label, 55, "in_progress", "Relatório confirmado pelo SVRBR; aguardando tabela")
 
     # Aguarda também o fim das requisições assíncronas (AJAX/DataTables).
     try:
