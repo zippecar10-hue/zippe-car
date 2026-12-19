@@ -371,7 +371,10 @@
                 <h3 class="text-base font-extrabold text-[#002366]">Histórico de CSVs recebidos do robô</h3>
                 <p class="text-xs text-slate-500 mt-1">Data, horário e faturamento bruto de cada arquivo importado e confirmado na nuvem.</p>
               </div>
-              <span class="text-[11px] font-bold rounded-full bg-blue-50 text-[#0066CC] border border-blue-100 px-3 py-1">Conferência de importações</span>
+              <div class="flex items-center gap-2 flex-wrap">
+      <button type="button" onclick="deleteAllCsvImportHistory()" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100">Apagar tudo</button>
+      <span class="text-[11px] font-bold rounded-full bg-blue-50 text-[#0066CC] border border-blue-100 px-3 py-1">Conferência de importações</span>
+    </div>
             </div>
             <div id="fleetCsvImportHistory" class="overflow-x-auto rounded-xl border border-blue-100">
               <p class="p-4 text-xs text-slate-400">Carregando histórico de importações…</p>
@@ -4584,6 +4587,53 @@
         );
       }
 
+      async function persistCsvImportHistory(nextHistory) {
+        const previousHistory = fleetState.importHistory;
+        const nextState = { ...fleetState, importHistory: nextHistory };
+        try {
+          await ZippeCloudSync.saveNow('fleet', nextState);
+          fleetState = nextState;
+          memoryState = nextState;
+          renderCsvImportHistory();
+          showToast('Histórico atualizado e confirmado no Supabase.', 'success');
+        } catch (error) {
+          console.error('Falha ao excluir registro do histórico CSV:', error);
+          fleetState = { ...fleetState, importHistory: previousHistory };
+          memoryState = fleetState;
+          renderCsvImportHistory();
+          showToast('Não foi possível excluir no Supabase. O histórico foi mantido.', 'error');
+        }
+      }
+
+      function deleteCsvImportHistoryEntry(sortedIndex) {
+        const history = (Array.isArray(fleetState.importHistory) ? fleetState.importHistory : [])
+          .slice().sort((a, b) => Date.parse(b.importedAt || 0) - Date.parse(a.importedAt || 0));
+        const target = history[Number(sortedIndex)];
+        if (!target) return;
+        openConfirmDialog(
+          'Apagar este registro?',
+          'Somente este item será removido do histórico de CSVs no Supabase. Os dados dos motoristas e repasses serão preservados.',
+          async () => {
+            const nextHistory = (Array.isArray(fleetState.importHistory) ? fleetState.importHistory : [])
+              .filter((item) => item !== target);
+            await persistCsvImportHistory(nextHistory);
+          }
+        );
+      }
+
+      function deleteAllCsvImportHistory() {
+        const history = Array.isArray(fleetState.importHistory) ? fleetState.importHistory : [];
+        if (!history.length) {
+          showToast('O histórico já está vazio.', 'info');
+          return;
+        }
+        openConfirmDialog(
+          'Apagar todo o histórico?',
+          'Todos os registros de importação CSV serão removidos do Supabase. Motoristas, repasses e configurações da frota não serão apagados.',
+          async () => { await persistCsvImportHistory([]); }
+        );
+      }
+
       function renderCsvImportHistory() {
         const container = getElementSafe('fleetCsvImportHistory');
         if (!container) return;
@@ -4591,21 +4641,22 @@
           .slice()
           .sort((a, b) => Date.parse(b.importedAt || 0) - Date.parse(a.importedAt || 0));
         if (!history.length) {
-          container.innerHTML = '<p class="p-4 text-xs text-slate-400">Nenhum CSV importado pelo robô foi registrado ainda.</p>';
+          container.innerHTML = '<p class="p-4 text-xs text-slate-400">Nenhum CSV registrado no histórico.</p>';
           return;
         }
         const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         })[ch]);
         container.innerHTML = `
-          <table class="w-full min-w-[680px] text-left border-collapse">
+          <table class="w-full min-w-[760px] text-left border-collapse">
             <thead><tr class="bg-blue-50 text-[10px] uppercase tracking-wide text-[#002366]">
               <th class="px-3 py-2">Data</th><th class="px-3 py-2">Horário</th>
               <th class="px-3 py-2">Arquivo CSV</th><th class="px-3 py-2">Importação</th>
               <th class="px-3 py-2 text-right">Motoristas</th><th class="px-3 py-2 text-right">Valor bruto</th>
+              <th class="px-3 py-2 text-center">Ação</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-100 text-xs">
-              ${history.map((item) => {
+              ${history.map((item, index) => {
                 const date = new Date(item.importedAt);
                 const validDate = !Number.isNaN(date.getTime());
                 const dateLabel = validDate ? date.toLocaleDateString('pt-BR') : '—';
@@ -4618,6 +4669,7 @@
                   <td class="px-3 py-2.5 whitespace-nowrap"><span class="rounded-md bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#0066CC]">${safeText(item.source || 'Painel')} • ${periodLabel}</span></td>
                   <td class="px-3 py-2.5 text-right tabular-nums text-slate-600">${Number(item.driverCount) || 0}</td>
                   <td class="px-3 py-2.5 text-right whitespace-nowrap font-extrabold tabular-nums text-[#002366]">${formatBRL(Number(item.grossTotal) || 0)}</td>
+                  <td class="px-3 py-2.5 text-center"><button type="button" onclick="deleteCsvImportHistoryEntry(${index})" class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50">Apagar</button></td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -5097,6 +5149,8 @@
         hydrateRemoteState,
         getDrivers,
         getImportHistory,
+        deleteCsvImportHistoryEntry,
+        deleteAllCsvImportHistory,
         getActiveDriverToken,
         getOfficialPortalUrl,
         renderPdfPreview,
@@ -5132,6 +5186,8 @@
       };
     })();
     zippeFleetModuleReady = true;
+    window.deleteCsvImportHistoryEntry = (index) => ZippeFleetModule.deleteCsvImportHistoryEntry(index);
+    window.deleteAllCsvImportHistory = () => ZippeFleetModule.deleteAllCsvImportHistory();
 
     // =====================================================================
     // 3. MÓDULO ISOLADO DE BONIFICAÇÃO DE MOTORISTAS
