@@ -1,10 +1,10 @@
 {
   "run_id": "50438342720",
-  "updated_at": "2026-12-19T00:34:53.600258-03:00",
+  "updated_at": "2026-12-19T00:34:55.297170-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Autenticando no painel",
-    "message": "Consultando o histórico de bases mensais"
+    "stage": "Acessando sistema",
+    "message": "Abrindo painel Zippê Car — tentativa 1/3"
   },
   "files": []
 }
