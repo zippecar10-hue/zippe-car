@@ -324,7 +324,7 @@
                 Gestão Financeira da Frota • Repasse à Zippê Car
               </span>
               <h2 class="text-lg sm:text-xl font-extrabold text-[#002366] mt-1.5">
-                Controle de Faturamento, Metas (15% → 14% → 13%) e Tokens
+                Controle de Faturamento, Metas e Tokens
               </h2>
               <p class="text-xs sm:text-sm text-slate-500">
                 Importe os relatórios do Sistema de Mobilidade Urbana para comparar meses e calcular o repasse líquido de cada motorista ativo.
@@ -537,7 +537,7 @@
                     Exclusivo Administrador • Oculto para Motoristas
                   </span>
                   <h3 class="text-base sm:text-lg font-extrabold text-[#002366] mt-1">
-                    Regras de Repasse à Zippê Car (15% → 14% → 13%)
+                    Regras de Repasse à Zippê Car
                   </h3>
                   <p class="text-xs text-slate-500">
                     Configure as metas de crescimento sobre o faturamento do mês anterior para reduzir a taxa de repasse do motorista.
@@ -574,12 +574,12 @@
                 <div id="tierPanel1" class="bg-[#F0F5FF] rounded-2xl p-4 border border-blue-200 space-y-3">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-extrabold uppercase text-[#002366]">Faixa Base Inicial</span>
-                    <span id="baseRateBadge" class="px-2.5 py-1 rounded-lg bg-[#002366] text-white text-xs font-black">Repasse: 15%</span>
+                    <span id="tier1RateBadge" class="px-2.5 py-1 rounded-lg bg-[#002366] text-white text-xs font-black">Repasse: 15%</span>
                   </div>
                   <div>
-                    <label for="baseRateInput" class="block text-xs font-bold text-slate-700 mb-1">Percentual de repasse inicial (%)</label>
+                    <label for="tier1RateInput" class="block text-xs font-bold text-slate-700 mb-1">Percentual de repasse (%)</label>
                     <div class="flex items-center gap-2">
-                      <input id="baseRateInput" type="number" min="0.01" max="100" step="0.01" value="15" onchange="updateTierThresholds()" oninput="updateTierThresholds()" class="w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-sm font-extrabold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
+                      <input id="tier1RateInput" type="number" min="0.01" max="100" step="0.01" value="15" onchange="updateTierThresholds()" oninput="updateTierThresholds()" class="w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-sm font-extrabold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
                       <span class="text-sm font-black text-[#002366]">%</span>
                     </div>
                   </div>
@@ -587,17 +587,18 @@
                     Aplicada automaticamente a <strong>motoristas novos</strong> (sem histórico anterior) ou a motoristas cujo crescimento mensal ficou abaixo da meta da Aba 2.
                   </p>
                   <div class="bg-white rounded-xl p-3 border border-blue-100 text-xs text-slate-700">
-                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car de <strong class="text-[#002366]">R$ 150,00</strong>.
+                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car de <strong id="tier1ExampleValue" class="text-[#002366]">R$ 150,00</strong>.
                   </div>
                 </div>
 
                 <div id="tierPanel2" class="hidden bg-[#F0F5FF] rounded-2xl p-4 border border-blue-200 space-y-3">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-extrabold uppercase text-[#0066CC]">1ª Meta de Crescimento</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-[#0066CC] text-white text-xs font-black">Repasse: 14%</span>
+                    <span id="tier2RateBadge" class="px-2.5 py-1 rounded-lg bg-[#0066CC] text-white text-xs font-black">Repasse: 14%</span>
                   </div>
                   <div>
-                    <label for="meta14Input" class="block text-xs font-bold text-slate-700 mb-1">
+                    <div><label for="tier2RateInput" class="block text-xs font-bold text-slate-700 mb-1">Percentual de repasse (%)</label><div class="flex items-center gap-2"><input id="tier2RateInput" type="number" min="0.01" max="100" step="0.01" value="14" onchange="updateTierThresholds()" oninput="updateTierThresholds()" class="w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-sm font-extrabold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" /><span class="text-sm font-black text-[#002366]">%</span></div></div>
+                  <label for="meta14Input" class="block text-xs font-bold text-slate-700 mb-1">
                       Crescimento mínimo sobre o Mês Anterior (%)
                     </label>
                     <div class="flex items-center gap-2">
@@ -616,17 +617,18 @@
                     </div>
                   </div>
                   <div class="bg-white rounded-xl p-3 border border-blue-100 text-xs text-slate-700">
-                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong class="text-[#0066CC]">R$ 140,00</strong> (economia de R$ 10,00).
+                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong id="tier2ExampleValue" class="text-[#0066CC]">R$ 140,00</strong> (economia de R$ 10,00).
                   </div>
                 </div>
 
                 <div id="tierPanel3" class="hidden bg-[#F0F5FF] rounded-2xl p-4 border border-blue-200 space-y-3">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-extrabold uppercase text-emerald-700">2ª Meta Alta Performance</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-black">Repasse: 13%</span>
+                    <span id="tier3RateBadge" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-black">Repasse: 13%</span>
                   </div>
                   <div>
-                    <label for="meta13Input" class="block text-xs font-bold text-slate-700 mb-1">
+                    <div><label for="tier3RateInput" class="block text-xs font-bold text-slate-700 mb-1">Percentual de repasse (%)</label><div class="flex items-center gap-2"><input id="tier3RateInput" type="number" min="0.01" max="100" step="0.01" value="13" onchange="updateTierThresholds()" oninput="updateTierThresholds()" class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm font-extrabold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" /><span class="text-sm font-black text-emerald-700">%</span></div></div>
+                  <label for="meta13Input" class="block text-xs font-bold text-slate-700 mb-1">
                       Crescimento mínimo sobre o Mês Anterior (%)
                     </label>
                     <div class="flex items-center gap-2">
@@ -645,7 +647,7 @@
                     </div>
                   </div>
                   <div class="bg-white rounded-xl p-3 border border-blue-100 text-xs text-slate-700">
-                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong class="text-emerald-700">R$ 130,00</strong> (economia de R$ 20,00).
+                    <strong>Exemplo prático:</strong> Faturamento de <strong>R$ 1.000,00</strong> → Repasse à Zippê Car cai para <strong id="tier3ExampleValue" class="text-emerald-700">R$ 130,00</strong> (economia de R$ 20,00).
                   </div>
                 </div>
               </div>
@@ -2406,15 +2408,15 @@
 
               <div id="drvMilestonesGrid" class="grid grid-cols-3 gap-2 pt-1 text-[11px]">
                 <div class="rounded-xl bg-slate-50 border border-slate-200 p-2 text-center">
-                  <span class="block font-black text-[#002366]">Taxa 15%</span>
+                  <span id="drvTier1RateLabel" class="block font-black text-[#002366]">Taxa 15%</span>
                   <span class="text-slate-500">Faixa Inicial</span>
                 </div>
                 <div id="drvMilestone14Box" class="rounded-xl bg-blue-50/70 border border-blue-200 p-2 text-center">
-                  <span class="block font-black text-[#0066CC]">Taxa 14%</span>
+                  <span id="drvTier2RateLabel" class="block font-black text-[#0066CC]">Taxa 14%</span>
                   <span id="drvTarget14Value" class="font-bold text-slate-700">Meta: +25%</span>
                 </div>
                 <div id="drvMilestone13Box" class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2 text-center">
-                  <span class="block font-black text-emerald-700">Taxa 13%</span>
+                  <span id="drvTier3RateLabel" class="block font-black text-emerald-700">Taxa 13%</span>
                   <span id="drvTarget13Value" class="font-bold text-slate-700">Meta: +30%</span>
                 </div>
               </div>
@@ -3734,7 +3736,9 @@
 
       function createDefaultFleetState() {
         return {
-          baseRatePercent: 15,
+          tier1RatePercent: 15,
+          tier2RatePercent: 14,
+          tier3RatePercent: 13,
           meta14Percent: 25,
           meta13Percent: 30,
           maxDropTolerancePercent: 25,
@@ -3807,15 +3811,17 @@
           }
         }
 
-        const baseRate = Number(fleetState.baseRatePercent) || 15;
+        const baseRate = Number(fleetState.tier1RatePercent ?? fleetState.baseRatePercent) || 15;
+        const tier2Rate = Number(fleetState.tier2RatePercent) || 14;
+        const tier3Rate = Number(fleetState.tier3RatePercent) || 13;
         let rate = baseRate;
         if (hasBaseline && growthPct !== null && !isSharpDrop) {
           const m13 = Number(fleetState.meta13Percent) || 30;
           const m14 = Number(fleetState.meta14Percent) || 25;
           if (growthPct >= m13) {
-            rate = 13;
+            rate = tier3Rate;
           } else if (growthPct >= m14) {
-            rate = 14;
+            rate = tier2Rate;
           }
         }
 
@@ -4371,11 +4377,15 @@
       }
 
       function updateTierThresholds() {
-        const baseRate = Number(getElementSafe('baseRateInput')?.value);
+        const rate1 = Number(getElementSafe('tier1RateInput')?.value);
+        const rate2 = Number(getElementSafe('tier2RateInput')?.value);
+        const rate3 = Number(getElementSafe('tier3RateInput')?.value);
         const m14 = Number(getElementSafe('meta14Input')?.value);
         const m13 = Number(getElementSafe('meta13Input')?.value);
         const maxDrop = Number(getElementSafe('maxDropToleranceInput')?.value);
-        if (!Number.isNaN(baseRate) && baseRate > 0 && baseRate <= 100) fleetState.baseRatePercent = baseRate;
+        if (!Number.isNaN(rate1) && rate1 > 0 && rate1 <= 100) fleetState.tier1RatePercent = rate1;
+        if (!Number.isNaN(rate2) && rate2 > 0 && rate2 <= 100) fleetState.tier2RatePercent = rate2;
+        if (!Number.isNaN(rate3) && rate3 > 0 && rate3 <= 100) fleetState.tier3RatePercent = rate3;
         if (!Number.isNaN(m14) && m14 > 0) fleetState.meta14Percent = m14;
         if (!Number.isNaN(m13) && m13 > 0) fleetState.meta13Percent = m13;
         if (!Number.isNaN(maxDrop) && maxDrop > 0) fleetState.maxDropTolerancePercent = maxDrop;
@@ -4583,7 +4593,9 @@
           'Atenção: todos os dados atuais da frota serão apagados e a aba de repasse voltará para uma base limpa pronta para receber novos PDFs. Deseja continuar?',
           () => {
             fleetState = {
-              baseRatePercent: 15,
+              tier1RatePercent: 15,
+              tier2RatePercent: 14,
+              tier3RatePercent: 13,
               meta14Percent: 25,
               meta13Percent: 30,
               maxDropTolerancePercent: 25,
@@ -4709,14 +4721,28 @@
         setTextSafe('kpiActiveDrivers', String(fleetState.drivers.length));
         setTextSafe('kpiTotalSavings', formatBRL(totalSavings));
 
-        setValueSafe('baseRateInput', fleetState.baseRatePercent || 15);
+        const rate1 = Number(fleetState.tier1RatePercent ?? fleetState.baseRatePercent) || 15;
+        const rate2 = Number(fleetState.tier2RatePercent) || 14;
+        const rate3 = Number(fleetState.tier3RatePercent) || 13;
+        setValueSafe('tier1RateInput', rate1);
+        setValueSafe('tier2RateInput', rate2);
+        setValueSafe('tier3RateInput', rate3);
+        setTextSafe('tier1RateBadge', `Repasse: ${rate1}%`);
+        setTextSafe('tier2RateBadge', `Repasse: ${rate2}%`);
+        setTextSafe('tier3RateBadge', `Repasse: ${rate3}%`);
+        setTextSafe('tierTab1Btn', `Aba 1 • ${rate1}%`);
+        setTextSafe('tierTab2Btn', `Aba 2 • ${rate2}%`);
+        setTextSafe('tierTab3Btn', `Aba 3 • ${rate3}%`);
+        setTextSafe('tier1ExampleValue', formatBRL(1000 * rate1 / 100));
+        setTextSafe('tier2ExampleValue', formatBRL(1000 * rate2 / 100));
+        setTextSafe('tier3ExampleValue', formatBRL(1000 * rate3 / 100));
         setValueSafe('meta14Input', fleetState.meta14Percent);
         setValueSafe('meta13Input', fleetState.meta13Percent);
         setValueSafe('maxDropToleranceInput', fleetState.maxDropTolerancePercent || 25);
         setValueSafe('officialPortalUrlInput', fleetState.officialPortalUrl || '');
         setTextSafe(
           'activeRulesSummary',
-          `Base ${fleetState.baseRatePercent || 15}% • ≥${fleetState.meta14Percent}% → 14% • ≥${fleetState.meta13Percent}% → 13% • Alerta queda >${fleetState.maxDropTolerancePercent || 25}%`
+          `Base ${rate1}% • ≥${fleetState.meta14Percent}% → ${rate2}% • ≥${fleetState.meta13Percent}% → ${rate3}% • Alerta queda >${fleetState.maxDropTolerancePercent || 25}%`
         );
       }
 
@@ -4932,9 +4958,14 @@
         const compBox = getElementSafe('drvComparisonChartBox');
         const compBars = getElementSafe('drvComparisonBars');
 
-        const baseRate = Number(fleetState.baseRatePercent) || 15;
+        const baseRate = Number(fleetState.tier1RatePercent ?? fleetState.baseRatePercent) || 15;
+        const tier2Rate = Number(fleetState.tier2RatePercent) || 14;
+        const tier3Rate = Number(fleetState.tier3RatePercent) || 13;
         const meta14 = Number(fleetState.meta14Percent) || 25;
         const meta13 = Number(fleetState.meta13Percent) || 30;
+        setTextSafe('drvTier1RateLabel', `Taxa ${baseRate}%`);
+        setTextSafe('drvTier2RateLabel', `Taxa ${tier2Rate}%`);
+        setTextSafe('drvTier3RateLabel', `Taxa ${tier3Rate}%`);
 
         if (!ev.hasBaseline) {
           setTextSafe('drvGoalHeadline', 'Construindo sua base para liberar 14% e 13%');
@@ -5002,8 +5033,8 @@
         if (compBars) {
           const simGross = ev.curr > 0 ? ev.curr : targetGross14;
           const repBase = round2(simGross * (baseRate / 100));
-          const rep14 = round2(simGross * 0.14);
-          const rep13 = round2(simGross * 0.13);
+          const rep14 = round2(simGross * (tier2Rate / 100));
+          const rep13 = round2(simGross * (tier3Rate / 100));
 
           compBars.innerHTML = `
             <div class="space-y-1">
@@ -5018,7 +5049,7 @@
 
             <div class="space-y-1">
               <div class="flex justify-between text-[11px] font-bold">
-                <span class="text-[#0066CC]">Faixa 1ª Meta (14%) — Economia de ${formatBRL(round2(repBase - rep14))}</span>
+                <span class="text-[#0066CC]">Faixa 1ª Meta (${tier2Rate}%) — Economia de ${formatBRL(round2(repBase - rep14))}</span>
                 <span class="text-[#0066CC]">${formatBRL(rep14)}</span>
               </div>
               <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -5028,7 +5059,7 @@
 
             <div class="space-y-1">
               <div class="flex justify-between text-[11px] font-bold">
-                <span class="text-emerald-700">Faixa Alta Performance (13%) — Economia de ${formatBRL(round2(repBase - rep13))}</span>
+                <span class="text-emerald-700">Faixa Alta Performance (${tier3Rate}%) — Economia de ${formatBRL(round2(repBase - rep13))}</span>
                 <span class="text-emerald-700">${formatBRL(rep13)}</span>
               </div>
               <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
