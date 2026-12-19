@@ -548,10 +548,10 @@ async def wait_for_driver_table_ready(page, timeout=60000):
             };
         }""")
 
-        signature = JSON.stringify({
-            rowCount: last_state["rowCount"],
-            rowTexts: last_state["rowTexts"]
-        })
+        signature = json.dumps({
+            "rowCount": last_state["rowCount"],
+            "rowTexts": last_state["rowTexts"],
+        }, ensure_ascii=False, sort_keys=True)
         if not last_state["processing"] and last_state["hasRealRows"] and signature == previous_signature:
             stable_samples += 1
         else:
