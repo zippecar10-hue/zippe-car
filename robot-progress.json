@@ -1,10 +1,10 @@
 {
   "run_id": "50439111182",
-  "updated_at": "2026-12-19T00:43:48.526150-03:00",
+  "updated_at": "2026-12-19T00:43:50.119202-03:00",
   "overall": {
     "percent": 29,
     "stage": "Coleta dos relatórios",
-    "message": "Falha: CSV de motoristas bloqueado: os cabeçalhos exportados não correspondem aos cabeçalhos da tabela original do SVRBR."
+    "message": "Não iniciado: a execução foi interrompida. Causa: CSV de motoristas bloqueado: os cabeçalhos exportados não correspondem aos cabeçalhos da tabela original do SVRBR."
   },
   "files": [
     {
@@ -18,8 +18,8 @@
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: CSV de motoristas bloqueado: os cabeçalhos exportados não correspondem aos cabeçalhos da tabela original do SVRBR."
     }
   ]
 }
