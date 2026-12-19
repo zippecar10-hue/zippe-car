@@ -909,9 +909,9 @@ async def load_passenger_csv(page, file_path):
     await page.wait_for_function(
         """() => {
           const text = document.getElementById("toastContainer")?.textContent || "";
-          return /corrida\(s\) processada\(s\)/i.test(text)
+          return /corrida\\(s\\) processada\\(s\\)/i.test(text)
             || /nenhuma corrida nova para pontuar/i.test(text)
-            || /corrida\(s\) finalizada\(s\) registrada\(s\)/i.test(text)
+            || /corrida\\(s\\) finalizada\(s\) registrada\\(s\\)/i.test(text)
             || /nenhuma linha de corrida válida encontrada/i.test(text)
             || /nenhuma corrida elegível encontrada/i.test(text);
         }""",
