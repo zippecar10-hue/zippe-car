@@ -22,18 +22,18 @@ def request_json(url, token):
 
 def mask_sensitive(value):
     patterns = [
-        (r"(?i)(authorization\\s*:\\s*bearer\\s+)\\S+", r"\\1[REDACTED]"),
-        (r"(?i)(password|senha|token|secret|api[_-]?key)(\\s*[=:]\\s*)\\S+", r"\\1\\2[REDACTED]"),
-        (r"\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b", "[CPF REDACTED]"),
-        (r"\\b\\d{2}\\s?9?\\d{4}-?\\d{4}\\b", "[PHONE REDACTED]"),
-        (r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", "[EMAIL REDACTED]"),
+        (r"(?i)(authorization\s*:\s*bearer\s+)\S+", r"\1[REDACTED]"),
+        (r"(?i)(password|senha|token|secret|api[_-]?key)(\s*[=:]\s*)\S+", r"\1\2[REDACTED]"),
+        (r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b", "[CPF REDACTED]"),
+        (r"\b\d{2}\s?9?\d{4}-?\d{4}\b", "[PHONE REDACTED]"),
+        (r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[EMAIL REDACTED]"),
     ]
     for pattern, replacement in patterns:
         value = re.sub(pattern, replacement, value)
     return value[:1200]
 
 def collect_error_excerpt(log_text):
-    keywords = re.compile(r"error|exception|traceback|timed out|timeout|connection refused|connection reset|execution context was destroyed|proxy|http [45]\\d\\d|não foi possível|falha|erro", re.IGNORECASE)
+    keywords = re.compile(r"error|exception|traceback|timed out|timeout|connection refused|connection reset|execution context was destroyed|proxy|http [45]\d\d|não foi possível|falha|erro", re.IGNORECASE)
     lines = []
     for raw in log_text.splitlines():
         if keywords.search(raw):
@@ -77,7 +77,7 @@ def collect_diagnostics(token, run):
 def triage(data):
     if data.get("conclusion") == "success":
         return "A execução terminou com sucesso. Não há falha a corrigir nesta execução; acompanhe duração e etapas nas próximas execuções."
-    excerpt = "\\n".join(data.get("error_excerpt", [])).lower()
+    excerpt = "\n".join(data.get("error_excerpt", [])).lower()
     if any(term in excerpt for term in ("proxy", "timed out", "timeout", "connection refused", "connection reset")):
         return "Indício principal: falha de conectividade/rede ou timeout. Separar teste TCP do proxy GTI de falhas posteriores de navegação; isso não prova erro de usuário/senha."
     if "execution context was destroyed" in excerpt:
@@ -103,13 +103,13 @@ def ask_openai(data, baseline):
     if result.get("output_text"):
         return result["output_text"].strip()
     parts = [c.get("text", "") for item in result.get("output", []) for c in item.get("content", []) if c.get("type") == "output_text"]
-    return "\\n".join(parts).strip() or "A API não retornou texto de diagnóstico."
+    return "\n".join(parts).strip() or "A API não retornou texto de diagnóstico."
 
 def write_summary(markdown):
     path = os.getenv("GITHUB_STEP_SUMMARY")
     if path:
         with open(path, "a", encoding="utf-8") as target:
-            target.write(markdown + "\\n")
+            target.write(markdown + "\n")
     print(markdown)
 
 def main():
@@ -142,11 +142,11 @@ def main():
         "- Não dispara novamente o robô e não executa importações.",
         "- Recomendações são propostas para revisão humana, não correções aplicadas.",
         "", f"<sub>Gerado em {datetime.now(timezone.utc).isoformat()}.</sub>"])
-    write_summary("\\n".join(report))
+    write_summary("\n".join(report))
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        write_summary("## Supervisor Inteligente Zippê Car\\n\\nConsulta não concluída: " + type(exc).__name__ + ": " + mask_sensitive(str(exc)))
+        write_summary("## Supervisor Inteligente Zippê Car\n\nConsulta não concluída: " + type(exc).__name__ + ": " + mask_sensitive(str(exc)))
         sys.exit(1)
