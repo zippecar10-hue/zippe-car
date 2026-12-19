@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Diagnóstico somente leitura das execuções do robô Zippê Car."""
 from __future__ import annotations
-import json, os, re, sys, urllib.error, urllib.request
+import io, json, os, re, sys, urllib.error, urllib.request, zipfile
 from datetime import datetime, timezone
 
 REPO = os.getenv("GITHUB_REPOSITORY", "zippecar10-hue/zippe-car")
@@ -16,6 +16,11 @@ def request(url, token, accept="application/vnd.github+json", timeout=40):
     with urllib.request.urlopen(req, timeout=timeout) as response:
         raw = response.read()
         return raw.decode("utf-8", errors="replace")
+
+def request_bytes(url, token):
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "User-Agent": "zippe-car-supervisor"})
+    with urllib.request.urlopen(req, timeout=45) as response:
+        return response.read()
 
 def request_json(url, token):
     return json.loads(request(url, token))
@@ -59,8 +64,16 @@ def collect_diagnostics(token, run):
     excerpts = []
     for job in failed_jobs[:3]:
         try:
-            raw_log = request(f"{API_ROOT}/repos/{REPO}/actions/jobs/{job['id']}/logs", token, accept="application/vnd.github+json", timeout=45)
-            excerpts.extend(collect_error_excerpt(raw_log))
+            raw_log = request_bytes(f"{API_ROOT}/repos/{REPO}/actions/jobs/{job['id']}/logs", token)
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw_log)) as archive:
+                    log_text = "\n".join(
+                        archive.read(name).decode("utf-8", errors="replace")
+                        for name in archive.namelist() if name.lower().endswith(".txt")
+                    )
+            except zipfile.BadZipFile:
+                log_text = raw_log.decode("utf-8", errors="replace")
+            excerpts.extend(collect_error_excerpt(log_text))
         except Exception as exc:
             excerpts.append(f"Não foi possível ler os logs do job {job.get('name', '—')}: {type(exc).__name__}")
     return {
