@@ -582,11 +582,6 @@ def normalize_export_cell(value):
 async def capture_driver_table_snapshot(page):
     """Captura cabeçalho e todas as linhas da tabela original do SVRBR."""
     snapshot = await page.locator("#tabelaRepasses").evaluate("""table => {
-        const visible = el => {
-            const style = window.getComputedStyle(el);
-            return style.display !== "none" && style.visibility !== "hidden"
-                && (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0);
-        };
         const headerRow = Array.from(table.querySelectorAll("thead tr")).slice(-1)[0];
         if (!headerRow) throw new Error("Cabeçalho da tabela de motoristas não encontrado.");
         // Captura também colunas ocultas: o CSV do DataTables pode exportar
