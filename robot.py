@@ -1,5 +1,6 @@
 import asyncio
 import calendar
+import csv
 import hashlib
 import logging
 import json
@@ -573,6 +574,110 @@ async def wait_for_driver_table_ready(page, timeout=60000):
     )
 
 
+def normalize_export_cell(value):
+    """Normaliza apenas espaços para comparar a tabela com o CSV, sem alterar o arquivo."""
+    return " ".join(str(value or "").replace("\ufeff", "").split())
+
+
+async def capture_driver_table_snapshot(page):
+    """Captura cabeçalho e todas as linhas da tabela original do SVRBR."""
+    snapshot = await page.locator("#tabelaRepasses").evaluate("""table => {
+        const visible = el => {
+            const style = window.getComputedStyle(el);
+            return style.display !== "none" && style.visibility !== "hidden"
+                && (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0);
+        };
+        const headerRow = Array.from(table.querySelectorAll("thead tr")).slice(-1)[0];
+        if (!headerRow) throw new Error("Cabeçalho da tabela de motoristas não encontrado.");
+        const headers = Array.from(headerRow.querySelectorAll("th"))
+            .filter(visible)
+            .map(cell => (cell.innerText || cell.textContent || "").trim());
+        const rows = Array.from(table.querySelectorAll("tbody tr"))
+            .filter(row => !row.querySelector("td.dataTables_empty"))
+            .map(row => Array.from(row.querySelectorAll("td"))
+                .filter(visible)
+                .map(cell => (cell.innerText || cell.textContent || "").trim()))
+            .filter(row => row.some(value => value.trim()));
+        return { headers, rows };
+    }""")
+    headers = [normalize_export_cell(value) for value in snapshot.get("headers", [])]
+    rows = [
+        [normalize_export_cell(value) for value in row]
+        for row in snapshot.get("rows", [])
+        if any(normalize_export_cell(value) for value in row)
+    ]
+    if not headers or not rows:
+        raise RuntimeError(
+            "A conferência foi bloqueada: a tabela original do SVRBR não apresentou "
+            "cabeçalho ou linhas válidas para comparação."
+        )
+    if any(len(row) != len(headers) for row in rows):
+        raise RuntimeError(
+            "A conferência foi bloqueada: a quantidade de colunas das linhas da tabela "
+            "não corresponde ao cabeçalho do SVRBR."
+        )
+    return headers, rows
+
+
+def verify_driver_csv_matches_table(path, table_snapshot):
+    """Compara o CSV baixado com a tabela original; não regrava nem modifica o arquivo."""
+    table_headers, table_rows = table_snapshot
+    try:
+        with Path(path).open("r", encoding="utf-8-sig", newline="") as source:
+            csv_rows = [
+                [normalize_export_cell(value) for value in row]
+                for row in csv.reader(source)
+                if row and any(normalize_export_cell(value) for value in row)
+            ]
+    except (OSError, UnicodeError, csv.Error) as exc:
+        raise RuntimeError(
+            f"A conferência foi bloqueada: não foi possível ler o CSV original ({type(exc).__name__})."
+        ) from exc
+
+    if len(csv_rows) < 2:
+        raise RuntimeError("A conferência foi bloqueada: o CSV de motoristas está vazio ou incompleto.")
+
+    csv_headers, csv_data = csv_rows[0], csv_rows[1:]
+    if csv_headers != table_headers:
+        log.error(
+            "CONFERÊNCIA REPROVADA: cabeçalhos diferentes entre tabela e CSV. "
+            "Tabela=%s coluna(s); CSV=%s coluna(s).",
+            len(table_headers), len(csv_headers),
+        )
+        raise RuntimeError(
+            "CSV de motoristas bloqueado: os cabeçalhos exportados não correspondem "
+            "aos cabeçalhos da tabela original do SVRBR."
+        )
+
+    if any(len(row) != len(csv_headers) for row in csv_data):
+        raise RuntimeError(
+            "CSV de motoristas bloqueado: existe linha com quantidade incorreta de colunas."
+        )
+
+    # Ordenar as linhas evita falso alerta caso o navegador/exportador mude apenas a ordenação.
+    expected = sorted(tuple(row) for row in table_rows)
+    actual = sorted(tuple(row) for row in csv_data)
+    if actual != expected:
+        expected_set, actual_set = set(expected), set(actual)
+        missing_rows = sum(max(0, expected.count(row) - actual.count(row)) for row in expected_set)
+        extra_rows = sum(max(0, actual.count(row) - expected.count(row)) for row in actual_set)
+        log.error(
+            "CONFERÊNCIA REPROVADA: tabela e CSV divergentes. "
+            "Linhas na tabela=%s; linhas no CSV=%s; ausentes=%s; extras=%s.",
+            len(expected), len(actual), missing_rows, extra_rows,
+        )
+        raise RuntimeError(
+            "CSV de motoristas bloqueado: os registros baixados não correspondem "
+            "integralmente às linhas exibidas na tabela original do SVRBR."
+        )
+
+    log.info(
+        "CONFERÊNCIA APROVADA: CSV original corresponde à tabela do SVRBR "
+        "(%s coluna(s), %s motorista(s)/linha(s)).",
+        len(csv_headers), len(csv_data),
+    )
+
+
 async def download_driver_csv(page, start, end, target, progress_key="drivers_current", progress_label="Motoristas — mês atual"):
     progress_update(progress_key, progress_label, 10, "in_progress", "Abrindo relatório no SVRBR")
     url = f"{DRIVER_URL}?date1={iso(start)}&date2={iso(end)}"
@@ -597,9 +702,25 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
             "a prontidão será confirmada diretamente na tabela."
         )
 
+    # Garante que a comparação inclua todas as linhas, não apenas a página visível.
+    try:
+        await page.evaluate("""() => {
+            const table = document.querySelector("#tabelaRepasses");
+            const $ = window.jQuery;
+            if ($ && $.fn && $.fn.dataTable && $.fn.dataTable.isDataTable(table)) {
+                $(table).DataTable().page.len(-1).draw();
+            }
+        }""")
+    except Exception as exc:
+        raise RuntimeError(
+            "A conferência foi bloqueada: não foi possível preparar todas as linhas "
+            "da tabela original do SVRBR."
+        ) from exc
+
     # Não basta o botão CSV aparecer: a tabela precisa estar sem processamento
     # e com o conteúdo estabilizado em leituras consecutivas.
     await wait_for_driver_table_ready(page)
+    table_snapshot = await capture_driver_table_snapshot(page)
 
     # CSV e Excel compartilham a classe; diferencia pelo texto exato do span interno.
     csv_locator = page.locator(
@@ -621,7 +742,14 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
         await csv_locator.click()
     await (await download_info.value).save_as(target)
     remember_downloaded_file(target)
-    progress_update(progress_key, progress_label, 100, "completed", f"CSV original baixado ({target.stat().st_size} bytes)")
+
+    # Regra de segurança: qualquer divergência interrompe a execução antes do painel.
+    verify_driver_csv_matches_table(target, table_snapshot)
+
+    progress_update(
+        progress_key, progress_label, 100, "completed",
+        f"CSV original baixado e conferido ({target.stat().st_size} bytes)",
+    )
 
 
 def is_recoverable_network_error(exc):
