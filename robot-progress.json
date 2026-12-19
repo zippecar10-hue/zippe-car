@@ -1,32 +1,10 @@
 {
-  "run_id": "50435387619",
-  "updated_at": "2026-12-19T00:05:55.560086-03:00",
+  "run_id": "50435698648",
+  "updated_at": "2026-12-19T00:08:13.054198-03:00",
   "overall": {
-    "percent": 17,
-    "stage": "Execução com falha",
-    "message": "name 'JSON' is not defined"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_previous",
-      "label": "Motoristas — mês anterior (base)",
-      "percent": 55,
-      "status": "failed",
-      "message": "Falha: name 'JSON' is not defined"
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: name 'JSON' is not defined"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: name 'JSON' is not defined"
-    }
-  ]
+  "files": []
 }
