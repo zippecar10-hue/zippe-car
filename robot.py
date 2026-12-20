@@ -747,7 +747,11 @@ async def download_driver_csv(page, start, end, target, progress_key="drivers_cu
 
     request = navigation_response.request
     request_url = urlparse(request.url)
-    if request_url.path != urlparse(DRIVER_URL).path:
+    allowed_report_paths = {
+        urlparse(DRIVER_URL).path,
+        urlparse(DRIVER_URL).path.removesuffix(".php"),
+    }
+    if request_url.path not in allowed_report_paths:
         raise RuntimeError(
             "Relatório de motoristas bloqueado: após Gerar, o navegador foi "
             f"direcionado para uma página inesperada ({request_url.path})."
