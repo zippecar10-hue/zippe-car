@@ -221,19 +221,9 @@ def verify_original_file(path):
     log.info("Integridade do CSV confirmada antes do envio: %s | SHA-256=%s", file_path.name, actual)
 
 
-def current_month_dates():
-    today = today_br()
-    return date(today.year, today.month, 1), today
-
-
-def previous_month_dates():
-    first = today_br().replace(day=1)
-    end = first - timedelta(days=1)
-    return date(end.year, end.month, 1), end
-
-
-def current_month_key():
-    return today_br().strftime("%Y-%m")
+def current_month_key(current_period_start):
+    """Identifica a competência pelo período configurado no Supabase, não pelo relógio do runner."""
+    return current_period_start.strftime("%Y-%m")
 
 
 async def fill_first(page, selectors, value, description):
@@ -892,7 +882,7 @@ def is_recoverable_network_error(exc):
 
 async def collect_svrbr_reports(
     playwright, proxy_host, proxy_port, run_base,
-    current_start, current_end, passenger_file,
+    previous_start, previous_end, current_start, current_end, passenger_file,
     driver_current_file, driver_previous_file,
 ):
     """Coleta CSVs com uma recuperação completa de navegador em falhas de rede."""
@@ -934,9 +924,8 @@ async def collect_svrbr_reports(
             set_overall_progress(7, "Coletando relatórios", "Login no SVRBR confirmado; iniciando relatórios")
 
             if run_base:
-                previous_start, previous_end = previous_month_dates()
                 log.info(
-                    "PERÍODO BASE - MOTORISTAS: %s até %s.",
+                    "PERÍODO BASE - MOTORISTAS (SUPABASE): %s até %s.",
                     iso(previous_start), iso(previous_end)
                 )
                 await download_driver_csv(
@@ -1032,7 +1021,7 @@ async def login_panel_supabase(page):
 
 
 async def load_robot_dry_run(page):
-    """Lê o modo operacional confirmado na nuvem; qualquer dúvida interrompe em modo seguro."""
+    """Lê modo e períodos oficiais no Supabase; ausência ou inconsistência interrompe a execução."""
     result = await page.evaluate("""async () => {
       if (typeof ZippeCloudSync === "undefined") {
         throw new Error("Módulo de sessão da nuvem não está disponível no painel.");
@@ -1055,17 +1044,47 @@ async def load_robot_dry_run(page):
       if (typeof payload.dry_run !== "boolean") {
         throw new Error("A nuvem não retornou um estado DRY_RUN válido.");
       }
-      return { dry_run: payload.dry_run, updated_at: payload.updated_at };
+      const periods = payload.settings?.periods;
+      const validDate = value => typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+        && !Number.isNaN(Date.parse(value + "T00:00:00Z"))
+        && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+      if (!periods || !validDate(periods.previous?.start) || !validDate(periods.previous?.end)
+          || !validDate(periods.current?.start) || !validDate(periods.current?.end)) {
+        throw new Error("Os períodos oficiais dos relatórios não estão configurados no Supabase. Configure as quatro datas na Área do Robô.");
+      }
+      if (periods.previous.start > periods.previous.end || periods.current.start > periods.current.end
+          || periods.previous.end >= periods.current.start) {
+        throw new Error("Os períodos salvos no Supabase são inválidos ou se sobrepõem. Corrija as datas na Área do Robô.");
+      }
+      return { dry_run: payload.dry_run, periods, updated_at: payload.updated_at };
     }""")
     if not isinstance(result, dict) or not isinstance(result.get("dry_run"), bool):
         raise RuntimeError("Não foi possível validar o DRY_RUN na nuvem; execução interrompida por segurança.")
+    periods = result.get("periods")
+    try:
+        previous_start = date.fromisoformat(periods["previous"]["start"])
+        previous_end = date.fromisoformat(periods["previous"]["end"])
+        current_start = date.fromisoformat(periods["current"]["start"])
+        current_end = date.fromisoformat(periods["current"]["end"])
+    except (TypeError, KeyError, ValueError):
+        raise RuntimeError("Os períodos oficiais dos relatórios não estão configurados corretamente no Supabase.")
+    if previous_start > previous_end or current_start > current_end or previous_end >= current_start:
+        raise RuntimeError("Os períodos salvos no Supabase são inválidos ou se sobrepõem. Nenhum relatório será enviado.")
+    periods = {
+        "previous": (previous_start, previous_end),
+        "current": (current_start, current_end),
+    }
     dry_run = result["dry_run"]
     log.info(
         "Modo operacional confirmado na nuvem: %s (atualizado em %s).",
         "DRY_RUN ATIVO — somente coleta/validação" if dry_run else "IMPORTAÇÃO REAL AUTORIZADA",
         result.get("updated_at", "data não informada"),
     )
-    return dry_run
+    log.info(
+        "PERÍODOS OFICIAIS LIDOS DO SUPABASE: base %s até %s | atual %s até %s.",
+        iso(previous_start), iso(previous_end), iso(current_start), iso(current_end),
+    )
+    return {"dry_run": dry_run, "periods": periods}
 
 
 async def unlock_panel_admin(page):
@@ -1084,8 +1103,8 @@ async def unlock_panel_admin(page):
     log.info("Painel Zippê Car autenticado e desbloqueado.")
 
 
-async def panel_has_previous_base_for_current_month(page):
-    """Consulta o histórico persistido no painel; não usa estado local do runner."""
+async def panel_has_previous_base_for_current_month(page, current_period_start):
+    """Consulta o histórico persistido no painel para a competência configurada no Supabase."""
     history = await page.evaluate("""() => {
       if (typeof ZippeFleetModule === "undefined" ||
           typeof ZippeFleetModule.getImportHistory !== "function") {
@@ -1096,7 +1115,7 @@ async def panel_has_previous_base_for_current_month(page):
     if not isinstance(history, list):
         raise RuntimeError("O painel retornou um histórico de importações inválido.")
 
-    month_key = current_month_key()
+    month_key = current_month_key(current_period_start)
     for item in history:
         if not isinstance(item, dict) or item.get("period") != "previous":
             continue
@@ -1248,7 +1267,6 @@ async def main():
         raise RuntimeError("Secrets obrigatórios ausentes: " + ", ".join(missing))
 
     DOWNLOAD_DIR.mkdir(exist_ok=True)
-    current_start, current_end = current_month_dates()
     passenger_file = DOWNLOAD_DIR / "passageiros.csv"
     driver_current_file = DOWNLOAD_DIR / "motoristas_mes_atual.csv"
     driver_previous_file = DOWNLOAD_DIR / "motoristas_mes_anterior.csv"
@@ -1264,9 +1282,12 @@ async def main():
             panel_context = await panel_browser.new_context(accept_downloads=True)
             panel_page = await panel_context.new_page()
             await login_panel_supabase(panel_page)
-            dry_run = await load_robot_dry_run(panel_page)
+            robot_settings = await load_robot_dry_run(panel_page)
+            dry_run = robot_settings["dry_run"]
+            previous_start, previous_end = robot_settings["periods"]["previous"]
+            current_start, current_end = robot_settings["periods"]["current"]
             await unlock_panel_admin(panel_page)
-            base_ja_salva = await panel_has_previous_base_for_current_month(panel_page)
+            base_ja_salva = await panel_has_previous_base_for_current_month(panel_page, current_start)
             run_base = not base_ja_salva
             initialize_progress(run_base)
 
@@ -1274,7 +1295,7 @@ async def main():
             proxy_port = int(os.environ["PROXY_PORT"])
             await collect_svrbr_reports(
                 playwright, proxy_host, proxy_port, run_base,
-                current_start, current_end, passenger_file,
+                previous_start, previous_end, current_start, current_end, passenger_file,
                 driver_current_file, driver_previous_file,
             )
 
