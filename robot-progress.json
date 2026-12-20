@@ -1,6 +1,6 @@
 {
   "run_id": "50694529017",
-  "updated_at": "2026-12-20T20:27:18.240211-03:00",
+  "updated_at": "2026-12-20T20:27:19.796468-03:00",
   "overall": {
     "percent": 82,
     "stage": "Coleta dos relatórios",
@@ -19,7 +19,7 @@
       "label": "Passageiros — mês atual",
       "percent": 100,
       "status": "completed",
-      "message": "CSV original baixado (294066 bytes)"
+      "message": "CSV original validado; DRY_RUN não altera o painel"
     }
   ]
 }
