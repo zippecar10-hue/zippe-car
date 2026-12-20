@@ -1,10 +1,10 @@
 {
   "run_id": "50647108474",
-  "updated_at": "2026-12-20T12:59:24.890120-03:00",
+  "updated_at": "2026-12-20T12:59:26.534158-03:00",
   "overall": {
     "percent": 15,
     "stage": "Coleta dos relatórios",
-    "message": "Falha: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
+    "message": "Não iniciado: a execução foi interrompida. Causa: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
   },
   "files": [
     {
@@ -18,8 +18,8 @@
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
     }
   ]
 }
