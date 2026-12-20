@@ -1,10 +1,10 @@
 {
   "run_id": "50647108474",
-  "updated_at": "2026-12-20T12:59:26.534158-03:00",
+  "updated_at": "2026-12-20T12:59:28.102007-03:00",
   "overall": {
     "percent": 15,
-    "stage": "Coleta dos relatórios",
-    "message": "Não iniciado: a execução foi interrompida. Causa: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
+    "stage": "Execução com falha",
+    "message": "Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
   },
   "files": [
     {
