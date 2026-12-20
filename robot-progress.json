@@ -1,25 +1,10 @@
 {
-  "run_id": "50647108474",
-  "updated_at": "2026-12-20T12:59:28.102007-03:00",
+  "run_id": "50647560915",
+  "updated_at": "2026-12-20T13:03:02.115177-03:00",
   "overall": {
-    "percent": 15,
-    "stage": "Execução com falha",
-    "message": "Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 30,
-      "status": "failed",
-      "message": "Falha: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
-    }
-  ]
+  "files": []
 }
