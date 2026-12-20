@@ -1,18 +1,18 @@
 {
   "run_id": "50647108474",
-  "updated_at": "2026-12-20T12:59:18.547913-03:00",
+  "updated_at": "2026-12-20T12:59:24.890120-03:00",
   "overall": {
     "percent": 15,
     "stage": "Coleta dos relatórios",
-    "message": "Preenchendo e conferindo as datas reais"
+    "message": "Falha: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
   },
   "files": [
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
       "percent": 30,
-      "status": "in_progress",
-      "message": "Preenchendo e conferindo as datas reais"
+      "status": "failed",
+      "message": "Falha: Relatório de motoristas bloqueado: após Gerar, o navegador foi direcionado para uma página inesperada (/admin/relatorio_viagens_v2)."
     },
     {
       "key": "passengers_current",
