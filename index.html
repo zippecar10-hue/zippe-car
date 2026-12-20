@@ -12072,7 +12072,11 @@ return {
             body: JSON.stringify({ action: 'set_periods', periods: values })
           });
           const result = await response.json().catch(() => ({}));
-          if (!response.ok || !result.ok || result.cloud_saved !== true || JSON.stringify(result.settings?.periods) !== JSON.stringify(values)) {
+          if (!response.ok || !result.ok || result.cloud_saved !== true
+              || result.settings?.periods?.previous?.start !== values.previous.start
+              || result.settings?.periods?.previous?.end !== values.previous.end
+              || result.settings?.periods?.current?.start !== values.current.start
+              || result.settings?.periods?.current?.end !== values.current.end) {
             throw new Error(result.error || 'O Supabase não confirmou o salvamento dos períodos.');
           }
           if (status) status.textContent = 'Períodos salvos e relidos do Supabase. O robô usará estas datas.';
