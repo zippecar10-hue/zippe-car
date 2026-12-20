@@ -1,10 +1,18 @@
 {
   "run_id": "50625571649",
-  "updated_at": "2026-12-20T09:32:59.817562-03:00",
+  "updated_at": "2026-12-20T09:33:09.744211-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Acessando sistema",
-    "message": "Abrindo painel Zippê Car — tentativa 1/3"
+    "stage": "Coleta dos relatórios",
+    "message": "Aguardando coleta"
   },
-  "files": []
+  "files": [
+    {
+      "key": "drivers_current",
+      "label": "Motoristas — mês atual",
+      "percent": 0,
+      "status": "queued",
+      "message": "Aguardando coleta"
+    }
+  ]
 }
