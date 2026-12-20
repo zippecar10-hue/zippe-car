@@ -1,10 +1,10 @@
 {
   "run_id": "50689210816",
-  "updated_at": "2026-12-20T19:35:30.792809-03:00",
+  "updated_at": "2026-12-20T19:35:32.290578-03:00",
   "overall": {
-    "percent": 82,
-    "stage": "Coleta dos relatórios",
-    "message": "CSV original validado; DRY_RUN não altera o painel"
+    "percent": 100,
+    "stage": "Teste concluído",
+    "message": "CSVs originais coletados e validados; painel não alterado"
   },
   "files": [
     {
