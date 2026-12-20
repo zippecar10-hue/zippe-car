@@ -2852,6 +2852,41 @@
             <p id="robotSettingsFeedback" class="text-xs text-slate-500" aria-live="polite">Agendamento atual do GitHub: a cada 10 minutos.</p>
           </section>
 
+          <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-black text-[#002366]">Períodos oficiais dos relatórios</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">Estas datas ficam salvas no Supabase. O robô consulta esta configuração e usa exatamente os períodos abaixo no SVRBR. Se não estiverem configurados, ele interrompe a execução sem importar.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 space-y-3">
+                <h3 class="text-sm font-extrabold text-[#002366]">Mês anterior • Base</h3>
+                <div>
+                  <label for="robotPreviousStart" class="block text-xs font-bold text-slate-700 mb-1">Data inicial</label>
+                  <input id="robotPreviousStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                </div>
+                <div>
+                  <label for="robotPreviousEnd" class="block text-xs font-bold text-slate-700 mb-1">Data final</label>
+                  <input id="robotPreviousEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                </div>
+              </div>
+              <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 space-y-3">
+                <h3 class="text-sm font-extrabold text-[#002366]">Mês atual</h3>
+                <div>
+                  <label for="robotCurrentStart" class="block text-xs font-bold text-slate-700 mb-1">Data inicial</label>
+                  <input id="robotCurrentStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                </div>
+                <div>
+                  <label for="robotCurrentEnd" class="block text-xs font-bold text-slate-700 mb-1">Data final</label>
+                  <input id="robotCurrentEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button id="robotSavePeriodsButton" type="button" onclick="saveRobotPeriods()" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-5 py-3 text-sm font-extrabold transition-colors">Salvar períodos no Supabase</button>
+              <span id="robotPeriodsStatus" class="text-xs text-slate-600" role="status" aria-live="polite">Consultando períodos salvos na nuvem…</span>
+            </div>
+          </section>
+
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div><h2 class="text-base font-black text-[#002366]">Modo de execução • DRY_RUN</h2><p class="text-xs sm:text-sm text-slate-500 mt-1">No modo de teste, o robô baixa e valida os CSVs sem importar dados nem creditar pontos.</p></div>
@@ -11837,6 +11872,21 @@ return {
           if (select) select.value = String(minutes);
           const feedback = getElementSafe('robotSettingsFeedback');
           if (feedback) feedback.textContent = 'Configurações carregadas e confirmadas na nuvem: a cada ' + formatInterval(minutes) + '.';
+          const periods = result.settings?.periods;
+          const periodFields = {
+            robotPreviousStart: periods?.previous?.start || '',
+            robotPreviousEnd: periods?.previous?.end || '',
+            robotCurrentStart: periods?.current?.start || '',
+            robotCurrentEnd: periods?.current?.end || ''
+          };
+          Object.entries(periodFields).forEach(([id, value]) => {
+            const field = getElementSafe(id);
+            if (field) field.value = value;
+          });
+          const periodStatus = getElementSafe('robotPeriodsStatus');
+          if (periodStatus) periodStatus.textContent = periods
+            ? 'Períodos carregados e confirmados no Supabase.'
+            : 'Ainda não há períodos cadastrados. Preencha as quatro datas e salve antes da próxima execução.';
           return true;
         } catch (error) {
           console.warn('Não foi possível carregar as configurações da nuvem:', error);
@@ -11980,6 +12030,56 @@ return {
           select.value = String(activeIntervalMinutes);
           if (feedback) feedback.textContent = 'ALTERAÇÃO NÃO CONFIRMADA. O horário ativo permanece em ' + formatInterval(activeIntervalMinutes) + '. ' + (error.message || 'Não foi possível alterar o agendamento.');
           showToast(error.message || 'Falha ao atualizar o intervalo.', 'error');
+        } finally {
+          if (button) button.disabled = false;
+        }
+      }
+      async function savePeriods() {
+        const values = {
+          previous: {
+            start: getElementSafe('robotPreviousStart')?.value || '',
+            end: getElementSafe('robotPreviousEnd')?.value || ''
+          },
+          current: {
+            start: getElementSafe('robotCurrentStart')?.value || '',
+            end: getElementSafe('robotCurrentEnd')?.value || ''
+          }
+        };
+        const status = getElementSafe('robotPeriodsStatus');
+        const button = getElementSafe('robotSavePeriodsButton');
+        const isoDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z'))
+          && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+        if (!isoDate(values.previous.start) || !isoDate(values.previous.end)
+            || !isoDate(values.current.start) || !isoDate(values.current.end)) {
+          if (status) status.textContent = 'Preencha as quatro datas antes de salvar.';
+          showToast('Preencha as quatro datas dos relatórios.', 'error');
+          return;
+        }
+        if (values.previous.start > values.previous.end || values.current.start > values.current.end
+            || values.previous.end >= values.current.start) {
+          if (status) status.textContent = 'Períodos inválidos ou sobrepostos. Confira as datas.';
+          showToast('O período da base deve terminar antes do início do período atual.', 'error');
+          return;
+        }
+        if (button) button.disabled = true;
+        if (status) status.textContent = 'Salvando e conferindo os períodos no Supabase…';
+        try {
+          const session = await ZippeCloudSync.getControlSession();
+          if (!session?.access_token) throw new Error('Entre na conta Supabase autorizada para salvar os períodos.');
+          const response = await fetch('https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': 'sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw', 'Authorization': 'Bearer ' + session.access_token },
+            body: JSON.stringify({ action: 'set_periods', periods: values })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.ok || result.cloud_saved !== true || JSON.stringify(result.settings?.periods) !== JSON.stringify(values)) {
+            throw new Error(result.error || 'O Supabase não confirmou o salvamento dos períodos.');
+          }
+          if (status) status.textContent = 'Períodos salvos e relidos do Supabase. O robô usará estas datas.';
+          showToast('Períodos dos relatórios salvos no Supabase.', 'success');
+        } catch (error) {
+          if (status) status.textContent = 'NÃO CONFIRMADO: ' + (error.message || 'falha ao salvar.');
+          showToast(error.message || 'Falha ao salvar períodos.', 'error');
         } finally {
           if (button) button.disabled = false;
         }
@@ -12509,13 +12609,14 @@ return {
         if (statusRefreshTimer) window.clearInterval(statusRefreshTimer);
         statusRefreshTimer = window.setInterval(() => { if (!document.hidden) refresh(); }, 10000);
       }
-      return { render, handleIntervalChange, save, refresh, control, toggleDryRun };
+      return { render, handleIntervalChange, save, savePeriods, refresh, control, toggleDryRun };
     })();
     // Expõe o acionador explicitamente no objeto window para os onclick do HTML.
     window.zippeRobotControl = function (action) { return ZippeRobotPanel.control(action); };
     zippeRobotPanelReady = true;
     function handleRobotIntervalChange() { ZippeRobotPanel.handleIntervalChange(); }
     function saveRobotSettings() { ZippeRobotPanel.save(); }
+    function saveRobotPeriods() { ZippeRobotPanel.savePeriods(); }
     function toggleRobotDryRun() { ZippeRobotPanel.toggleDryRun(); }
 
     function switchView(viewName) {
