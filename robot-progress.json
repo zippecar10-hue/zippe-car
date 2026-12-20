@@ -1,25 +1,10 @@
 {
-  "run_id": "50663012795",
-  "updated_at": "2026-12-20T15:27:57.032578-03:00",
+  "run_id": "50663612066",
+  "updated_at": "2026-12-20T15:32:13.802905-03:00",
   "overall": {
-    "percent": 100,
-    "stage": "Execução concluída",
-    "message": "Importações confirmadas pelo painel"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "Importação do mês atual confirmada na nuvem"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "Relatório processado pelo painel; resultado confirmado"
-    }
-  ]
+  "files": []
 }
