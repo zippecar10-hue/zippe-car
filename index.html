@@ -9653,6 +9653,22 @@ return {
         showToast(`${addedCount} novo(s) cliente(s) cadastrado(s) com sucesso! (${parsedClients.length - addedCount} repetido(s) ignorado(s))`);
       }
 
+      function passengerHasRideRecord(pax, rideId) {
+        const id = String(rideId || '').trim();
+        if (!pax || !id) return false;
+        const marker = normalizeText(`corrida #${id}`);
+        const records = [
+          ...(Array.isArray(pax.history) ? pax.history : []),
+          ...(Array.isArray(pax.pointLots) ? pax.pointLots : [])
+        ];
+        return records.some((record) => {
+          if (!record || typeof record !== 'object') return false;
+          if (String(record.rideId || '').trim() === id) return true;
+          const text = normalizeText([record.label, record.source, record.description].filter(Boolean).join(' '));
+          return Boolean(marker && text.includes(marker));
+        });
+      }
+
       function parsePassengerRidesReportText(rawText) {
         const cleanedText = String(rawText || '').replace(/^\uFEFF/, '');
         const rawLines = cleanedText
@@ -9992,10 +10008,7 @@ return {
             : 'Conferido na Base Cadastrada';
           let points = 0;
 
-          if (isDuplicateId) {
-            eligibility = 'duplicate';
-            reasonLabel = 'ID já processado (ignorado)';
-          } else if (isCanceledStatus) {
+          if (isCanceledStatus) {
             eligibility = 'canceled';
             reasonLabel = `Corrida Cancelada ("${statusRaw || 'Cancelada'}") — não contabiliza pontos`;
             points = 0;
@@ -10020,8 +10033,14 @@ return {
               passengerState.passengers.length === 0
                 ? 'Cadastre o passageiro antes de importar'
                 : 'Passageiro não cadastrado';
+          } else if (seenInBatch.has(rideId) || (processedSet.has(rideId) && passengerHasRideRecord(registeredPax, rideId))) {
+            eligibility = 'duplicate';
+            reasonLabel = 'Corrida já contabilizada para este passageiro (sem duplicar pontos)';
           } else {
             points = calculatePointsForRideValue(rideValue);
+            if (processedSet.has(rideId)) {
+              reasonLabel = 'Vínculo recuperado: ID já existia na lista geral, mas faltava no histórico deste passageiro';
+            }
             seenInBatch.add(rideId);
           }
 
@@ -10344,10 +10363,11 @@ return {
         let totalPointsAdded = 0;
 
         eligibleRows.forEach((r) => {
-          if (processedSet.has(r.rideId)) return;
           const pax = passengerState.passengers.find((p) => p.id === r.registeredPax.id);
-          if (!pax) return;
+          if (!pax || passengerHasRideRecord(pax, r.rideId)) return;
 
+          // Um ID pode existir na lista global sem ter sido vinculado ao passageiro.
+          // Nesse caso, recuperamos o vínculo uma única vez, sem duplicar pontos.
           processedSet.add(r.rideId);
           const creditedLot = creditPassengerPoints(pax, r.points, `Corrida #${r.rideId}`, r.rideDate ? (() => { const m = String(r.rideDate).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : getTodayIsoLocal(); })() : getTodayIsoLocal());
           pax.ridesCount = Number(pax.ridesCount || 0) + 1;
