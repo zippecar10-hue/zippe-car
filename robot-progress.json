@@ -1,10 +1,10 @@
 {
   "run_id": "50888449146",
-  "updated_at": "2026-12-21T17:11:30.164114-03:00",
+  "updated_at": "2026-12-21T17:11:32.046090-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Coleta dos relatórios",
-    "message": "Não iniciado: a execução foi interrompida. Causa: Page.title: Execution context was destroyed, most likely because of a navigation"
+    "stage": "Execução com falha",
+    "message": "Page.title: Execution context was destroyed, most likely because of a navigation"
   },
   "files": [
     {
