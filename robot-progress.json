@@ -1,10 +1,10 @@
 {
   "run_id": "50817371158",
-  "updated_at": "2026-12-21T11:10:07.829866-03:00",
+  "updated_at": "2026-12-21T11:10:09.252234-03:00",
   "overall": {
     "percent": 5,
     "stage": "Conectando ao SVRBR",
-    "message": "Validando proxy GTI — ciclo 2/2"
+    "message": "Testando conexão com proxy GTI — tentativa 1/12"
   },
   "files": [
     {
