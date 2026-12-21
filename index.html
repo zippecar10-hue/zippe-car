@@ -10409,7 +10409,7 @@ return {
         } catch (error) {
           console.error('Falha ao confirmar os pontos dos passageiros na nuvem:', error);
           const detail = error?.message || 'Erro desconhecido';
-          showToast(\`Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: \${detail}\`, 'error');
+          showToast(`Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: ${detail}`, 'error');
           return;
         }
         renderPassengerRidesPreview();
