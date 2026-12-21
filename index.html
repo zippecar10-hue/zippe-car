@@ -1790,10 +1790,10 @@
               <label class="rounded-xl border-2 border-blue-100 p-4 flex gap-3 items-start cursor-pointer"><input type="radio" name="zippeAdType" value="off" class="mt-1" onchange="zippeAdsSetType('off')"><span><strong class="block text-sm text-[#002366]">Desativar anúncio</strong><small class="text-xs text-slate-500">Oculta o espaço publicitário.</small></span></label>
             </div>
             <div id="zippeAdsYoutubeFields" class="hidden space-y-2"><label for="zippeAdsYoutubeUrl" class="block text-sm font-bold text-[#002366]">Link do vídeo do YouTube</label><input id="zippeAdsYoutubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full rounded-xl border border-blue-200 px-4 py-3 text-sm"></div>
-            <div id="zippeAdsImageFields" class="hidden space-y-2"><label for="zippeAdsImageFile" class="block text-sm font-bold text-[#002366]">Selecionar banner</label><input id="zippeAdsImageFile" type="file" accept="image/*" onchange="zippeAdsLoadImage(event)" class="block w-full text-sm text-slate-600"><p class="text-xs text-slate-500">Para a demonstração, imagem de até 4 MB.</p></div>
+            <div id="zippeAdsImageFields" class="hidden space-y-2"><label for="zippeAdsImageFile" class="block text-sm font-bold text-[#002366]">Selecionar banner</label><input id="zippeAdsImageFile" type="file" accept="image/*" onchange="zippeAdsLoadImage(event)" class="block w-full text-sm text-slate-600"><p class="text-xs text-slate-500">Imagem de até 4 MB. O banner ficará no Supabase para todos os passageiros.</p></div>
             <div class="rounded-2xl border border-dashed border-blue-200 bg-slate-50 p-4 space-y-3"><div class="flex items-center justify-between gap-2"><strong class="text-sm text-[#002366]">Prévia do anúncio</strong><span id="zippeAdsPreviewStatus" class="text-xs text-slate-500">Nenhum conteúdo selecionado</span></div><div id="zippeAdsPreview" class="min-h-36 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-4 text-center text-sm text-slate-400">Selecione vídeo, imagem ou desative a publicidade.</div></div>
-            <div class="flex flex-wrap gap-3"><button type="button" onclick="zippeAdsRenderPreview()" class="rounded-xl bg-blue-50 text-blue-700 border border-blue-200 px-5 py-3 text-sm font-extrabold">Atualizar prévia</button><button type="button" onclick="zippeAdsSaveLocalPreview()" class="rounded-xl bg-[#002366] hover:bg-[#0066CC] text-white px-5 py-3 text-sm font-extrabold">Salvar configuração de demonstração</button></div>
-            <p id="zippeAdsFeedback" class="text-xs text-slate-500">Demonstração local: configuração salva somente neste navegador. A publicação para todos os passageiros exigirá armazenamento seguro na nuvem.</p>
+            <div class="flex flex-wrap gap-3"><button type="button" onclick="zippeAdsRenderPreview()" class="rounded-xl bg-blue-50 text-blue-700 border border-blue-200 px-5 py-3 text-sm font-extrabold">Atualizar prévia</button><button type="button" onclick="zippeAdsPublish()" class="rounded-xl bg-[#002366] hover:bg-[#0066CC] text-white px-5 py-3 text-sm font-extrabold">Publicar para todos os passageiros</button></div>
+            <p id="zippeAdsFeedback" class="text-xs text-slate-500">A publicidade publicada fica compartilhada com todos os passageiros por meio do Supabase.</p>
           </div>
         </div>
 
@@ -3302,6 +3302,32 @@
         }
         return true;
       }
+      async function loadPublicAd() {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.from('zippe_public_ads').select('config').eq('id', 1).maybeSingle();
+        if (error) throw error;
+        return data?.config || { type: 'off' };
+      }
+      async function publishPublicAd(config) {
+        if (!ready || !client) throw new Error('Entre na conta administrativa do Supabase antes de publicar.');
+        const { data: userResult, error: userError } = await client.auth.getUser();
+        if (userError) throw userError;
+        if (!userResult?.user?.id) throw new Error('Sessão administrativa não encontrada.');
+        const { error } = await client.from('zippe_public_ads').upsert({ id: 1, config, updated_by: userResult.user.id, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+        if (error) throw error;
+        return true;
+      }
+      async function uploadPublicAdImage(file) {
+        if (!ready || !client) throw new Error('Entre na conta administrativa do Supabase antes de enviar uma imagem.');
+        const extension = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        const unique = window.crypto?.randomUUID?.() || (Date.now() + '-' + Math.random().toString(36).slice(2));
+        const path = 'banners/' + unique + '.' + extension;
+        const { error } = await client.storage.from('zippe-public-ads').upload(path, file, { cacheControl: '3600', contentType: file.type || 'image/jpeg', upsert: false });
+        if (error) throw error;
+        const { data } = client.storage.from('zippe-public-ads').getPublicUrl(path);
+        if (!data?.publicUrl) throw new Error('O Supabase não retornou o endereço público do banner.');
+        return data.publicUrl;
+      }
       async function lookupDriver(token) {
         if (!client) return null;
         const { data, error } = await client.rpc('zippe_public_driver_lookup', { p_token: token });
@@ -3342,7 +3368,7 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, saveNow, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -11713,7 +11739,7 @@ return {
     window.submitDriverBonusPayout = submitDriverBonusPayout;
     window.updateDriverBonusPayoutRequest = updateDriverBonusPayoutRequest;
 
-    let zippeAdsDraft = { type: 'off', youtubeUrl: '', imageData: '' };
+    let zippeAdsDraft = { type: 'off', youtubeUrl: '', imageData: '', imageUrl: '', imageFile: null };
     function zippeAdsSetType(type) {
       zippeAdsDraft.type = type;
       const y = getElementSafe('zippeAdsYoutubeFields'), i = getElementSafe('zippeAdsImageFields');
@@ -11727,7 +11753,7 @@ return {
       if (!file.type.startsWith('image/')) { alert('Selecione um arquivo de imagem.'); return; }
       if (file.size > 4 * 1024 * 1024) { alert('Escolha uma imagem de até 4 MB para esta demonstração.'); return; }
       const reader = new FileReader();
-      reader.onload = () => { zippeAdsDraft.imageData = String(reader.result || ''); zippeAdsRenderPreview(); };
+      reader.onload = () => { zippeAdsDraft.imageData = String(reader.result || ''); zippeAdsDraft.imageFile = file; zippeAdsDraft.imageUrl = ''; zippeAdsRenderPreview(); };
       reader.readAsDataURL(file);
     }
     function zippeAdsYouTubeEmbed(url) {
@@ -11748,45 +11774,62 @@ return {
         preview.innerHTML = '<div class="text-center text-slate-400 py-8"><strong class="block text-slate-600">Publicidade desativada</strong><span class="text-xs">O espaço ficará oculto.</span></div>';
         if (status) status.textContent = 'Desativado';
       } else if (zippeAdsDraft.type === 'image') {
-        preview.innerHTML = zippeAdsDraft.imageData ? '<img src="' + zippeAdsDraft.imageData + '" alt="Prévia do banner" class="max-h-80 w-full object-contain rounded-lg">' : '<span>Escolha uma imagem para visualizar o banner.</span>';
-        if (status) status.textContent = zippeAdsDraft.imageData ? 'Imagem carregada' : 'Aguardando imagem';
+        const imagePreviewUrl = zippeAdsDraft.imageData || zippeAdsDraft.imageUrl;
+        preview.innerHTML = imagePreviewUrl ? '<img src="' + imagePreviewUrl + '" alt="Prévia do banner" class="max-h-80 w-full object-contain rounded-lg">' : '<span>Escolha uma imagem para visualizar o banner.</span>';
+        if (status) status.textContent = imagePreviewUrl ? 'Imagem carregada' : 'Aguardando imagem';
       } else {
         const embed = zippeAdsYouTubeEmbed(zippeAdsDraft.youtubeUrl);
         preview.innerHTML = embed ? '<iframe class="w-full aspect-video rounded-lg" src="' + embed + '" title="Prévia do vídeo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>' : '<span>Cole um link válido do YouTube para ver a prévia.</span>';
         if (status) status.textContent = embed ? 'Vídeo pronto para prévia' : 'Link pendente ou inválido';
       }
     }
-    function zippeAdsSaveLocalPreview() {
-      const selected = document.querySelector('input[name="zippeAdType"]:checked'); if (selected) zippeAdsDraft.type = selected.value;
-      const url = getElementSafe('zippeAdsYoutubeUrl'); if (url) zippeAdsDraft.youtubeUrl = url.value.trim();
+    async function zippeAdsPublish() {
+      const selected = document.querySelector('input[name="zippeAdType"]:checked');
+      if (selected) zippeAdsDraft.type = selected.value;
+      const url = getElementSafe('zippeAdsYoutubeUrl');
+      if (url) zippeAdsDraft.youtubeUrl = url.value.trim();
       if (zippeAdsDraft.type === 'youtube' && !zippeAdsYouTubeEmbed(zippeAdsDraft.youtubeUrl)) { alert('Informe um link válido do YouTube.'); return; }
-      if (zippeAdsDraft.type === 'image' && !zippeAdsDraft.imageData) { alert('Escolha uma imagem antes de salvar.'); return; }
+      if (zippeAdsDraft.type === 'image' && !zippeAdsDraft.imageFile && !zippeAdsDraft.imageUrl) { alert('Escolha uma imagem antes de publicar.'); return; }
+      const button = document.querySelector('button[onclick="zippeAdsPublish()"]');
+      const feedback = getElementSafe('zippeAdsFeedback');
+      if (button) { button.disabled = true; button.textContent = 'Publicando...'; }
+      if (feedback) feedback.textContent = 'Salvando a publicidade no Supabase...';
       try {
-        localStorage.setItem('zippe_passenger_ad_preview_v1', JSON.stringify(zippeAdsDraft));
-        zippeAdsApplyToPassenger();
-        const feedback = getElementSafe('zippeAdsFeedback');
-        if (feedback) feedback.textContent = 'Demonstração salva neste navegador e aplicada à prévia da Área do Passageiro. Ainda não está publicada para outros dispositivos.';
-        alert('Prévia salva neste navegador. Abra a Área do Passageiro neste mesmo navegador para conferir.');
-      } catch (_) { alert('Não foi possível salvar a prévia. A imagem pode ser grande demais.'); }
+        let imageUrl = zippeAdsDraft.imageUrl || '';
+        if (zippeAdsDraft.type === 'image' && zippeAdsDraft.imageFile) imageUrl = await ZippeCloudSync.uploadPublicAdImage(zippeAdsDraft.imageFile);
+        const config = { type: zippeAdsDraft.type, youtubeUrl: zippeAdsDraft.type === 'youtube' ? zippeAdsDraft.youtubeUrl : '', imageUrl: zippeAdsDraft.type === 'image' ? imageUrl : '' };
+        await ZippeCloudSync.publishPublicAd(config);
+        zippeAdsDraft = { ...config, imageData: '', imageFile: null };
+        zippeAdsApplyToPassenger(); zippeAdsRenderPreview();
+        if (feedback) feedback.textContent = 'Publicidade publicada! O anúncio está salvo na nuvem e será exibido para todos os passageiros.';
+        alert('Publicidade publicada para todos os passageiros.');
+      } catch (error) {
+        console.error('Falha ao publicar publicidade:', error);
+        if (feedback) feedback.textContent = 'Não foi possível publicar: ' + (error?.message || 'verifique a conexão e o acesso administrativo.');
+        alert('Não foi possível publicar. Confira o acesso administrativo e tente novamente.');
+      } finally {
+        if (button) { button.disabled = false; button.textContent = 'Publicar para todos os passageiros'; }
+      }
     }
-    function zippeAdsLoadSavedLocalPreview() {
+    async function zippeAdsLoadCloud() {
+      const feedback = getElementSafe('zippeAdsFeedback');
       try {
-        const saved = JSON.parse(localStorage.getItem('zippe_passenger_ad_preview_v1') || 'null');
-        if (saved) {
-          zippeAdsDraft = saved;
-          const radio = document.querySelector('input[name="zippeAdType"][value="' + saved.type + '"]'); if (radio) radio.checked = true;
-          const url = getElementSafe('zippeAdsYoutubeUrl'); if (url) url.value = saved.youtubeUrl || '';
-          zippeAdsSetType(saved.type || 'off');
-        } else {
-          const radio = document.querySelector('input[name="zippeAdType"][value="off"]'); if (radio) radio.checked = true;
-          zippeAdsSetType('off');
-        }
-      } catch (_) { zippeAdsSetType('off'); }
+        const saved = await ZippeCloudSync.loadPublicAd();
+        zippeAdsDraft = { type: saved?.type || 'off', youtubeUrl: saved?.youtubeUrl || '', imageUrl: saved?.imageUrl || '', imageData: '', imageFile: null };
+        const radio = document.querySelector('input[name="zippeAdType"][value="' + zippeAdsDraft.type + '"]'); if (radio) radio.checked = true;
+        const url = getElementSafe('zippeAdsYoutubeUrl'); if (url) url.value = zippeAdsDraft.youtubeUrl;
+        zippeAdsSetType(zippeAdsDraft.type); zippeAdsApplyToPassenger();
+        if (feedback && ZippeCloudSync.ready) feedback.textContent = 'Configuração carregada do Supabase. As alterações publicadas aparecem para todos os passageiros.';
+      } catch (error) {
+        console.error('Falha ao carregar publicidade do Supabase:', error);
+        const slot = getElementSafe('passengerAdvertisementSlot'); if (slot) { slot.classList.add('hidden'); slot.innerHTML = ''; }
+        if (feedback && ZippeCloudSync.ready) feedback.textContent = 'Não foi possível carregar a publicidade compartilhada. Verifique a conexão.';
+      }
     }
     function zippeAdsApplyToPassenger() {
       const slot = getElementSafe('passengerAdvertisementSlot'); if (!slot) return;
       if (zippeAdsDraft.type === 'off') { slot.classList.add('hidden'); slot.innerHTML = ''; return; }
-      if (zippeAdsDraft.type === 'image' && zippeAdsDraft.imageData) slot.innerHTML = '<img src="' + zippeAdsDraft.imageData + '" alt="Publicidade Zippê Car" class="block w-full max-h-96 object-contain bg-white">';
+      if (zippeAdsDraft.type === 'image' && (zippeAdsDraft.imageData || zippeAdsDraft.imageUrl)) slot.innerHTML = '<img src="' + (zippeAdsDraft.imageData || zippeAdsDraft.imageUrl) + '" alt="Publicidade Zippê Car" class="block w-full max-h-96 object-contain bg-white">';
       else if (zippeAdsDraft.type === 'youtube') {
         const embed = zippeAdsYouTubeEmbed(zippeAdsDraft.youtubeUrl);
         slot.innerHTML = embed ? '<div class="aspect-video bg-black"><iframe class="w-full h-full" src="' + embed + '" title="Publicidade Zippê Car" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>' : '';
@@ -11796,8 +11839,8 @@ return {
     window.zippeAdsSetType = zippeAdsSetType;
     window.zippeAdsLoadImage = zippeAdsLoadImage;
     window.zippeAdsRenderPreview = zippeAdsRenderPreview;
-    window.zippeAdsSaveLocalPreview = zippeAdsSaveLocalPreview;
-    window.zippeAdsLoadSavedLocalPreview = zippeAdsLoadSavedLocalPreview;
+    window.zippeAdsPublish = zippeAdsPublish;
+    window.zippeAdsLoadCloud = zippeAdsLoadCloud;
     window.zippeAdsApplyToPassenger = zippeAdsApplyToPassenger;
 
     // =====================================================================
@@ -11843,7 +11886,7 @@ return {
       if (tabKey === 'ads' && adsPanel) {
         adsPanel.classList.remove('hidden'); adsPanel.style.display = '';
         if (adsBtn) adsBtn.className = activeBtnClass;
-        zippeAdsLoadSavedLocalPreview();
+        zippeAdsLoadCloud();
       } else if (tabKey === 'annual') {
         annualPanel.classList.remove('hidden');
         annualPanel.style.display = '';
@@ -12804,7 +12847,7 @@ return {
         }
         if (tabPassenger) tabPassenger.className = activeTabClass;
         ZippePassengerLoyaltyModule.renderPassengerPublicView();
-        try { zippeAdsLoadSavedLocalPreview(); zippeAdsApplyToPassenger(); } catch (_) {}
+        try { zippeAdsLoadCloud(); zippeAdsApplyToPassenger(); } catch (_) {}
       } else if (viewName === 'robot') {
         if (robotView) {
           robotView.classList.remove('hidden');
