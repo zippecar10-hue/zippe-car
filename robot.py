@@ -1331,17 +1331,10 @@ async def load_driver_csv(page, file_path, period):
         stage,
         f"Enviando {file_path.name} ao importador do painel",
     )
-    await click_text(page, [button_pattern], description)
-    await page.wait_for_function(
-        """(label) => {
-          const text = document.getElementById("toastContainer")?.textContent || "";
-          return text.includes(label) && text.includes("Dados confirmados na nuvem.");
-        }""",
-        arg=expected_label,
-        timeout=60000,
-    )
+    # Apenas carrega o CSV e deixa a prévia pronta. O robô não executa
+    # importação, cálculo de repasse ou gravação de dados do negócio.
     log.info(
-        "Importação de %s confirmada na nuvem: %s motorista(s), arquivo original %s.",
+        "CSV de motoristas carregado na prévia (%s): %s motorista(s), arquivo %s. Nenhum cálculo acionado.",
         period, int(count_match.group(1)), file_path.name,
     )
     await page.evaluate("() => { delete window.__zippeCsvImportSource; }")
@@ -1365,36 +1358,9 @@ async def load_passenger_csv(page, file_path):
     preview_text = await page.locator("#paxRidesPreviewBadge").inner_text()
     log.info("CSV original de passageiros carregado; prévia do painel: %s.", preview_text)
 
-    await page.locator("#toastContainer").evaluate("(el) => el.replaceChildren()")
-    await click_text(
-        page,
-        [r"processar relatório.*creditar pontos"],
-        "Processar Relatório & Creditar Pontos",
-    )
-    await page.wait_for_function(
-        """() => {
-          const text = document.getElementById("toastContainer")?.textContent || "";
-          return (/corrida\\(s\\) processada\\(s\\)/i.test(text) && /dados confirmados na nuvem/i.test(text))
-            || /nenhuma corrida nova para pontuar/i.test(text)
-            || /corrida\\(s\\) finalizada\\(s\\) registrada\\(s\\)/i.test(text)
-            || /nenhuma linha de corrida válida encontrada/i.test(text)
-            || /nenhuma corrida elegível encontrada/i.test(text);
-        }""",
-        timeout=60000,
-    )
-    result_text = (await page.locator("#toastContainer").inner_text()).strip()
-    if re.search(
-        r"nenhuma linha de corrida válida encontrada|nenhuma corrida elegível encontrada",
-        result_text,
-        re.I,
-    ):
-        raise RuntimeError(
-            "O painel não encontrou corridas elegíveis no CSV de passageiros: "
-            + result_text[:220]
-        )
-    if re.search(r"corrida\\(s\\) processada\\(s\\)", result_text, re.I) and not re.search(r"dados confirmados na nuvem", result_text, re.I):
-        raise RuntimeError("O painel calculou os pontos, mas não confirmou a gravação do saldo na nuvem.")
-    log.info("Processamento do CSV de passageiros confirmado pelo painel e pela nuvem: %s", result_text[:220])
+    # Apenas carregar o arquivo e validar a prévia. Não clicar em
+    # "Processar Relatório & Creditar Pontos": o robô não calcula nem credita pontos.
+    log.info("CSV de passageiros carregado na prévia: %s. Nenhum ponto foi processado pelo robô.", preview_text)
 
 
 async def load_annual_csv(page, file_path):
@@ -1412,21 +1378,8 @@ async def load_annual_csv(page, file_path):
         "() => (document.getElementById('annualRawTextarea')?.value || '').trim().length > 0",
         timeout=90000,
     )
-    set_overall_progress(PROGRESS_OVERALL["percent"], "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV original para o painel consolidar as estatísticas")
-    await click_text(page, [r"consolidar mês fechado.*atualizar gráfico"], "Consolidar Mês Fechado & Atualizar Gráfico")
-    await page.wait_for_function(
-        r"""() => {
-          const text = document.getElementById("toastContainer")?.textContent || "";
-          return /mês\(es\) fechado\(s\) consolidado/i.test(text)
-            || /nenhuma data ou mês válido/i.test(text)
-            || /erro/i.test(text);
-        }""",
-        timeout=90000,
-    )
-    result_text = (await page.locator("#toastContainer").inner_text()).strip()
-    if not re.search(r"mês\(es\) fechado\(s\) consolidado", result_text, re.I):
-        raise RuntimeError("O painel não confirmou a consolidação do Desempenho Anual (Sócios): " + result_text[:220])
-    log.info("Painel confirmou a atualização do Desempenho Anual (Sócios): %s", result_text[:220])
+    set_overall_progress(PROGRESS_OVERALL["percent"], "Enviando Desempenho Anual (Sócios)", "CSV original carregado na prévia do painel")
+    log.info("CSV anual carregado na prévia do painel. Nenhuma consolidação foi acionada pelo robô.")
 
 
 async def main():
