@@ -1,18 +1,18 @@
 {
   "run_id": "50701596240",
-  "updated_at": "2026-12-20T21:34:42.542639-03:00",
+  "updated_at": "2026-12-20T21:34:49.372085-03:00",
   "overall": {
-    "percent": 15,
+    "percent": 23,
     "stage": "Coleta dos relatórios",
-    "message": "Preenchendo e conferindo as datas reais"
+    "message": "Relatório confirmado pelo SVRBR; aguardando tabela"
   },
   "files": [
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
-      "percent": 30,
+      "percent": 55,
       "status": "in_progress",
-      "message": "Preenchendo e conferindo as datas reais"
+      "message": "Relatório confirmado pelo SVRBR; aguardando tabela"
     },
     {
       "key": "passengers_current",
