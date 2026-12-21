@@ -1696,9 +1696,14 @@
                   />
                 </div>
 
-                <div class="overflow-x-auto">
+                <div
+                  class="max-h-[60vh] overflow-y-auto overflow-x-auto rounded-b-xl border-t border-blue-100"
+                  role="region"
+                  aria-label="Lista de passageiros cadastrados. Use a rolagem para navegar pelos registros."
+                  tabindex="0"
+                >
                   <table class="w-full text-left border-collapse">
-                    <thead>
+                    <thead class="sticky top-0 z-10">
                       <tr class="bg-[#F0F5FF] text-[#002366] text-[11px] font-extrabold uppercase tracking-wider border-b border-blue-100">
                         <th class="py-3 px-4">Passageiro / Código</th>
                         <th class="py-3 px-4">Telefone / WhatsApp</th>
