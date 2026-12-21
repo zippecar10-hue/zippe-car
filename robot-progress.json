@@ -1,18 +1,18 @@
 {
   "run_id": "50880203163",
-  "updated_at": "2026-12-21T16:27:02.390186-03:00",
+  "updated_at": "2026-12-21T16:27:11.791530-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Acessando sistema",
-    "message": "Abrindo login do SVRBR — tentativa 1/5"
+    "stage": "Coleta dos relatórios",
+    "message": "Não iniciado: a execução foi interrompida. Causa: Page.title: Execution context was destroyed, most likely because of a navigation"
   },
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: Page.title: Execution context was destroyed, most likely because of a navigation"
     },
     {
       "key": "drivers_current",
