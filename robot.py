@@ -1110,6 +1110,77 @@ async def load_robot_dry_run(page):
         raise RuntimeError("Os períodos oficiais dos relatórios não estão configurados corretamente no Supabase.")
     if previous_start > previous_end or current_start > current_end or previous_end >= current_start:
         raise RuntimeError("Os períodos salvos no Supabase são inválidos ou se sobrepõem. Nenhum relatório será enviado.")
+    # Mantém os períodos oficiais sincronizados automaticamente com o calendário
+    # de Brasília: mês anterior completo e mês atual do dia 1 até hoje.
+    today_brasilia = datetime.now(TZ).date()
+    automatic_current_start = today_brasilia.replace(day=1)
+    automatic_previous_end = automatic_current_start - timedelta(days=1)
+    automatic_previous_start = automatic_previous_end.replace(day=1)
+    automatic_periods = {
+        "previous": {
+            "start": iso(automatic_previous_start),
+            "end": iso(automatic_previous_end),
+        },
+        "current": {
+            "start": iso(automatic_current_start),
+            "end": iso(today_brasilia),
+        },
+    }
+    saved_periods = {
+        "previous": {
+            "start": iso(previous_start),
+            "end": iso(previous_end),
+        },
+        "current": {
+            "start": iso(current_start),
+            "end": iso(current_end),
+        },
+    }
+    if saved_periods != automatic_periods:
+        log.info(
+            "Atualizando períodos oficiais no Supabase automaticamente: base %s até %s | atual %s até %s.",
+            automatic_periods["previous"]["start"], automatic_periods["previous"]["end"],
+            automatic_periods["current"]["start"], automatic_periods["current"]["end"],
+        )
+        save_result = await page.evaluate("""async (periods) => {
+          if (typeof ZippeCloudSync === "undefined") {
+            throw new Error("Módulo de sessão da nuvem não está disponível para atualizar os períodos.");
+          }
+          const session = await ZippeCloudSync.getControlSession();
+          if (!session?.access_token) throw new Error("Sessão Supabase ausente ao atualizar os períodos.");
+          const response = await fetch("https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "apikey": "sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw",
+              "Authorization": "Bearer " + session.access_token
+            },
+            body: JSON.stringify({ action: "set_periods", periods })
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.ok || payload.cloud_saved !== true || payload.verified !== true) {
+            throw new Error(payload.error || "O Supabase não confirmou a atualização automática dos períodos.");
+          }
+          const saved = payload.settings?.periods;
+          for (const key of ["previous", "current"]) {
+            for (const edge of ["start", "end"]) {
+              if (saved?.[key]?.[edge] !== periods[key][edge]) {
+                throw new Error("A conferência dos períodos atualizados no Supabase não corresponde ao calendário.");
+              }
+            }
+          }
+          return { periods: saved, updated_at: payload.updated_at };
+        }""", automatic_periods)
+        if not isinstance(save_result, dict) or save_result.get("periods") != automatic_periods:
+            raise RuntimeError("O Supabase não confirmou a gravação automática dos períodos. Execução interrompida por segurança.")
+        previous_start = automatic_previous_start
+        previous_end = automatic_previous_end
+        current_start = automatic_current_start
+        current_end = today_brasilia
+        log.info("Períodos automáticos gravados e relidos do Supabase (atualizado em %s).", save_result.get("updated_at", "data não informada"))
+    else:
+        log.info("Períodos oficiais já estão atualizados para a data de Brasília (%s).", iso(today_brasilia))
+
     periods = {
         "previous": (previous_start, previous_end),
         "current": (current_start, current_end),

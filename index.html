@@ -2888,35 +2888,35 @@
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
             <div>
               <h2 class="text-base font-black text-[#002366]">Períodos oficiais dos relatórios</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">Estas datas ficam salvas no Supabase. O robô consulta esta configuração e usa exatamente os períodos abaixo no SVRBR. Se não estiverem configurados, ele interrompe a execução sem importar.</p>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">O robô atualiza e salva automaticamente estas datas no Supabase a cada execução, usando o horário de Brasília: mês anterior completo como base e mês atual do dia 1 até hoje. Na virada do mês, a base anterior é atualizada automaticamente.</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 space-y-3">
                 <h3 class="text-sm font-extrabold text-[#002366]">Mês anterior • Base</h3>
                 <div>
                   <label for="robotPreviousStart" class="block text-xs font-bold text-slate-700 mb-1">Data inicial</label>
-                  <input id="robotPreviousStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotPreviousStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
                 <div>
                   <label for="robotPreviousEnd" class="block text-xs font-bold text-slate-700 mb-1">Data final</label>
-                  <input id="robotPreviousEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotPreviousEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
               </div>
               <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 space-y-3">
                 <h3 class="text-sm font-extrabold text-[#002366]">Mês atual</h3>
                 <div>
                   <label for="robotCurrentStart" class="block text-xs font-bold text-slate-700 mb-1">Data inicial</label>
-                  <input id="robotCurrentStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotCurrentStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
                 <div>
                   <label for="robotCurrentEnd" class="block text-xs font-bold text-slate-700 mb-1">Data final</label>
-                  <input id="robotCurrentEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotCurrentEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-              <button id="robotSavePeriodsButton" type="button" onclick="saveRobotPeriods()" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-5 py-3 text-sm font-extrabold transition-colors">Salvar períodos no Supabase</button>
-              <span id="robotPeriodsStatus" class="text-xs text-slate-600" role="status" aria-live="polite">Consultando períodos salvos na nuvem…</span>
+              <button id="robotSavePeriodsButton" type="button" disabled class="rounded-xl bg-slate-300 text-slate-600 px-5 py-3 text-sm font-extrabold cursor-not-allowed">Atualização automática pelo robô</button>
+              <span id="robotPeriodsStatus" class="text-xs text-slate-600" role="status" aria-live="polite">As datas serão atualizadas e confirmadas na próxima execução do robô.</span>
             </div>
           </section>
 
