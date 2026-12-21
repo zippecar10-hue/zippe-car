@@ -1,10 +1,10 @@
 {
   "run_id": "50881243931",
-  "updated_at": "2026-12-21T16:33:52.623153-03:00",
+  "updated_at": "2026-12-21T16:33:56.317655-03:00",
   "overall": {
     "percent": 83,
-    "stage": "Salvando base mensal",
-    "message": "Enviando motoristas_mes_anterior.csv ao importador do painel"
+    "stage": "Coleta dos relatórios",
+    "message": "Base anterior salva e confirmada na nuvem"
   },
   "files": [
     {
@@ -12,7 +12,7 @@
       "label": "Motoristas — mês anterior (base)",
       "percent": 100,
       "status": "completed",
-      "message": "CSV original baixado e conferido (1247 bytes)"
+      "message": "Base anterior salva e confirmada na nuvem"
     },
     {
       "key": "drivers_current",
