@@ -8450,10 +8450,12 @@
           return;
         }
 
+        const currentSlot = activeSlots.find((slot) => isDemandSlotCurrent(slot)) || null;
+
         list.innerHTML = activeSlots
           .map(
             (slot) => `
-            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5 zippe-demand-pulse ${isDemandSlotCurrent(slot) ? 'zippe-demand-current' : ''}" ${isDemandSlotCurrent(slot) ? 'aria-current="time"' : ''}>
+            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5 ${currentSlot && slot.id === currentSlot.id ? 'zippe-demand-pulse zippe-demand-current' : ''}" ${currentSlot && slot.id === currentSlot.id ? 'aria-current="time"' : ''}>
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black text-[#002366]">${slot.title}</span>
                 ${
@@ -8470,6 +8472,13 @@
           .join('');
 
         card.classList.remove('hidden');
+      }
+
+      // Reavalia o horário durante a sessão para transferir o destaque automaticamente.
+      if (!window.zippeDemandSlotClockTimer) {
+        window.zippeDemandSlotClockTimer = window.setInterval(() => {
+          if (!document.hidden) renderDriverDemandNotification();
+        }, 30000);
       }
 
       function checkBonusBudgetCapacity(additionalAmount, targetPeriod = '') {
