@@ -3185,6 +3185,25 @@
       let applyingRemote = false;
       const pending = new Map();
       const timers = new Map();
+      // Serializa as gravações por módulo: uma RPC anterior nunca concorre
+      // com saveNow nem com outra atualização do mesmo estado.
+      const writeQueues = new Map();
+      function enqueueSave(moduleName, value) {
+        const previous = writeQueues.get(moduleName) || Promise.resolve();
+        const current = previous.catch(() => {}).then(async () => {
+          const { error } = await client.rpc('zippe_admin_save_state', {
+            p_module: moduleName,
+            p_data: value
+          });
+          if (error) throw error;
+          return true;
+        });
+        writeQueues.set(moduleName, current);
+        current.finally(() => {
+          if (writeQueues.get(moduleName) === current) writeQueues.delete(moduleName);
+        }).catch(() => {});
+        return current;
+      }
       function notify(message) {
         const el = document.getElementById('toastContainer');
         if (el) { const item = document.createElement('div'); item.className = 'rounded-xl bg-slate-900 text-white px-4 py-3 text-xs font-bold shadow-lg'; item.textContent = message; el.appendChild(item); setTimeout(() => item.remove(), 4500); }
@@ -3293,8 +3312,7 @@
         timers.set(moduleName, setTimeout(async () => {
           const latest = pending.get(moduleName);
           try {
-            const { error } = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: latest });
-            if (error) throw error;
+            await enqueueSave(moduleName, latest);
           } catch (error) {
             console.error('Falha ao salvar no Supabase:', moduleName, error);
             notify('Não foi possível salvar na nuvem. Confira a conexão e entre novamente.');
@@ -3305,13 +3323,12 @@
         if (!ready || applyingRemote || !client) {
           throw new Error('Painel ainda não está conectado à nuvem; importação não confirmada.');
         }
-        // Confirma pelo retorno da própria gravação. Evita reler o estado inteiro,
-        // consulta que estava causando statement timeout em bases grandes.
+        // Cancela o debounce ainda não iniciado e entra na mesma fila das
+        // gravações automáticas. Assim não existem duas RPCs concorrentes.
         clearTimeout(timers.get(moduleName));
+        timers.delete(moduleName);
         pending.delete(moduleName);
-        const { error } = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: value });
-        if (error) throw error;
-        return true;
+        return await enqueueSave(moduleName, value);
       }
       async function verifyAdminPin(pin) {
         await ensureSession();
@@ -8951,7 +8968,7 @@ return {
         return matches.length === 1 ? matches[0] : null;
       }
 
-      function recordDriverRidesFromReport(parsedRows) {
+      function recordDriverRidesFromReport(parsedRows, options = {}) {
         passengerState.driverRideLedger = Array.isArray(passengerState.driverRideLedger)
           ? passengerState.driverRideLedger
           : [];
@@ -9001,7 +9018,7 @@ return {
           passengerState.driverRideLedger.push(nextRecord);
           changed++;
         });
-        if (changed > 0) {
+        if (changed > 0 && options.persist !== false) {
           savePassengerState();
         }
         // Recalcula e publica os totais mesmo quando todas as corridas do CSV
@@ -10340,7 +10357,9 @@ return {
       async function processPassengerRidesReport() {
         const raw = getElementSafe('paxRidesRawTextarea')?.value || '';
         const parsedRows = parsePassengerRidesReportText(raw);
-        const driverRidesAdded = recordDriverRidesFromReport(parsedRows);
+        // O processamento completo salva o estado uma única vez ao final.
+        // Evita uma gravação automática intermediária antes do crédito dos pontos.
+        const driverRidesAdded = recordDriverRidesFromReport(parsedRows, { persist: false });
         const eligibleRows = parsedRows.filter((r) => r.eligibility === 'eligible' && r.registeredPax);
 
         if (typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
