@@ -1,10 +1,10 @@
 {
   "run_id": "50901319779",
-  "updated_at": "2026-12-21T18:20:02.886131-03:00",
+  "updated_at": "2026-12-21T18:20:05.474875-03:00",
   "overall": {
     "percent": 88,
-    "stage": "Importando mês atual",
-    "message": "Enviando motoristas_mes_atual.csv ao importador do painel"
+    "stage": "Coleta dos relatórios",
+    "message": "Importação do mês atual confirmada na nuvem"
   },
   "files": [
     {
@@ -12,7 +12,7 @@
       "label": "Motoristas — mês atual",
       "percent": 100,
       "status": "completed",
-      "message": "CSV original baixado e conferido (1247 bytes)"
+      "message": "Importação do mês atual confirmada na nuvem"
     },
     {
       "key": "passengers_current",
