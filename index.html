@@ -9604,7 +9604,7 @@ return {
         renderPassengerClientsPreview();
       }
 
-      function processPassengerClientsImport() {
+      async function processPassengerClientsImport() {
         const raw = getElementSafe('paxClientsRawTextarea')?.value || '';
         const parsedClients = parsePassengerClientsText(raw);
 
@@ -9619,13 +9619,19 @@ return {
           return;
         }
 
-        const welcomePts = Number(passengerState.welcomePoints ?? 15);
+        // Trabalha em uma cópia: só publica os cadastros na tela depois que
+        // o Supabase confirmar a gravação e a leitura de conferência.
+        const nextState = {
+          ...passengerState,
+          passengers: Array.isArray(passengerState.passengers) ? [...passengerState.passengers] : []
+        };
+        const welcomePts = Number(nextState.welcomePoints ?? 15);
         const nowStr = new Date().toLocaleDateString('pt-BR');
         let addedCount = 0;
 
         newClients.forEach((client) => {
-          const token = computePassengerToken(client.phoneDigits, passengerState.passengers);
-          passengerState.passengers.unshift({
+          const token = computePassengerToken(client.phoneDigits, nextState.passengers);
+          nextState.passengers.unshift({
             id: `pax-${Date.now()}-${addedCount}`,
             name: client.name,
             phone: client.phoneFormatted,
@@ -9644,13 +9650,24 @@ return {
           addedCount++;
         });
 
-        savePassengerState();
+        try {
+          await ZippeCloudSync.saveNow('passenger_loyalty', nextState);
+          passengerState = nextState;
+          memoryPassengerState = nextState;
+        } catch (error) {
+          console.error('Falha ao confirmar cadastro de passageiros na nuvem:', error);
+          const detail = error?.message || 'Erro desconhecido';
+          showToast(`Não foi possível confirmar o salvamento na nuvem: ${detail}`, 'error');
+          setTextSafe('paxClientsFileStatus', 'Falha ao salvar na nuvem. Os dados não foram confirmados; tente novamente.');
+          return;
+        }
+
         renderPassengerClientsPreview();
         renderPassengerRidesPreview();
         renderPassengerAdminSection();
         renderPassengerPublicView();
         switchPassengerBaseSubTab('list');
-        showToast(`${addedCount} novo(s) cliente(s) cadastrado(s) com sucesso! (${parsedClients.length - addedCount} repetido(s) ignorado(s))`);
+        showToast(`${addedCount} novo(s) cliente(s) salvo(s) e conferido(s) na nuvem! (${parsedClients.length - addedCount} repetido(s) ignorado(s))`, 'success');
       }
 
       function passengerHasRideRecord(pax, rideId) {
