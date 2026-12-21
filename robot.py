@@ -433,13 +433,27 @@ async def login_svrbr(page):
         os.environ["ZIPCAR_PASSWORD"],
         "senha SVRBR",
     )
-    await click_text(page, [r"entrar no sistema", r"^entrar$", r"acessar", r"login"], "login SVRBR")
+    # O SVRBR pode redirecionar após autenticar. Aguarda a navegação iniciada
+    # pelo clique, em vez de consultar o DOM durante a troca de documento.
     try:
-        await page.wait_for_load_state("domcontentloaded", timeout=15000)
+        async with page.expect_navigation(wait_until="domcontentloaded", timeout=30000):
+            await click_text(
+                page,
+                [r"entrar no sistema", r"^entrar$", r"acessar", r"login"],
+                "login SVRBR",
+            )
+        log.info("Navegação após envio do login SVRBR concluída.")
     except PlaywrightTimeoutError:
-        log.warning("A página não concluiu a navegação após o envio do login; verificando o estado atual.")
-    await page.wait_for_timeout(1800)
-    log.info("Após envio do login SVRBR: URL=%s | título=%s", page.url, await page.title())
+        # Algumas versões do painel respondem sem navegação tradicional (SPA/AJAX).
+        log.info("O login não iniciou navegação tradicional; verificando a página atual.")
+    try:
+        await page.wait_for_load_state("load", timeout=20000)
+    except PlaywrightTimeoutError:
+        log.warning("A página ainda não concluiu todos os recursos após o login; validando a sessão.")
+    await page.wait_for_timeout(1000)
+    # Não consulta page.title() aqui: durante redirecionamentos tardios o contexto
+    # pode ser destruído mesmo depois de DOMContentLoaded.
+    log.info("Após envio do login SVRBR: URL=%s", page.url)
     if "login.php" in page.url.lower():
         post_login_text = (await page.locator("body").inner_text())[:1600]
         post_login_inputs = await page.locator("input").evaluate_all(
