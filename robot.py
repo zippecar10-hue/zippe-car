@@ -525,7 +525,7 @@ async def download_annual_csv(page, target):
         raise RuntimeError("O CSV anual não apresenta o cabeçalho esperado. Envio cancelado.")
     if target.stat().st_size < 100:
         raise RuntimeError("O CSV anual baixado está vazio ou incompleto; envio cancelado.")
-    progress_update("annual_partners", "Desempenho Anual (Sócios)", 100, "completed", f"CSV anual original baixado e validado ({target.stat().st_size} bytes)")
+    progress_update("annual_partners", "Desempenho Anual (Sócios)", 65, "in_progress", f"CSV anual original baixado e validado ({target.stat().st_size} bytes)")
 
 
 async def wait_for_driver_table_ready(page, timeout=60000):
