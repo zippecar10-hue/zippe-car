@@ -1055,6 +1055,8 @@ async def login_panel_supabase(page):
         dialog_count += 1
 
     page.on("dialog", handle_dialog)
+    page.on("pageerror", lambda error: log.error("Erro JavaScript no painel durante autenticação: %s", str(error)[:300]))
+    page.on("console", lambda message: log.error("Console do painel: %s", message.text[:300]) if message.type == "error" else None)
     # O PIN do painel fica no localStorage do navegador. Como o runner é
     # descartável, injeta o segredo antes de carregar o HTML, sem expô-lo em logs.
     pin_json = json.dumps(os.environ["ZIPPE_ADMIN_PIN"])
@@ -1062,15 +1064,33 @@ async def login_panel_supabase(page):
         f"localStorage.setItem('zippe_car_admin_pin_v1', {pin_json});"
     )
     await goto_with_retry(page, PANEL_URL, "painel Zippê Car", attempts=3)
-    # O painel solicita e-mail/senha do Supabase por prompt quando não há sessão.
-    await page.wait_for_function(
-        "() => Object.keys(localStorage).some((key) => key.includes('auth-token'))",
-        timeout=60000,
-    )
-    await page.wait_for_timeout(2500)
+    # Não basta existir uma chave auth-token: aguardamos o próprio painel terminar
+    # o login e carregar os módulos administrativos da nuvem.
+    try:
+        await page.wait_for_function(
+            "() => typeof ZippeCloudSync !== 'undefined' && ZippeCloudSync.ready === true",
+            timeout=60000,
+        )
+    except Exception as exc:
+        diagnostic = await page.evaluate("""() => ({
+          title: document.title,
+          url: location.href,
+          cloudModule: typeof ZippeCloudSync,
+          cloudReady: typeof ZippeCloudSync !== 'undefined' ? ZippeCloudSync.ready : null,
+          authKeys: Object.keys(localStorage).filter(key => key.includes('auth-token')),
+          body: (document.body?.innerText || '').slice(0, 700)
+        })""")
+        log.error(
+            "Autenticação do painel não foi concluída. prompts=%s; diagnóstico=%s",
+            dialog_count, json.dumps(diagnostic, ensure_ascii=False)[:1600],
+        )
+        raise RuntimeError(
+            "O painel não concluiu a autenticação/carregamento dos módulos da nuvem. "
+            "Consulte o diagnóstico acima no log do GitHub Actions."
+        ) from exc
     if dialog_count < 2:
         log.info("Sessão Supabase já existente ou autenticação recuperada sem prompts.")
-    log.info("Autenticação do Supabase concluída no painel.")
+    log.info("Autenticação Supabase e carregamento dos módulos confirmados pelo painel.")
 
 
 
