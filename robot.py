@@ -1415,7 +1415,7 @@ async def load_annual_csv(page, file_path):
     set_overall_progress(PROGRESS_OVERALL["percent"], "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV original para o painel consolidar as estatísticas")
     await click_text(page, [r"consolidar mês fechado.*atualizar gráfico"], "Consolidar Mês Fechado & Atualizar Gráfico")
     await page.wait_for_function(
-        """() => {
+        r"""() => {
           const text = document.getElementById("toastContainer")?.textContent || "";
           return /mês\(es\) fechado\(s\) consolidado/i.test(text)
             || /nenhuma data ou mês válido/i.test(text)
