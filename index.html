@@ -10347,7 +10347,7 @@ return {
         showToast(`${createdCount} passageiro(s) cadastrado(s)! Agora clique em "Processar Relatório & Creditar Pontos".`);
       }
 
-      function processPassengerRidesReport() {
+      async function processPassengerRidesReport() {
         const raw = getElementSafe('paxRidesRawTextarea')?.value || '';
         const parsedRows = parsePassengerRidesReportText(raw);
         const driverRidesAdded = recordDriverRidesFromReport(parsedRows);
@@ -10402,14 +10402,23 @@ return {
         });
 
         passengerState.processedRideIds = Array.from(processedSet);
-        savePassengerState();
+        memoryPassengerState = passengerState;
+        try {
+          // Só confirma o crédito depois de gravar e reler o estado completo na nuvem.
+          await ZippeCloudSync.saveNow('passenger_loyalty', passengerState);
+        } catch (error) {
+          console.error('Falha ao confirmar os pontos dos passageiros na nuvem:', error);
+          const detail = error?.message || 'Erro desconhecido';
+          showToast(\`Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: \${detail}\`, 'error');
+          return;
+        }
         renderPassengerRidesPreview();
         renderPassengerAdminSection();
         renderPassengerPublicView();
         if (typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
           ZippeDriverBonusModule.renderBonusAdminSection();
         }
-        showToast(`${creditedRides} corrida(s) processada(s), ${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +${totalPointsAdded} pontos creditados!`);
+        showToast(\`\${creditedRides} corrida(s) processada(s), \${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +\${totalPointsAdded} pontos creditados! Dados confirmados na nuvem.\`);
       }
 
       function updatePassengerProgramRules() {
