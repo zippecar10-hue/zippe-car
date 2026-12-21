@@ -3309,13 +3309,17 @@
         return data?.config || { type: 'off' };
       }
       async function publishPublicAd(config) {
-        if (!ready || !client) throw new Error('Entre na conta administrativa do Supabase antes de publicar.');
-        const { data: userResult, error: userError } = await client.auth.getUser();
-        if (userError) throw userError;
-        if (!userResult?.user?.id) throw new Error('Sessão administrativa não encontrada.');
-        const { error } = await client.from('zippe_public_ads').upsert({ id: 1, config, updated_by: userResult.user.id, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+        if (!ready || !client) throw new Error('Painel ainda não está conectado à nuvem. Entre na conta administrativa e tente novamente.');
+        const { data, error } = await client.rpc('zippe_admin_publish_public_ad', { p_config: config });
         if (error) throw error;
-        return true;
+        if (!data || data.type !== config.type || (data.youtubeUrl || '') !== (config.youtubeUrl || '') || (data.imageUrl || '') !== (config.imageUrl || '')) {
+          throw new Error('O Supabase não confirmou o conteúdo enviado. A publicidade não foi publicada.');
+        }
+        const persisted = await loadPublicAd();
+        if (persisted.type !== config.type || (persisted.youtubeUrl || '') !== (config.youtubeUrl || '') || (persisted.imageUrl || '') !== (config.imageUrl || '')) {
+          throw new Error('A leitura de confirmação não encontrou a publicidade salva na nuvem.');
+        }
+        return persisted;
       }
       async function uploadPublicAdImage(file) {
         if (!ready || !client) throw new Error('Entre na conta administrativa do Supabase antes de enviar uma imagem.');
@@ -11798,8 +11802,8 @@ return {
         let imageUrl = zippeAdsDraft.imageUrl || '';
         if (zippeAdsDraft.type === 'image' && zippeAdsDraft.imageFile) imageUrl = await ZippeCloudSync.uploadPublicAdImage(zippeAdsDraft.imageFile);
         const config = { type: zippeAdsDraft.type, youtubeUrl: zippeAdsDraft.type === 'youtube' ? zippeAdsDraft.youtubeUrl : '', imageUrl: zippeAdsDraft.type === 'image' ? imageUrl : '' };
-        await ZippeCloudSync.publishPublicAd(config);
-        zippeAdsDraft = { ...config, imageData: '', imageFile: null };
+        const savedConfig = await ZippeCloudSync.publishPublicAd(config);
+        zippeAdsDraft = { ...savedConfig, imageData: '', imageFile: null };
         zippeAdsApplyToPassenger(); zippeAdsRenderPreview();
         if (feedback) feedback.textContent = 'Publicidade publicada! O anúncio está salvo na nuvem e será exibido para todos os passageiros.';
         alert('Publicidade publicada para todos os passageiros.');
