@@ -392,7 +392,7 @@
       <span class="text-[11px] font-bold rounded-full bg-blue-50 text-[#0066CC] border border-blue-100 px-3 py-1">Conferência de importações</span>
     </div>
             </div>
-            <div id="fleetCsvImportHistory" class="overflow-x-auto rounded-xl border border-blue-100">
+            <div id="fleetCsvImportHistory" class="max-h-[50vh] overflow-y-auto overflow-x-auto rounded-xl border border-blue-100" role="region" aria-label="Histórico de CSVs recebidos do robô. Use a rolagem para navegar pelos registros." tabindex="0">
               <p class="p-4 text-xs text-slate-400">Carregando histórico de importações…</p>
             </div>
           </section>
@@ -4783,7 +4783,7 @@
         })[ch]);
         container.innerHTML = `
           <table class="w-full min-w-[760px] text-left border-collapse">
-            <thead><tr class="bg-blue-50 text-[10px] uppercase tracking-wide text-[#002366]">
+            <thead class="sticky top-0 z-10"><tr class="bg-blue-50 text-[10px] uppercase tracking-wide text-[#002366]">
               <th class="px-3 py-2">Data</th><th class="px-3 py-2">Horário</th>
               <th class="px-3 py-2">Arquivo CSV</th><th class="px-3 py-2">Importação</th>
               <th class="px-3 py-2 text-right">Motoristas</th><th class="px-3 py-2 text-right">Valor bruto</th>
