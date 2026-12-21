@@ -1341,7 +1341,7 @@ async def load_driver_csv(page, file_path, period):
 
 
 async def load_passenger_csv(page, file_path):
-    """Carrega o CSV de passageiros na prévia, sem calcular ou creditar pontos."""
+    """Envia o CSV e solicita ao próprio painel que calcule e salve os pontos."""
     verify_original_file(file_path)
     await page.locator("#adminSubTabPassengerBonusBtn").click()
     await page.wait_for_timeout(500)
@@ -1358,9 +1358,21 @@ async def load_passenger_csv(page, file_path):
     preview_text = await page.locator("#paxRidesPreviewBadge").inner_text()
     log.info("CSV original de passageiros carregado; prévia do painel: %s.", preview_text)
 
-    # Apenas carregar o arquivo e validar a prévia. Não clicar em
-    # "Processar Relatório & Creditar Pontos": o robô não calcula nem credita pontos.
-    log.info("CSV de passageiros carregado na prévia: %s. Nenhum ponto foi processado pelo robô.", preview_text)
+    # O robô apenas aciona o botão. A identificação, o cálculo dos pontos
+    # e a gravação no Supabase continuam sendo feitos por processPassengerRidesReport()
+    # dentro do próprio painel.
+    await page.locator("button[onclick='processPassengerRidesReport()']").click()
+    await page.wait_for_function(
+        """() => {
+            const text = document.getElementById('toastContainer')?.innerText || '';
+            return /pontos creditados|Nenhuma corrida nova para pontuar|Nenhuma corrida elegível encontrada|corrida\\(s\\) finalizada\\(s\\) registrada|NÃO foi possível confirmar o salvamento na nuvem/i.test(text);
+        }""",
+        timeout=120000,
+    )
+    result_text = (await page.locator("#toastContainer").inner_text()).strip()
+    if "NÃO foi possível confirmar o salvamento na nuvem" in result_text:
+        raise RuntimeError(f"O painel calculou, mas informou falha ao salvar os pontos: {result_text}")
+    log.info("Painel processou o CSV de passageiros. Prévia: %s. Resultado: %s", preview_text, result_text)
 
 
 async def load_annual_csv(page, file_path):
