@@ -982,8 +982,17 @@ async def collect_svrbr_reports(
                 source_page, current_start, current_end,
                 passenger_file, "passengers_current",
             )
-            await download_annual_csv(source_page, annual_file)
-            log.info("AUTORRECUPERAÇÃO: coleta dos relatórios, incluindo Desempenho Anual (Sócios), concluída no ciclo %s.", cycle)
+            try:
+                await download_annual_csv(source_page, annual_file)
+            except Exception as annual_download_exc:
+                annual_message = str(annual_download_exc).splitlines()[0][:220] or annual_download_exc.__class__.__name__
+                progress_update(
+                    "annual_partners", "Desempenho Anual (Sócios)",
+                    PROGRESS_FILES.get("annual_partners", {}).get("percent", 0),
+                    "failed", "Falha isolada no download anual: " + annual_message,
+                )
+                log.exception("Falha isolada ao baixar o CSV anual; as etapas de motoristas e passageiros continuarão.")
+            log.info("AUTORRECUPERAÇÃO: coleta dos relatórios concluída no ciclo %s.", cycle)
             return
         except Exception as exc:
             last_error = exc
@@ -1403,21 +1412,28 @@ async def main():
                     100, "completed", "Relatório processado pelo painel; resultado confirmado",
                 )
 
-                set_overall_progress(97, "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV anual original ao painel")
-                try:
-                    await load_annual_csv(panel_page, annual_file)
+                if annual_file.exists() and PROGRESS_FILES.get("annual_partners", {}).get("status") != "failed":
+                    set_overall_progress(97, "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV anual original ao painel")
                     progress_update(
-                        "annual_partners", "Desempenho Anual (Sócios)",
-                        100, "completed", "CSV enviado; consolidação e gráficos confirmados pelo painel",
+                        "annual_partners", "Desempenho Anual (Sócios)", 70,
+                        "in_progress", "CSV original baixado; aguardando envio ao painel",
                     )
-                except Exception as annual_exc:
-                    annual_message = str(annual_exc).splitlines()[0][:220] or annual_exc.__class__.__name__
-                    progress_update(
-                        "annual_partners", "Desempenho Anual (Sócios)",
-                        PROGRESS_FILES.get("annual_partners", {}).get("percent", 0),
-                        "failed", "Falha isolada na etapa anual: " + annual_message,
-                    )
-                    log.exception("Falha isolada na importação anual; motoristas e passageiros já concluídos.")
+                    try:
+                        await load_annual_csv(panel_page, annual_file)
+                        progress_update(
+                            "annual_partners", "Desempenho Anual (Sócios)",
+                            100, "completed", "CSV enviado; consolidação e gráficos confirmados pelo painel",
+                        )
+                    except Exception as annual_exc:
+                        annual_message = str(annual_exc).splitlines()[0][:220] or annual_exc.__class__.__name__
+                        progress_update(
+                            "annual_partners", "Desempenho Anual (Sócios)",
+                            PROGRESS_FILES.get("annual_partners", {}).get("percent", 0),
+                            "failed", "Falha isolada no envio anual: " + annual_message,
+                        )
+                        log.exception("Falha isolada na importação anual; motoristas e passageiros já concluídos.")
+                else:
+                    log.warning("Etapa anual ignorada porque o download do CSV falhou; motoristas e passageiros permanecem concluídos.")
 
                 set_overall_progress(100, "Execução concluída", "Etapas de motoristas e passageiros confirmadas; etapa anual registrada")
                 log.info("Execução concluída com sucesso; todos os passos foram confirmados.")
