@@ -3330,6 +3330,16 @@
         if (error) throw error;
         return data === true;
       }
+      async function deletePassengerWithAdminPin(pin, passengerId) {
+        await ensureSession();
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.rpc('zippe_admin_delete_passenger', {
+          p_pin: String(pin || ''),
+          p_passenger_id: String(passengerId || '')
+        });
+        if (error) throw error;
+        return data === true;
+      }
       async function changeAdminPin(currentPin, newPin) {
         await ensureSession();
         if (!client) throw new Error('Biblioteca do Supabase não carregou.');
@@ -3410,7 +3420,7 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, saveNow, verifyAdminPin, changeAdminPin, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, verifyAdminPin, deletePassengerWithAdminPin, changeAdminPin, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -10625,10 +10635,32 @@ return {
         showToast('Prêmio removido.', 'info');
       }
 
-      function removeRegisteredPassenger(paxId) {
+      async function removeRegisteredPassenger(paxId) {
         const pax = passengerState.passengers.find((p) => p.id === paxId);
         if (!pax) return;
-        showToast(`O cadastro de "${pax.name}" é permanente e foi preservado, junto com seus pontos e histórico.`, 'info');
+        const confirmed = window.confirm(`ATENÇÃO: deseja excluir o cadastro de "${pax.name}"? Esta ação remove o passageiro da base ativa. O histórico geral de corridas processadas não será apagado.`);
+        if (!confirmed) return;
+        const pin = window.prompt('Digite o PIN administrativo de 4 dígitos para autorizar esta exclusão:');
+        if (pin === null) return;
+        if (!/^[0-9]{4}$/.test(String(pin).trim())) {
+          showToast('Informe exatamente 4 números.', 'error');
+          return;
+        }
+        try {
+          const deleted = await ZippeCloudSync.deletePassengerWithAdminPin(String(pin).trim(), paxId);
+          if (!deleted) {
+            showToast('PIN incorreto ou passageiro não encontrado. Nenhum dado foi excluído.', 'error');
+            return;
+          }
+          passengerState.passengers = passengerState.passengers.filter((item) => item.id !== paxId);
+          memoryPassengerState = passengerState;
+          renderPassengerAdminSection();
+          renderPassengerPublicView();
+          showToast(`Cadastro de "${pax.name}" excluído da base ativa.`, 'success');
+        } catch (error) {
+          console.error('Falha ao excluir passageiro:', error);
+          showToast(error?.message || 'Não foi possível concluir a exclusão.', 'error');
+        }
       }
 
       async function copyPassengerPortalLink() {
@@ -11261,11 +11293,11 @@ return {
                   <td class="py-3 px-4 text-right">
                     <button
                       type="button"
-                      disabled
-                      title="Cadastro permanente: pontos e histórico protegidos"
-                      class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 bg-slate-50 cursor-not-allowed"
+                      onclick="removeRegisteredPassenger('${String(p.id).replace(/'/g, '&#39;')}')"
+                      title="Excluir este passageiro mediante PIN administrativo de 4 dígitos"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-colors"
                     >
-                      Permanente
+                      Excluir com PIN
                     </button>
                   </td>
                 </tr>
