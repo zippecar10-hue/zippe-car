@@ -19,6 +19,7 @@ BASE_URL = "https://svrbr.xyz"
 LOGIN_URL = f"{BASE_URL}/admin/login.php"
 PASSENGER_URL = f"{BASE_URL}/admin/encerradas"
 DRIVER_URL = f"{BASE_URL}/admin/relatorio_viagens_v2.php"
+ANNUAL_URL = f"{BASE_URL}/admin/todas?dias=365&status=todas&pag=todos&desc=todos&tipo=todas"
 PANEL_URL = os.getenv("ZIPPE_PANEL_URL", "https://zippecar10-hue.github.io/zippe-car/")
 TZ = ZoneInfo("America/Sao_Paulo")
 DOWNLOAD_DIR = Path("tmp_reports")
@@ -179,6 +180,7 @@ def initialize_progress(run_base):
         progress_update("drivers_previous", "Motoristas — mês anterior (base)", 0, "queued", "Aguardando coleta")
     progress_update("drivers_current", "Motoristas — mês atual", 0, "queued", "Aguardando coleta")
     progress_update("passengers_current", "Passageiros — mês atual", 0, "queued", "Aguardando coleta")
+    progress_update("annual_partners", "Desempenho Anual (Sócios)", 0, "queued", "Aguardando coleta")
 
 
 
@@ -500,6 +502,30 @@ async def download_passenger_csv(page, start, end, target, progress_key="passeng
     await (await download_info.value).save_as(target)
     remember_downloaded_file(target)
     progress_update(progress_key, "Passageiros — mês atual", 100, "completed", f"CSV original baixado ({target.stat().st_size} bytes)")
+
+
+async def download_annual_csv(page, target):
+    """Baixa o CSV integral de 365 dias sem interpretar ou modificar seus dados."""
+    progress_update("annual_partners", "Desempenho Anual (Sócios)", 10, "in_progress", "Abrindo relatório anual no SVRBR")
+    await goto_with_retry(page, ANNUAL_URL, "relatório anual de corridas (Sócios)")
+    export_link = page.locator('a[href*="todas.php"][href*="exportar=csv"]').first
+    await export_link.wait_for(state="visible", timeout=30000)
+    href = await export_link.get_attribute("href")
+    if not href or "exportar=csv" not in href or "todas.php" not in href:
+        raise RuntimeError("O link de exportação do relatório anual não corresponde ao CSV esperado.")
+    progress_update("annual_partners", "Desempenho Anual (Sócios)", 55, "in_progress", "Relatório anual pronto; baixando CSV original")
+    async with page.expect_download(timeout=90000) as download_info:
+        await export_link.click()
+    await (await download_info.value).save_as(target)
+    remember_downloaded_file(target)
+    with target.open("r", encoding="utf-8-sig", newline="") as source:
+        header = source.readline().strip().casefold()
+    required_columns = ("data;", "hora;", "situa", "motorista", "passageiro", "km;")
+    if not all(column in header for column in required_columns):
+        raise RuntimeError("O CSV anual não apresenta o cabeçalho esperado. Envio cancelado.")
+    if target.stat().st_size < 100:
+        raise RuntimeError("O CSV anual baixado está vazio ou incompleto; envio cancelado.")
+    progress_update("annual_partners", "Desempenho Anual (Sócios)", 65, "in_progress", f"CSV anual original baixado e validado ({target.stat().st_size} bytes)")
 
 
 async def wait_for_driver_table_ready(page, timeout=60000):
@@ -887,7 +913,7 @@ def is_recoverable_network_error(exc):
 async def collect_svrbr_reports(
     playwright, proxy_host, proxy_port, run_base,
     previous_start, previous_end, current_start, current_end, passenger_file,
-    driver_current_file, driver_previous_file,
+    driver_current_file, driver_previous_file, annual_file,
 ):
     """Coleta CSVs com uma recuperação completa de navegador em falhas de rede."""
     proxy_server = f"http://{proxy_host}:{proxy_port}"
@@ -956,7 +982,17 @@ async def collect_svrbr_reports(
                 source_page, current_start, current_end,
                 passenger_file, "passengers_current",
             )
-            log.info("AUTORRECUPERAÇÃO: coleta do SVRBR concluída no ciclo %s.", cycle)
+            try:
+                await download_annual_csv(source_page, annual_file)
+            except Exception as annual_download_exc:
+                annual_message = str(annual_download_exc).splitlines()[0][:220] or annual_download_exc.__class__.__name__
+                progress_update(
+                    "annual_partners", "Desempenho Anual (Sócios)",
+                    PROGRESS_FILES.get("annual_partners", {}).get("percent", 0),
+                    "failed", "Falha isolada no download anual: " + annual_message,
+                )
+                log.exception("Falha isolada ao baixar o CSV anual; as etapas de motoristas e passageiros continuarão.")
+            log.info("AUTORRECUPERAÇÃO: coleta dos relatórios concluída no ciclo %s.", cycle)
             return
         except Exception as exc:
             last_error = exc
@@ -1102,7 +1138,7 @@ async def unlock_panel_admin(page):
         )
     await page.evaluate("() => { if (typeof switchView === 'function') switchView('admin'); }")
     await page.wait_for_timeout(1000)
-    if not await page.locator("#pdfFileInput").count() or not await page.locator("#paxRidesReportFileInput").count():
+    if not await page.locator("#pdfFileInput").count() or not await page.locator("#paxRidesReportFileInput").count() or not await page.locator("#annualCsvFileInput").count():
         raise RuntimeError("Não foi possível liberar o painel administrativo ou localizar os importadores.")
     log.info("Painel Zippê Car autenticado e desbloqueado.")
 
@@ -1254,6 +1290,38 @@ async def load_passenger_csv(page, file_path):
     log.info("Processamento do CSV de passageiros confirmado pelo painel: %s", result_text[:220])
 
 
+async def load_annual_csv(page, file_path):
+    """Entrega o CSV original à área anual; o painel interpreta e calcula tudo."""
+    verify_original_file(file_path)
+    await page.locator("#adminSubTabAnnualBtn").click()
+    await page.wait_for_function(
+        "() => !!document.getElementById('annualCsvFileInput') && !!document.getElementById('annualRawTextarea')",
+        timeout=30000,
+    )
+    await page.locator("#annualRawTextarea").fill("")
+    await page.locator("#toastContainer").evaluate("(el) => el.replaceChildren()")
+    await page.locator("#annualCsvFileInput").set_input_files(str(file_path))
+    await page.wait_for_function(
+        "() => (document.getElementById('annualRawTextarea')?.value || '').trim().length > 0",
+        timeout=90000,
+    )
+    set_overall_progress(PROGRESS_OVERALL["percent"], "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV original para o painel consolidar as estatísticas")
+    await click_text(page, [r"consolidar mês fechado.*atualizar gráfico"], "Consolidar Mês Fechado & Atualizar Gráfico")
+    await page.wait_for_function(
+        """() => {
+          const text = document.getElementById("toastContainer")?.textContent || "";
+          return /mês\(es\) fechado\(s\) consolidado/i.test(text)
+            || /nenhuma data ou mês válido/i.test(text)
+            || /erro/i.test(text);
+        }""",
+        timeout=90000,
+    )
+    result_text = (await page.locator("#toastContainer").inner_text()).strip()
+    if not re.search(r"mês\(es\) fechado\(s\) consolidado", result_text, re.I):
+        raise RuntimeError("O painel não confirmou a consolidação do Desempenho Anual (Sócios): " + result_text[:220])
+    log.info("Painel confirmou a atualização do Desempenho Anual (Sócios): %s", result_text[:220])
+
+
 async def main():
     required = (
         "ZIPCAR_USERNAME",
@@ -1272,6 +1340,7 @@ async def main():
 
     DOWNLOAD_DIR.mkdir(exist_ok=True)
     passenger_file = DOWNLOAD_DIR / "passageiros.csv"
+    annual_file = DOWNLOAD_DIR / "desempenho_anual_socios.csv"
     driver_current_file = DOWNLOAD_DIR / "motoristas_mes_atual.csv"
     driver_previous_file = DOWNLOAD_DIR / "motoristas_mes_anterior.csv"
 
@@ -1300,7 +1369,7 @@ async def main():
             await collect_svrbr_reports(
                 playwright, proxy_host, proxy_port, run_base,
                 previous_start, previous_end, current_start, current_end, passenger_file,
-                driver_current_file, driver_previous_file,
+                driver_current_file, driver_previous_file, annual_file,
             )
 
             set_overall_progress(82, "Validando relatórios", "CSVs coletados; painel autenticado e pronto")
@@ -1313,6 +1382,7 @@ async def main():
                     ("drivers_previous", "Motoristas — mês anterior (base)"),
                     ("drivers_current", "Motoristas — mês atual"),
                     ("passengers_current", "Passageiros — mês atual"),
+                    ("annual_partners", "Desempenho Anual (Sócios)"),
                 ):
                     if key in PROGRESS_FILES:
                         progress_update(key, label, 100, "completed", "CSV original validado; DRY_RUN não altera o painel")
@@ -1342,7 +1412,30 @@ async def main():
                     100, "completed", "Relatório processado pelo painel; resultado confirmado",
                 )
 
-                set_overall_progress(100, "Execução concluída", "Importações confirmadas pelo painel")
+                if annual_file.exists() and PROGRESS_FILES.get("annual_partners", {}).get("status") != "failed":
+                    set_overall_progress(97, "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV anual original ao painel")
+                    progress_update(
+                        "annual_partners", "Desempenho Anual (Sócios)", 70,
+                        "in_progress", "CSV original baixado; aguardando envio ao painel",
+                    )
+                    try:
+                        await load_annual_csv(panel_page, annual_file)
+                        progress_update(
+                            "annual_partners", "Desempenho Anual (Sócios)",
+                            100, "completed", "CSV enviado; consolidação e gráficos confirmados pelo painel",
+                        )
+                    except Exception as annual_exc:
+                        annual_message = str(annual_exc).splitlines()[0][:220] or annual_exc.__class__.__name__
+                        progress_update(
+                            "annual_partners", "Desempenho Anual (Sócios)",
+                            PROGRESS_FILES.get("annual_partners", {}).get("percent", 0),
+                            "failed", "Falha isolada no envio anual: " + annual_message,
+                        )
+                        log.exception("Falha isolada na importação anual; motoristas e passageiros já concluídos.")
+                else:
+                    log.warning("Etapa anual ignorada porque o download do CSV falhou; motoristas e passageiros permanecem concluídos.")
+
+                set_overall_progress(100, "Execução concluída", "Etapas de motoristas e passageiros confirmadas; etapa anual registrada")
                 log.info("Execução concluída com sucesso; todos os passos foram confirmados.")
     except Exception as exc:
         error_summary = str(exc).splitlines()[0][:180] or exc.__class__.__name__
