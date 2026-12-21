@@ -1,10 +1,10 @@
 {
   "run_id": "50911005911",
-  "updated_at": "2026-12-21T19:11:26.482099-03:00",
+  "updated_at": "2026-12-21T19:11:27.974596-03:00",
   "overall": {
     "percent": 94,
-    "stage": "Coleta dos relatórios",
-    "message": "Falha: O painel calculou, mas informou falha ao salvar os pontos: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to statement ti"
+    "stage": "Execução com falha",
+    "message": "O painel calculou, mas informou falha ao salvar os pontos: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to statement ti"
   },
   "files": [
     {
