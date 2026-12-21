@@ -97,6 +97,21 @@
       body.partner-finance-print #partnerFinancialReport { position: absolute; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; }
       body.partner-finance-print #partnerFinancialReport button { display: none !important; }
     }
+
+    /* Destaque pulsante azul para os horários de alta demanda */
+    @keyframes zippeDemandPulse {
+      0%, 100% { background-color: #eff6ff; border-color: #93c5fd; box-shadow: 0 0 0 0 rgba(0, 102, 204, .18); }
+      50% { background-color: #bfdbfe; border-color: #0066CC; box-shadow: 0 0 18px 5px rgba(0, 102, 204, .32); }
+    }
+    @keyframes zippeDemandPulseStrong {
+      0%, 100% { background-color: #dbeafe; border-color: #60a5fa; box-shadow: 0 0 8px 2px rgba(0, 102, 204, .28); }
+      50% { background-color: #93c5fd; border-color: #0052a3; box-shadow: 0 0 24px 8px rgba(0, 102, 204, .48); }
+    }
+    .zippe-demand-pulse { animation: zippeDemandPulse 2.4s ease-in-out infinite; border-width: 2px !important; }
+    .zippe-demand-pulse.zippe-demand-current { animation: zippeDemandPulseStrong 1.7s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .zippe-demand-pulse, .zippe-demand-pulse.zippe-demand-current { animation: none; background: #bfdbfe; border-color: #0066CC; box-shadow: 0 0 0 3px rgba(0, 102, 204, .18); }
+    }
   </style>
   <script>
     (function () {
@@ -8414,6 +8429,16 @@
         renderDemandSlotsAdmin();
       }
 
+      function isDemandSlotCurrent(slot) {
+        const match = String(slot?.hours || '').match(/(\d{1,2}):(\d{2})\s*(?:às|as|a|-|–)\s*(\d{1,2}):(\d{2})/i);
+        if (!match) return false;
+        const now = new Date();
+        const current = now.getHours() * 60 + now.getMinutes();
+        const start = Number(match[1]) * 60 + Number(match[2]);
+        const end = Number(match[3]) * 60 + Number(match[4]);
+        return end >= start ? current >= start && current < end : current >= start || current < end;
+      }
+
       function renderDriverDemandNotification() {
         const card = getElementSafe('drvDemandAlertCard');
         const list = getElementSafe('drvDemandSlotsList');
@@ -8428,7 +8453,7 @@
         list.innerHTML = activeSlots
           .map(
             (slot) => `
-            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5">
+            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5 zippe-demand-pulse ${isDemandSlotCurrent(slot) ? 'zippe-demand-current' : ''}" ${isDemandSlotCurrent(slot) ? 'aria-current="time"' : ''}>
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black text-[#002366]">${slot.title}</span>
                 ${
