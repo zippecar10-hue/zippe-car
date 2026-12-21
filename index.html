@@ -11830,13 +11830,29 @@ return {
         if (feedback && ZippeCloudSync.ready) feedback.textContent = 'Não foi possível carregar a publicidade compartilhada. Verifique a conexão.';
       }
     }
+    let zippeAdsSoundEnabled = false;
+    function zippeAdsToggleSound() {
+      const frame = getElementSafe('zippePassengerAdVideo');
+      const button = getElementSafe('zippePassengerAdSoundButton');
+      if (!frame || !frame.contentWindow) return;
+      zippeAdsSoundEnabled = !zippeAdsSoundEnabled;
+      frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: zippeAdsSoundEnabled ? 'unMute' : 'mute', args: [] }), '*');
+      if (button) {
+        button.textContent = zippeAdsSoundEnabled ? '🔇 Desativar som' : '🔊 Ativar som';
+        button.setAttribute('aria-pressed', String(zippeAdsSoundEnabled));
+      }
+    }
     function zippeAdsApplyToPassenger() {
       const slot = getElementSafe('passengerAdvertisementSlot'); if (!slot) return;
       if (zippeAdsDraft.type === 'off') { slot.classList.add('hidden'); slot.innerHTML = ''; return; }
       if (zippeAdsDraft.type === 'image' && (zippeAdsDraft.imageData || zippeAdsDraft.imageUrl)) slot.innerHTML = '<img src="' + (zippeAdsDraft.imageData || zippeAdsDraft.imageUrl) + '" alt="Publicidade Zippê Car" class="block w-full max-h-96 object-contain bg-white">';
       else if (zippeAdsDraft.type === 'youtube') {
         const embed = zippeAdsYouTubeEmbed(zippeAdsDraft.youtubeUrl);
-        slot.innerHTML = embed ? '<div class="aspect-video bg-black"><iframe class="w-full h-full" src="' + embed + '" title="Publicidade Zippê Car" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>' : '';
+        zippeAdsSoundEnabled = false;
+        const autoplayEmbed = embed ? embed + '?autoplay=1&mute=1&playsinline=1&controls=1&enablejsapi=1&rel=0' : '';
+        slot.innerHTML = autoplayEmbed
+          ? '<div class="bg-black"><div class="aspect-video"><iframe id="zippePassengerAdVideo" class="w-full h-full" src="' + autoplayEmbed + '" title="Publicidade Zippê Car" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div><div class="flex items-center justify-between gap-3 bg-[#002366] px-3 py-2"><span class="text-xs font-semibold text-white">O vídeo começa sem som.</span><button id="zippePassengerAdSoundButton" type="button" onclick="zippeAdsToggleSound()" aria-pressed="false" class="shrink-0 rounded-lg bg-white px-3 py-2 text-xs font-extrabold text-[#002366]">🔊 Ativar som</button></div></div>'
+          : '';
       }
       slot.classList.toggle('hidden', !slot.innerHTML);
     }
@@ -11846,6 +11862,7 @@ return {
     window.zippeAdsPublish = zippeAdsPublish;
     window.zippeAdsLoadCloud = zippeAdsLoadCloud;
     window.zippeAdsApplyToPassenger = zippeAdsApplyToPassenger;
+    window.zippeAdsToggleSound = zippeAdsToggleSound;
 
     // =====================================================================
     // 7. ORQUESTRADOR DE NAVEGAÇÃO ENTRE VISÕES E SUB-ABAS
