@@ -3305,22 +3305,12 @@
         if (!ready || applyingRemote || !client) {
           throw new Error('Painel ainda não está conectado à nuvem; importação não confirmada.');
         }
+        // Confirma pelo retorno da própria gravação. Evita reler o estado inteiro,
+        // consulta que estava causando statement timeout em bases grandes.
         clearTimeout(timers.get(moduleName));
         pending.delete(moduleName);
-        const saved = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: value });
-        if (saved.error) throw saved.error;
-        const loaded = await client.rpc('zippe_admin_load_state', { p_module: moduleName });
-        if (loaded.error) throw loaded.error;
-        const canonical = (item) => {
-          if (Array.isArray(item)) return item.map(canonical);
-          if (item && typeof item === 'object') {
-            return Object.fromEntries(Object.keys(item).sort().map((key) => [key, canonical(item[key])]));
-          }
-          return item;
-        };
-        if (JSON.stringify(canonical(loaded.data)) !== JSON.stringify(canonical(value))) {
-          throw new Error('A nuvem não confirmou a gravação integral dos dados importados.');
-        }
+        const { error } = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: value });
+        if (error) throw error;
         return true;
       }
       async function verifyAdminPin(pin) {
