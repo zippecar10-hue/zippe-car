@@ -1,10 +1,10 @@
 {
   "run_id": "50911005911",
-  "updated_at": "2026-12-21T19:11:11.834680-03:00",
+  "updated_at": "2026-12-21T19:11:26.482099-03:00",
   "overall": {
     "percent": 94,
-    "stage": "Enviando passageiros",
-    "message": "Carregando o CSV original na prévia da área de passageiros"
+    "stage": "Coleta dos relatórios",
+    "message": "Falha: O painel calculou, mas informou falha ao salvar os pontos: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to statement ti"
   },
   "files": [
     {
@@ -25,8 +25,8 @@
       "key": "annual_partners",
       "label": "Desempenho Anual (Sócios)",
       "percent": 65,
-      "status": "in_progress",
-      "message": "CSV anual original baixado e validado (3636622 bytes)"
+      "status": "failed",
+      "message": "Falha: O painel calculou, mas informou falha ao salvar os pontos: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to statement ti"
     }
   ]
 }
