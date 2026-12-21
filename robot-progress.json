@@ -1,32 +1,10 @@
 {
-  "run_id": "50908305656",
-  "updated_at": "2026-12-21T18:56:38.269998-03:00",
+  "run_id": "50908802388",
+  "updated_at": "2026-12-21T18:57:57.209694-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Conectando ao SVRBR",
-    "message": "Testando conexão com proxy GTI — tentativa 2/12"
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
-    }
-  ]
+  "files": []
 }
