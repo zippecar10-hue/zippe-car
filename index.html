@@ -12804,6 +12804,7 @@ return {
         }
         if (tabPassenger) tabPassenger.className = activeTabClass;
         ZippePassengerLoyaltyModule.renderPassengerPublicView();
+        try { zippeAdsLoadSavedLocalPreview(); zippeAdsApplyToPassenger(); } catch (_) {}
       } else if (viewName === 'robot') {
         if (robotView) {
           robotView.classList.remove('hidden');
