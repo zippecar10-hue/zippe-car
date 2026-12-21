@@ -1291,7 +1291,7 @@ async def panel_has_previous_base_for_current_month(page, current_period_start):
 
 
 async def load_driver_csv(page, file_path, period):
-    """Importa o CSV original no fluxo próprio do painel e aguarda confirmação na nuvem."""
+    """Carrega o CSV de motoristas na prévia do painel, sem executar importação."""
     verify_original_file(file_path)
     await page.locator("#accumulateImportCheckbox").uncheck()
     await page.locator("#rawPdfTextarea").fill("")
@@ -1314,12 +1314,12 @@ async def load_driver_csv(page, file_path, period):
         )
 
     if period == "previous":
-        stage = "Salvando base mensal"
+        stage = "Enviando arquivo da base mensal"
         button_pattern = r"1º salvar como mês anterior"
         description = "Salvar como Mês Anterior (Base)"
         expected_label = "Mês Anterior (Base):"
     elif period == "current":
-        stage = "Importando mês atual"
+        stage = "Enviando arquivo do mês atual"
         button_pattern = r"2º importar como mês atual"
         description = "Importar como Mês Atual (Calcular Repasse)"
         expected_label = "Mês Atual (Cálculo de Repasse):"
@@ -1341,7 +1341,7 @@ async def load_driver_csv(page, file_path, period):
 
 
 async def load_passenger_csv(page, file_path):
-    """Importa o CSV original de corridas na área de passageiros e aguarda o resultado."""
+    """Carrega o CSV de passageiros na prévia, sem calcular ou creditar pontos."""
     verify_original_file(file_path)
     await page.locator("#adminSubTabPassengerBonusBtn").click()
     await page.wait_for_timeout(500)
@@ -1364,7 +1364,7 @@ async def load_passenger_csv(page, file_path):
 
 
 async def load_annual_csv(page, file_path):
-    """Entrega o CSV original à área anual; o painel interpreta e calcula tudo."""
+    """Carrega o CSV anual na prévia, sem executar consolidação."""
     verify_original_file(file_path)
     await page.locator("#adminSubTabAnnualBtn").click()
     await page.wait_for_function(
@@ -1449,31 +1449,31 @@ async def main():
                 set_overall_progress(100, "Teste concluído", "CSVs originais coletados e validados; painel não alterado")
             else:
                 if run_base:
-                    set_overall_progress(83, "Enviando base mensal", "Importando o CSV original do mês anterior")
+                    set_overall_progress(83, "Enviando arquivo da base mensal", "Carregando o CSV original do mês anterior na prévia")
                     await load_driver_csv(panel_page, driver_previous_file, "previous")
                     progress_update(
                         "drivers_previous", "Motoristas — mês anterior (base)",
-                        100, "completed", "Base anterior salva e confirmada na nuvem",
+                        100, "completed", "CSV da base anterior carregado na prévia do painel",
                     )
                 else:
                     log.info("Base do mês anterior já existe; não será sobrescrita nesta execução.")
 
-                set_overall_progress(88, "Importando motoristas", "Importando o CSV original do mês atual")
+                set_overall_progress(88, "Enviando motoristas", "Carregando o CSV original do mês atual na prévia")
                 await load_driver_csv(panel_page, driver_current_file, "current")
                 progress_update(
                     "drivers_current", "Motoristas — mês atual",
-                    100, "completed", "Importação do mês atual confirmada na nuvem",
+                    100, "completed", "CSV do mês atual carregado na prévia do painel",
                 )
 
-                set_overall_progress(94, "Processando passageiros", "Enviando o CSV original de corridas à área de passageiros")
+                set_overall_progress(94, "Enviando passageiros", "Carregando o CSV original na prévia da área de passageiros")
                 await load_passenger_csv(panel_page, passenger_file)
                 progress_update(
                     "passengers_current", "Passageiros — mês atual",
-                    100, "completed", "Relatório processado pelo painel; resultado confirmado",
+                    100, "completed", "CSV carregado na prévia; processamento não executado pelo robô",
                 )
 
                 if annual_file.exists() and PROGRESS_FILES.get("annual_partners", {}).get("status") != "failed":
-                    set_overall_progress(97, "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV anual original ao painel")
+                    set_overall_progress(97, "Enviando Desempenho Anual (Sócios)", "Carregando o CSV anual original na prévia")
                     progress_update(
                         "annual_partners", "Desempenho Anual (Sócios)", 70,
                         "in_progress", "CSV original baixado; aguardando envio ao painel",
@@ -1482,7 +1482,7 @@ async def main():
                         await load_annual_csv(panel_page, annual_file)
                         progress_update(
                             "annual_partners", "Desempenho Anual (Sócios)",
-                            100, "completed", "CSV enviado; consolidação e gráficos confirmados pelo painel",
+                            100, "completed", "CSV carregado na prévia; consolidação não executada pelo robô",
                         )
                     except Exception as annual_exc:
                         annual_message = str(annual_exc).splitlines()[0][:220] or annual_exc.__class__.__name__
@@ -1495,8 +1495,8 @@ async def main():
                 else:
                     log.warning("Etapa anual ignorada porque o download do CSV falhou; motoristas e passageiros permanecem concluídos.")
 
-                set_overall_progress(100, "Execução concluída", "Etapas de motoristas e passageiros confirmadas; etapa anual registrada")
-                log.info("Execução concluída com sucesso; todos os passos foram confirmados.")
+                set_overall_progress(100, "Arquivos enviados", "CSVs carregados nas prévias; nenhum cálculo ou crédito executado")
+                log.info("Execução concluída: arquivos carregados nas prévias do painel; nenhum processamento executado.")
     except Exception as exc:
         error_summary = str(exc).splitlines()[0][:180] or exc.__class__.__name__
         for item in list(PROGRESS_FILES.values()):
