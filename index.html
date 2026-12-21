@@ -8728,6 +8728,37 @@ return {
         memoryPassengerState = passengerState;
       }
 
+      function mergeRemotePassengerIntoState(remotePassenger, settings = {}) {
+        if (!remotePassenger || typeof remotePassenger !== 'object') {
+          throw new Error('Cadastro do passageiro inválido retornado pela nuvem.');
+        }
+
+        const current = passengerState && typeof passengerState === 'object'
+          ? passengerState
+          : createDefaultPassengerState();
+        const passengers = Array.isArray(current.passengers) ? [...current.passengers] : [];
+        const remotePhone = normalizePhoneDigits(remotePassenger.phone);
+        const matchIndex = passengers.findIndex((item) =>
+          String(item?.id || '') === String(remotePassenger.id || '') ||
+          (remotePassenger.token && String(item?.token || '').toUpperCase() === String(remotePassenger.token).toUpperCase()) ||
+          (remotePhone.length >= 8 && normalizePhoneDigits(item?.phone) === remotePhone)
+        );
+
+        if (matchIndex >= 0) {
+          passengers[matchIndex] = { ...passengers[matchIndex], ...remotePassenger };
+        } else {
+          passengers.unshift(remotePassenger);
+        }
+
+        hydrateRemoteState({
+          ...current,
+          ...settings,
+          passengers,
+          rewards: Array.isArray(settings.rewards) ? settings.rewards : current.rewards,
+          redemptionRequests: Array.isArray(current.redemptionRequests) ? current.redemptionRequests : []
+        });
+      }
+
       function getPassengerPointValidityDays(stateObj = passengerState) {
         const n = Number(stateObj?.pointValidityDays || 30);
         return [30, 60, 90].includes(n) ? n : 30;
@@ -10705,15 +10736,7 @@ return {
         try {
           const remote = await ZippeCloudSync.registerPassenger(name, phoneRaw);
           if (!remote || !remote.passenger) throw new Error('O Supabase não confirmou o cadastro. Tente novamente.');
-          const defaults = createDefaultPassengerState();
-          const settings = remote.settings || {};
-          hydrateRemoteState({
-            ...defaults,
-            ...settings,
-            passengers: [remote.passenger],
-            rewards: Array.isArray(settings.rewards) ? settings.rewards : defaults.rewards,
-            redemptionRequests: []
-          });
+          mergeRemotePassengerIntoState(remote.passenger, remote.settings || {});
           activePassengerToken = remote.passenger.token;
           setValueSafe('paxRegNameInput', '');
           setValueSafe('paxRegPhoneInput', '');
@@ -10745,9 +10768,7 @@ return {
         try {
           const remote = await ZippeCloudSync.lookupPassenger(query);
           if (remote && remote.passenger) {
-            const current = passengerState;
-            const settings = remote.settings || {};
-            hydrateRemoteState({ ...current, ...settings, passengers: [remote.passenger] });
+            mergeRemotePassengerIntoState(remote.passenger, remote.settings || {});
             activePassengerToken = remote.passenger.token;
             if (errBox) errBox.classList.add('hidden');
             renderPassengerPublicView();
