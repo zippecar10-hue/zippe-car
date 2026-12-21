@@ -1,10 +1,10 @@
 {
   "run_id": "50823069500",
-  "updated_at": "2026-12-21T11:33:42.515884-03:00",
+  "updated_at": "2026-12-21T11:33:44.046862-03:00",
   "overall": {
-    "percent": 48,
+    "percent": 51,
     "stage": "Coleta dos relatórios",
-    "message": "CSV original baixado (300276 bytes)"
+    "message": "Abrindo relatório anual no SVRBR"
   },
   "files": [
     {
@@ -24,9 +24,9 @@
     {
       "key": "annual_partners",
       "label": "Desempenho Anual (Sócios)",
-      "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "percent": 10,
+      "status": "in_progress",
+      "message": "Abrindo relatório anual no SVRBR"
     }
   ]
 }
