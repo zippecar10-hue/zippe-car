@@ -1,10 +1,10 @@
 {
-  "run_id": "50906174487",
-  "updated_at": "2026-12-21T18:44:55.108670-03:00",
+  "run_id": "50908305656",
+  "updated_at": "2026-12-21T18:55:42.751576-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Execução com falha",
-    "message": "Page.wait_for_function: Timeout 60000ms exceeded."
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
   "files": []
 }
