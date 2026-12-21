@@ -1,10 +1,10 @@
 {
   "run_id": "50908802388",
-  "updated_at": "2026-12-21T19:00:46.137318-03:00",
+  "updated_at": "2026-12-21T19:00:48.082561-03:00",
   "overall": {
     "percent": 94,
-    "stage": "Coleta dos relatórios",
-    "message": "Falha: Page.wait_for_function: Timeout 60000ms exceeded."
+    "stage": "Execução com falha",
+    "message": "Page.wait_for_function: Timeout 60000ms exceeded."
   },
   "files": [
     {
