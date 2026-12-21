@@ -1213,10 +1213,11 @@
               </button>
               <button
                 type="button"
-                onclick="clearPassengerSimulationHistory()"
-                class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer"
+                disabled
+                title="Limpeza geral desativada para proteger os dados permanentes dos passageiros"
+                class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed"
               >
-                Apagar Histórico de Passageiros
+                Dados de Passageiros Protegidos
               </button>
             </div>
           </div>
@@ -8880,30 +8881,8 @@ return {
       }
 
       function clearPassengerSimulationHistory() {
-        const confirmed = window.confirm(
-          'Deseja apagar os passageiros cadastrados, saldos e históricos de pontos, solicitações de resgate e IDs de corridas já pontuadas?\n\nAs regras, campanhas, prêmios cadastrados e a contagem independente dos motoristas serão preservados.'
-        );
-        if (!confirmed) return false;
-
-        passengerState.passengers = [];
-        passengerState.redemptionRequests = [];
-        passengerState.processedRideIds = [];
-        savePassengerState();
-
-        const ridesTextarea = getElementSafe('paxRidesRawTextarea');
-        if (ridesTextarea) ridesTextarea.value = '';
-        const clientsTextarea = getElementSafe('paxClientsRawTextarea');
-        if (clientsTextarea) clientsTextarea.value = '';
-        const ridesFileStatus = getElementSafe('paxRidesFileStatus');
-        if (ridesFileStatus) ridesFileStatus.textContent = 'Nenhum arquivo selecionado.';
-        const clientsFileStatus = getElementSafe('paxClientsFileStatus');
-        if (clientsFileStatus) clientsFileStatus.textContent = 'Nenhum arquivo selecionado.';
-
-        renderPassengerRidesPreview();
-        renderPassengerAdminSection();
-        renderPassengerPublicView();
-        showToast('Histórico dos passageiros apagado. Regras e prêmios foram preservados.');
-        return true;
+        showToast('A limpeza geral está desativada para proteger permanentemente cadastros, saldos, históricos, resgates e corridas pontuadas.', 'info');
+        return false;
       }
 
       function savePassengerState(target = passengerState) {
@@ -10638,14 +10617,7 @@ return {
       function removeRegisteredPassenger(paxId) {
         const pax = passengerState.passengers.find((p) => p.id === paxId);
         if (!pax) return;
-        passengerState.passengers = passengerState.passengers.filter((p) => p.id !== paxId);
-        if (activePassengerToken === pax.token) {
-          activePassengerToken = null;
-        }
-        savePassengerState();
-        renderPassengerAdminSection();
-        renderPassengerPublicView();
-        showToast(`Passageiro "${pax.name}" removido do clube.`, 'info');
+        showToast(`O cadastro de "${pax.name}" é permanente e foi preservado, junto com seus pontos e histórico.`, 'info');
       }
 
       async function copyPassengerPortalLink() {
@@ -11278,10 +11250,11 @@ return {
                   <td class="py-3 px-4 text-right">
                     <button
                       type="button"
-                      onclick="removeRegisteredPassenger('${p.id}')"
-                      class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      disabled
+                      title="Cadastro permanente: pontos e histórico protegidos"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 bg-slate-50 cursor-not-allowed"
                     >
-                      Remover
+                      Permanente
                     </button>
                   </td>
                 </tr>
