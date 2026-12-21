@@ -1354,9 +1354,9 @@ async def load_passenger_csv(page, file_path):
     await page.wait_for_function(
         """() => {
           const text = document.getElementById("toastContainer")?.textContent || "";
-          return /corrida\\(s\\) processada\\(s\\)/i.test(text)
+          return (/corrida\\(s\\) processada\\(s\\)/i.test(text) && /dados confirmados na nuvem/i.test(text))
             || /nenhuma corrida nova para pontuar/i.test(text)
-            || /corrida\\(s\\) finalizada\(s\) registrada\\(s\\)/i.test(text)
+            || /corrida\\(s\\) finalizada\\(s\\) registrada\\(s\\)/i.test(text)
             || /nenhuma linha de corrida válida encontrada/i.test(text)
             || /nenhuma corrida elegível encontrada/i.test(text);
         }""",
@@ -1372,7 +1372,9 @@ async def load_passenger_csv(page, file_path):
             "O painel não encontrou corridas elegíveis no CSV de passageiros: "
             + result_text[:220]
         )
-    log.info("Processamento do CSV de passageiros confirmado pelo painel: %s", result_text[:220])
+    if re.search(r"corrida\\(s\\) processada\\(s\\)", result_text, re.I) and not re.search(r"dados confirmados na nuvem", result_text, re.I):
+        raise RuntimeError("O painel calculou os pontos, mas não confirmou a gravação do saldo na nuvem.")
+    log.info("Processamento do CSV de passageiros confirmado pelo painel e pela nuvem: %s", result_text[:220])
 
 
 async def load_annual_csv(page, file_path):
