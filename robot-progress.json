@@ -1,10 +1,10 @@
 {
   "run_id": "50891811673",
-  "updated_at": "2026-12-21T17:33:05.277104-03:00",
+  "updated_at": "2026-12-21T17:33:06.786851-03:00",
   "overall": {
     "percent": 94,
-    "stage": "Coleta dos relatórios",
-    "message": "Falha: O painel não encontrou corridas elegíveis no CSV de passageiros: Nenhuma corrida elegível encontrada. Confira se o relatório contém corridas finalizadas e nomes de motoristas cadas"
+    "stage": "Execução com falha",
+    "message": "O painel não encontrou corridas elegíveis no CSV de passageiros: Nenhuma corrida elegível encontrada. Confira se o relatório contém corridas finalizadas e nomes de motoristas cadas"
   },
   "files": [
     {
