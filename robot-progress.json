@@ -1,10 +1,10 @@
 {
   "run_id": "50939729858",
-  "updated_at": "2026-12-21T21:58:15.611536-03:00",
+  "updated_at": "2026-12-21T21:58:16.882510-03:00",
   "overall": {
-    "percent": 88,
-    "stage": "Coleta dos relatórios",
-    "message": "Importação do mês atual confirmada na nuvem"
+    "percent": 94,
+    "stage": "Processando passageiros",
+    "message": "Enviando o CSV original de corridas à área de passageiros"
   },
   "files": [
     {
