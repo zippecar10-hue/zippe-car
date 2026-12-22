@@ -10327,8 +10327,15 @@ return {
         if (typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
           ZippeDriverBonusModule.renderBonusAdminSection();
         }
-        if (creditedRides > 0) showToast(`${creditedRides} corrida(s) processada(s), ${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +${totalPointsAdded} pontos creditados!`);
-        else showToast(`Relatório registrado: nenhuma nova corrida de passageiro recebeu pontos. ${driverRidesAdded} corrida(s) registrada(s) para os motoristas.`, 'info');
+        if (creditedRides > 0) {
+          showToast(`${creditedRides} corrida(s) processada(s), ${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +${totalPointsAdded} pontos creditados!`);
+        } else if (duplicateRides > 0) {
+          showToast(`Nenhuma corrida nova para pontuar (${duplicateRides} ID(s) já haviam sido processados anteriormente).`, 'info');
+        } else if (driverRidesAdded > 0) {
+          showToast(`${driverRidesAdded} corrida(s) finalizada(s) registrada(s) para a bonificação dos motoristas. Nenhum ponto de passageiro foi creditado.`);
+        } else {
+          showToast('Nenhuma corrida elegível encontrada. Confira se o relatório contém corridas finalizadas e nomes de motoristas cadastrados na frota.', 'error');
+        }
       }
 
       function updatePassengerProgramRules() {
