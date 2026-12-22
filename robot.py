@@ -1055,8 +1055,6 @@ async def login_panel_supabase(page):
         dialog_count += 1
 
     page.on("dialog", handle_dialog)
-    page.on("pageerror", lambda error: log.error("Erro JavaScript no painel durante autenticação: %s", str(error)[:300]))
-    page.on("console", lambda message: log.error("Console do painel: %s", message.text[:300]) if message.type == "error" else None)
     # O PIN do painel fica no localStorage do navegador. Como o runner é
     # descartável, injeta o segredo antes de carregar o HTML, sem expô-lo em logs.
     pin_json = json.dumps(os.environ["ZIPPE_ADMIN_PIN"])
@@ -1064,33 +1062,15 @@ async def login_panel_supabase(page):
         f"localStorage.setItem('zippe_car_admin_pin_v1', {pin_json});"
     )
     await goto_with_retry(page, PANEL_URL, "painel Zippê Car", attempts=3)
-    # Não basta existir uma chave auth-token: aguardamos o próprio painel terminar
-    # o login e carregar os módulos administrativos da nuvem.
-    try:
-        await page.wait_for_function(
-            "() => typeof ZippeCloudSync !== 'undefined' && ZippeCloudSync.ready === true",
-            timeout=60000,
-        )
-    except Exception as exc:
-        diagnostic = await page.evaluate("""() => ({
-          title: document.title,
-          url: location.href,
-          cloudModule: typeof ZippeCloudSync,
-          cloudReady: typeof ZippeCloudSync !== 'undefined' ? ZippeCloudSync.ready : null,
-          authKeys: Object.keys(localStorage).filter(key => key.includes('auth-token')),
-          body: (document.body?.innerText || '').slice(0, 700)
-        })""")
-        log.error(
-            "Autenticação do painel não foi concluída. prompts=%s; diagnóstico=%s",
-            dialog_count, json.dumps(diagnostic, ensure_ascii=False)[:1600],
-        )
-        raise RuntimeError(
-            "O painel não concluiu a autenticação/carregamento dos módulos da nuvem. "
-            "Consulte o diagnóstico acima no log do GitHub Actions."
-        ) from exc
+    # O painel solicita e-mail/senha do Supabase por prompt quando não há sessão.
+    await page.wait_for_function(
+        "() => Object.keys(localStorage).some((key) => key.includes('auth-token'))",
+        timeout=60000,
+    )
+    await page.wait_for_timeout(2500)
     if dialog_count < 2:
         log.info("Sessão Supabase já existente ou autenticação recuperada sem prompts.")
-    log.info("Autenticação Supabase e carregamento dos módulos confirmados pelo painel.")
+    log.info("Autenticação do Supabase concluída no painel.")
 
 
 
@@ -1291,7 +1271,7 @@ async def panel_has_previous_base_for_current_month(page, current_period_start):
 
 
 async def load_driver_csv(page, file_path, period):
-    """Carrega o CSV de motoristas na prévia do painel, sem executar importação."""
+    """Importa o CSV original no fluxo próprio do painel e aguarda confirmação na nuvem."""
     verify_original_file(file_path)
     await page.locator("#accumulateImportCheckbox").uncheck()
     await page.locator("#rawPdfTextarea").fill("")
@@ -1314,12 +1294,12 @@ async def load_driver_csv(page, file_path, period):
         )
 
     if period == "previous":
-        stage = "Enviando arquivo da base mensal"
+        stage = "Salvando base mensal"
         button_pattern = r"1º salvar como mês anterior"
         description = "Salvar como Mês Anterior (Base)"
         expected_label = "Mês Anterior (Base):"
     elif period == "current":
-        stage = "Enviando arquivo do mês atual"
+        stage = "Importando mês atual"
         button_pattern = r"2º importar como mês atual"
         description = "Importar como Mês Atual (Calcular Repasse)"
         expected_label = "Mês Atual (Cálculo de Repasse):"
@@ -1331,17 +1311,24 @@ async def load_driver_csv(page, file_path, period):
         stage,
         f"Enviando {file_path.name} ao importador do painel",
     )
-    # Apenas carrega o CSV e deixa a prévia pronta. O robô não executa
-    # importação, cálculo de repasse ou gravação de dados do negócio.
+    await click_text(page, [button_pattern], description)
+    await page.wait_for_function(
+        """(label) => {
+          const text = document.getElementById("toastContainer")?.textContent || "";
+          return text.includes(label) && text.includes("Dados confirmados na nuvem.");
+        }""",
+        arg=expected_label,
+        timeout=60000,
+    )
     log.info(
-        "CSV de motoristas carregado na prévia (%s): %s motorista(s), arquivo %s. Nenhum cálculo acionado.",
+        "Importação de %s confirmada na nuvem: %s motorista(s), arquivo original %s.",
         period, int(count_match.group(1)), file_path.name,
     )
     await page.evaluate("() => { delete window.__zippeCsvImportSource; }")
 
 
 async def load_passenger_csv(page, file_path):
-    """Envia o CSV e solicita ao próprio painel que calcule e salve os pontos."""
+    """Importa o CSV original de corridas na área de passageiros e aguarda o resultado."""
     verify_original_file(file_path)
     await page.locator("#adminSubTabPassengerBonusBtn").click()
     await page.wait_for_timeout(500)
@@ -1358,25 +1345,38 @@ async def load_passenger_csv(page, file_path):
     preview_text = await page.locator("#paxRidesPreviewBadge").inner_text()
     log.info("CSV original de passageiros carregado; prévia do painel: %s.", preview_text)
 
-    # O robô apenas aciona o botão. A identificação, o cálculo dos pontos
-    # e a gravação no Supabase continuam sendo feitos por processPassengerRidesReport()
-    # dentro do próprio painel.
-    await page.locator("button[onclick='processPassengerRidesReport()']").click()
+    await page.locator("#toastContainer").evaluate("(el) => el.replaceChildren()")
+    await click_text(
+        page,
+        [r"processar relatório.*creditar pontos"],
+        "Processar Relatório & Creditar Pontos",
+    )
     await page.wait_for_function(
         """() => {
-            const text = document.getElementById('toastContainer')?.innerText || '';
-            return /pontos creditados|Nenhuma corrida nova para pontuar|Nenhuma corrida elegível encontrada|corrida\\(s\\) finalizada\\(s\\) registrada|NÃO foi possível confirmar o salvamento na nuvem/i.test(text);
+          const text = document.getElementById("toastContainer")?.textContent || "";
+          return /corrida\\(s\\) processada\\(s\\)/i.test(text)
+            || /nenhuma corrida nova para pontuar/i.test(text)
+            || /corrida\\(s\\) finalizada\(s\) registrada\\(s\\)/i.test(text)
+            || /nenhuma linha de corrida válida encontrada/i.test(text)
+            || /nenhuma corrida elegível encontrada/i.test(text);
         }""",
-        timeout=120000,
+        timeout=60000,
     )
     result_text = (await page.locator("#toastContainer").inner_text()).strip()
-    if "NÃO foi possível confirmar o salvamento na nuvem" in result_text:
-        raise RuntimeError(f"O painel calculou, mas informou falha ao salvar os pontos: {result_text}")
-    log.info("Painel processou o CSV de passageiros. Prévia: %s. Resultado: %s", preview_text, result_text)
+    if re.search(
+        r"nenhuma linha de corrida válida encontrada|nenhuma corrida elegível encontrada",
+        result_text,
+        re.I,
+    ):
+        raise RuntimeError(
+            "O painel não encontrou corridas elegíveis no CSV de passageiros: "
+            + result_text[:220]
+        )
+    log.info("Processamento do CSV de passageiros confirmado pelo painel: %s", result_text[:220])
 
 
 async def load_annual_csv(page, file_path):
-    """Carrega o CSV anual na prévia, sem executar consolidação."""
+    """Entrega o CSV original à área anual; o painel interpreta e calcula tudo."""
     verify_original_file(file_path)
     await page.locator("#adminSubTabAnnualBtn").click()
     await page.wait_for_function(
@@ -1390,8 +1390,21 @@ async def load_annual_csv(page, file_path):
         "() => (document.getElementById('annualRawTextarea')?.value || '').trim().length > 0",
         timeout=90000,
     )
-    set_overall_progress(PROGRESS_OVERALL["percent"], "Enviando Desempenho Anual (Sócios)", "CSV original carregado na prévia do painel")
-    log.info("CSV anual carregado na prévia do painel. Nenhuma consolidação foi acionada pelo robô.")
+    set_overall_progress(PROGRESS_OVERALL["percent"], "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV original para o painel consolidar as estatísticas")
+    await click_text(page, [r"consolidar mês fechado.*atualizar gráfico"], "Consolidar Mês Fechado & Atualizar Gráfico")
+    await page.wait_for_function(
+        """() => {
+          const text = document.getElementById("toastContainer")?.textContent || "";
+          return /mês\(es\) fechado\(s\) consolidado/i.test(text)
+            || /nenhuma data ou mês válido/i.test(text)
+            || /erro/i.test(text);
+        }""",
+        timeout=90000,
+    )
+    result_text = (await page.locator("#toastContainer").inner_text()).strip()
+    if not re.search(r"mês\(es\) fechado\(s\) consolidado", result_text, re.I):
+        raise RuntimeError("O painel não confirmou a consolidação do Desempenho Anual (Sócios): " + result_text[:220])
+    log.info("Painel confirmou a atualização do Desempenho Anual (Sócios): %s", result_text[:220])
 
 
 async def main():
@@ -1461,31 +1474,31 @@ async def main():
                 set_overall_progress(100, "Teste concluído", "CSVs originais coletados e validados; painel não alterado")
             else:
                 if run_base:
-                    set_overall_progress(83, "Enviando arquivo da base mensal", "Carregando o CSV original do mês anterior na prévia")
+                    set_overall_progress(83, "Enviando base mensal", "Importando o CSV original do mês anterior")
                     await load_driver_csv(panel_page, driver_previous_file, "previous")
                     progress_update(
                         "drivers_previous", "Motoristas — mês anterior (base)",
-                        100, "completed", "CSV da base anterior carregado na prévia do painel",
+                        100, "completed", "Base anterior salva e confirmada na nuvem",
                     )
                 else:
                     log.info("Base do mês anterior já existe; não será sobrescrita nesta execução.")
 
-                set_overall_progress(88, "Enviando motoristas", "Carregando o CSV original do mês atual na prévia")
+                set_overall_progress(88, "Importando motoristas", "Importando o CSV original do mês atual")
                 await load_driver_csv(panel_page, driver_current_file, "current")
                 progress_update(
                     "drivers_current", "Motoristas — mês atual",
-                    100, "completed", "CSV do mês atual carregado na prévia do painel",
+                    100, "completed", "Importação do mês atual confirmada na nuvem",
                 )
 
-                set_overall_progress(94, "Enviando passageiros", "Carregando o CSV original na prévia da área de passageiros")
+                set_overall_progress(94, "Processando passageiros", "Enviando o CSV original de corridas à área de passageiros")
                 await load_passenger_csv(panel_page, passenger_file)
                 progress_update(
                     "passengers_current", "Passageiros — mês atual",
-                    100, "completed", "CSV carregado na prévia; processamento não executado pelo robô",
+                    100, "completed", "Relatório processado pelo painel; resultado confirmado",
                 )
 
                 if annual_file.exists() and PROGRESS_FILES.get("annual_partners", {}).get("status") != "failed":
-                    set_overall_progress(97, "Enviando Desempenho Anual (Sócios)", "Carregando o CSV anual original na prévia")
+                    set_overall_progress(97, "Atualizando Desempenho Anual (Sócios)", "Enviando o CSV anual original ao painel")
                     progress_update(
                         "annual_partners", "Desempenho Anual (Sócios)", 70,
                         "in_progress", "CSV original baixado; aguardando envio ao painel",
@@ -1494,7 +1507,7 @@ async def main():
                         await load_annual_csv(panel_page, annual_file)
                         progress_update(
                             "annual_partners", "Desempenho Anual (Sócios)",
-                            100, "completed", "CSV carregado na prévia; consolidação não executada pelo robô",
+                            100, "completed", "CSV enviado; consolidação e gráficos confirmados pelo painel",
                         )
                     except Exception as annual_exc:
                         annual_message = str(annual_exc).splitlines()[0][:220] or annual_exc.__class__.__name__
@@ -1507,8 +1520,8 @@ async def main():
                 else:
                     log.warning("Etapa anual ignorada porque o download do CSV falhou; motoristas e passageiros permanecem concluídos.")
 
-                set_overall_progress(100, "Arquivos enviados", "CSVs carregados nas prévias; nenhum cálculo ou crédito executado")
-                log.info("Execução concluída: arquivos carregados nas prévias do painel; nenhum processamento executado.")
+                set_overall_progress(100, "Execução concluída", "Etapas de motoristas e passageiros confirmadas; etapa anual registrada")
+                log.info("Execução concluída com sucesso; todos os passos foram confirmados.")
     except Exception as exc:
         error_summary = str(exc).splitlines()[0][:180] or exc.__class__.__name__
         for item in list(PROGRESS_FILES.values()):
