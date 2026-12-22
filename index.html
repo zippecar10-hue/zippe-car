@@ -12336,8 +12336,29 @@ return {
           }
           const data = await response.json();
           const files = Array.isArray(data.files) ? data.files : [];
-          if (!files.length) return;
           const updated = getElementSafe('robotProgressUpdated');
+          if (data.retry_pending === true && !files.length) {
+            const retryAt = Date.parse(data.retry_at || '');
+            const remaining = Number.isFinite(retryAt) ? Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)) : 0;
+            const minutes = Math.floor(remaining / 60);
+            const seconds = remaining % 60;
+            const countdown = minutes + ':' + String(seconds).padStart(2, '0');
+            const note = getElementSafe('robotOverallProgressNote');
+            const percent = getElementSafe('robotOverallProgressPercent');
+            const bar = getElementSafe('robotOverallProgressBar');
+            if (percent) percent.textContent = '—';
+            if (bar) bar.style.width = '0%';
+            if (note) note.textContent = remaining > 0
+              ? 'Falha na conexão. Reinicialização automática em ' + countdown + '.'
+              : 'Aguardando a inicialização da nova tentativa automática.';
+            if (updated) updated.textContent = 'Aguardando reinicialização • ' + formatDate(data.updated_at);
+            setRobotExecutionIndicator('queued', remaining > 0 ? 'REINÍCIO EM 15 MINUTOS' : 'INICIALIZANDO NOVA TENTATIVA');
+            setText('robotStatusValue', remaining > 0
+              ? 'Erro na conexão — aguardando reinicialização em ' + countdown
+              : 'Inicializando nova tentativa de coleta');
+            return;
+          }
+          if (!files.length) return;
           const run = getElementSafe('robotProgressRun');
           const progressTime = Date.parse(data.updated_at || '');
           const ageSeconds = Number.isFinite(progressTime) ? Math.max(0, Math.floor((Date.now() - progressTime) / 1000)) : Infinity;
