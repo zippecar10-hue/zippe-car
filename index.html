@@ -97,6 +97,21 @@
       body.partner-finance-print #partnerFinancialReport { position: absolute; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; }
       body.partner-finance-print #partnerFinancialReport button { display: none !important; }
     }
+
+    /* Destaque pulsante azul para os horários de alta demanda */
+    @keyframes zippeDemandPulse {
+      0%, 100% { background-color: #eff6ff; border-color: #93c5fd; box-shadow: 0 0 0 0 rgba(0, 102, 204, .18); }
+      50% { background-color: #bfdbfe; border-color: #0066CC; box-shadow: 0 0 18px 5px rgba(0, 102, 204, .32); }
+    }
+    @keyframes zippeDemandPulseStrong {
+      0%, 100% { background-color: #dbeafe; border-color: #60a5fa; box-shadow: 0 0 8px 2px rgba(0, 102, 204, .28); }
+      50% { background-color: #93c5fd; border-color: #0052a3; box-shadow: 0 0 24px 8px rgba(0, 102, 204, .48); }
+    }
+    .zippe-demand-pulse { animation: zippeDemandPulse 2.4s ease-in-out infinite; border-width: 2px !important; }
+    .zippe-demand-pulse.zippe-demand-current { animation: zippeDemandPulseStrong 1.7s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .zippe-demand-pulse, .zippe-demand-pulse.zippe-demand-current { animation: none; background: #bfdbfe; border-color: #0066CC; box-shadow: 0 0 0 3px rgba(0, 102, 204, .18); }
+    }
   </style>
   <script>
     (function () {
@@ -377,7 +392,7 @@
       <span class="text-[11px] font-bold rounded-full bg-blue-50 text-[#0066CC] border border-blue-100 px-3 py-1">Conferência de importações</span>
     </div>
             </div>
-            <div id="fleetCsvImportHistory" class="overflow-x-auto rounded-xl border border-blue-100">
+            <div id="fleetCsvImportHistory" class="max-h-[50vh] overflow-y-auto overflow-x-auto rounded-xl border border-blue-100" role="region" aria-label="Histórico de CSVs recebidos do robô. Use a rolagem para navegar pelos registros." tabindex="0">
               <p class="p-4 text-xs text-slate-400">Carregando histórico de importações…</p>
             </div>
           </section>
@@ -1198,10 +1213,11 @@
               </button>
               <button
                 type="button"
-                onclick="clearPassengerSimulationHistory()"
-                class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer"
+                disabled
+                title="Limpeza geral desativada para proteger os dados permanentes dos passageiros"
+                class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed"
               >
-                Apagar Histórico de Passageiros
+                Dados de Passageiros Protegidos
               </button>
             </div>
           </div>
@@ -1680,9 +1696,14 @@
                   />
                 </div>
 
-                <div class="overflow-x-auto">
+                <div
+                  class="max-h-[60vh] overflow-y-auto overflow-x-auto rounded-b-xl border-t border-blue-100"
+                  role="region"
+                  aria-label="Lista de passageiros cadastrados. Use a rolagem para navegar pelos registros."
+                  tabindex="0"
+                >
                   <table class="w-full text-left border-collapse">
-                    <thead>
+                    <thead class="sticky top-0 z-10">
                       <tr class="bg-[#F0F5FF] text-[#002366] text-[11px] font-extrabold uppercase tracking-wider border-b border-blue-100">
                         <th class="py-3 px-4">Passageiro / Código</th>
                         <th class="py-3 px-4">Telefone / WhatsApp</th>
@@ -1790,10 +1811,10 @@
               <label class="rounded-xl border-2 border-blue-100 p-4 flex gap-3 items-start cursor-pointer"><input type="radio" name="zippeAdType" value="off" class="mt-1" onchange="zippeAdsSetType('off')"><span><strong class="block text-sm text-[#002366]">Desativar anúncio</strong><small class="text-xs text-slate-500">Oculta o espaço publicitário.</small></span></label>
             </div>
             <div id="zippeAdsYoutubeFields" class="hidden space-y-2"><label for="zippeAdsYoutubeUrl" class="block text-sm font-bold text-[#002366]">Link do vídeo do YouTube</label><input id="zippeAdsYoutubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full rounded-xl border border-blue-200 px-4 py-3 text-sm"></div>
-            <div id="zippeAdsImageFields" class="hidden space-y-2"><label for="zippeAdsImageFile" class="block text-sm font-bold text-[#002366]">Selecionar banner</label><input id="zippeAdsImageFile" type="file" accept="image/*" onchange="zippeAdsLoadImage(event)" class="block w-full text-sm text-slate-600"><p class="text-xs text-slate-500">Para a demonstração, imagem de até 4 MB.</p></div>
+            <div id="zippeAdsImageFields" class="hidden space-y-2"><label for="zippeAdsImageFile" class="block text-sm font-bold text-[#002366]">Selecionar banner</label><input id="zippeAdsImageFile" type="file" accept="image/*" onchange="zippeAdsLoadImage(event)" class="block w-full text-sm text-slate-600"><p class="text-xs text-slate-500">Imagem de até 4 MB. O banner ficará no Supabase para todos os passageiros.</p></div>
             <div class="rounded-2xl border border-dashed border-blue-200 bg-slate-50 p-4 space-y-3"><div class="flex items-center justify-between gap-2"><strong class="text-sm text-[#002366]">Prévia do anúncio</strong><span id="zippeAdsPreviewStatus" class="text-xs text-slate-500">Nenhum conteúdo selecionado</span></div><div id="zippeAdsPreview" class="min-h-36 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-4 text-center text-sm text-slate-400">Selecione vídeo, imagem ou desative a publicidade.</div></div>
-            <div class="flex flex-wrap gap-3"><button type="button" onclick="zippeAdsRenderPreview()" class="rounded-xl bg-blue-50 text-blue-700 border border-blue-200 px-5 py-3 text-sm font-extrabold">Atualizar prévia</button><button type="button" onclick="zippeAdsSaveLocalPreview()" class="rounded-xl bg-[#002366] hover:bg-[#0066CC] text-white px-5 py-3 text-sm font-extrabold">Salvar configuração de demonstração</button></div>
-            <p id="zippeAdsFeedback" class="text-xs text-slate-500">Demonstração local: configuração salva somente neste navegador. A publicação para todos os passageiros exigirá armazenamento seguro na nuvem.</p>
+            <div class="flex flex-wrap gap-3"><button type="button" onclick="zippeAdsRenderPreview()" class="rounded-xl bg-blue-50 text-blue-700 border border-blue-200 px-5 py-3 text-sm font-extrabold">Atualizar prévia</button><button type="button" onclick="zippeAdsPublish()" class="rounded-xl bg-[#002366] hover:bg-[#0066CC] text-white px-5 py-3 text-sm font-extrabold">Publicar para todos os passageiros</button></div>
+            <p id="zippeAdsFeedback" class="text-xs text-slate-500">A publicidade publicada fica compartilhada com todos os passageiros por meio do Supabase.</p>
           </div>
         </div>
 
@@ -2873,35 +2894,35 @@
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
             <div>
               <h2 class="text-base font-black text-[#002366]">Períodos oficiais dos relatórios</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">Estas datas ficam salvas no Supabase. O robô consulta esta configuração e usa exatamente os períodos abaixo no SVRBR. Se não estiverem configurados, ele interrompe a execução sem importar.</p>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">O robô atualiza e salva automaticamente estas datas no Supabase a cada execução, usando o horário de Brasília: mês anterior completo como base e mês atual do dia 1 até hoje. Na virada do mês, a base anterior é atualizada automaticamente.</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 space-y-3">
                 <h3 class="text-sm font-extrabold text-[#002366]">Mês anterior • Base</h3>
                 <div>
                   <label for="robotPreviousStart" class="block text-xs font-bold text-slate-700 mb-1">Data inicial</label>
-                  <input id="robotPreviousStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotPreviousStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
                 <div>
                   <label for="robotPreviousEnd" class="block text-xs font-bold text-slate-700 mb-1">Data final</label>
-                  <input id="robotPreviousEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotPreviousEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
               </div>
               <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 space-y-3">
                 <h3 class="text-sm font-extrabold text-[#002366]">Mês atual</h3>
                 <div>
                   <label for="robotCurrentStart" class="block text-xs font-bold text-slate-700 mb-1">Data inicial</label>
-                  <input id="robotCurrentStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotCurrentStart" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
                 <div>
                   <label for="robotCurrentEnd" class="block text-xs font-bold text-slate-700 mb-1">Data final</label>
-                  <input id="robotCurrentEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" />
+                  <input id="robotCurrentEnd" type="date" class="w-full rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-bold text-[#002366]" readonly />
                 </div>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-              <button id="robotSavePeriodsButton" type="button" onclick="saveRobotPeriods()" class="rounded-xl bg-[#0066CC] hover:bg-[#002366] text-white px-5 py-3 text-sm font-extrabold transition-colors">Salvar períodos no Supabase</button>
-              <span id="robotPeriodsStatus" class="text-xs text-slate-600" role="status" aria-live="polite">Consultando períodos salvos na nuvem…</span>
+              <button id="robotSavePeriodsButton" type="button" disabled class="rounded-xl bg-slate-300 text-slate-600 px-5 py-3 text-sm font-extrabold cursor-not-allowed">Atualização automática pelo robô</button>
+              <span id="robotPeriodsStatus" class="text-xs text-slate-600" role="status" aria-live="polite">As datas serão atualizadas e confirmadas na próxima execução do robô.</span>
             </div>
           </section>
 
@@ -3164,6 +3185,25 @@
       let applyingRemote = false;
       const pending = new Map();
       const timers = new Map();
+      // Serializa as gravações por módulo: uma RPC anterior nunca concorre
+      // com saveNow nem com outra atualização do mesmo estado.
+      const writeQueues = new Map();
+      function enqueueSave(moduleName, value) {
+        const previous = writeQueues.get(moduleName) || Promise.resolve();
+        const current = previous.catch(() => {}).then(async () => {
+          const { error } = await client.rpc('zippe_admin_save_state', {
+            p_module: moduleName,
+            p_data: value
+          });
+          if (error) throw error;
+          return true;
+        });
+        writeQueues.set(moduleName, current);
+        current.finally(() => {
+          if (writeQueues.get(moduleName) === current) writeQueues.delete(moduleName);
+        }).catch(() => {});
+        return current;
+      }
       function notify(message) {
         const el = document.getElementById('toastContainer');
         if (el) { const item = document.createElement('div'); item.className = 'rounded-xl bg-slate-900 text-white px-4 py-3 text-xs font-bold shadow-lg'; item.textContent = message; el.appendChild(item); setTimeout(() => item.remove(), 4500); }
@@ -3272,8 +3312,7 @@
         timers.set(moduleName, setTimeout(async () => {
           const latest = pending.get(moduleName);
           try {
-            const { error } = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: latest });
-            if (error) throw error;
+            await enqueueSave(moduleName, latest);
           } catch (error) {
             console.error('Falha ao salvar no Supabase:', moduleName, error);
             notify('Não foi possível salvar na nuvem. Confira a conexão e entre novamente.');
@@ -3284,23 +3323,69 @@
         if (!ready || applyingRemote || !client) {
           throw new Error('Painel ainda não está conectado à nuvem; importação não confirmada.');
         }
+        // Cancela o debounce ainda não iniciado e entra na mesma fila das
+        // gravações automáticas. Assim não existem duas RPCs concorrentes.
         clearTimeout(timers.get(moduleName));
+        timers.delete(moduleName);
         pending.delete(moduleName);
-        const saved = await client.rpc('zippe_admin_save_state', { p_module: moduleName, p_data: value });
-        if (saved.error) throw saved.error;
-        const loaded = await client.rpc('zippe_admin_load_state', { p_module: moduleName });
-        if (loaded.error) throw loaded.error;
-        const canonical = (item) => {
-          if (Array.isArray(item)) return item.map(canonical);
-          if (item && typeof item === 'object') {
-            return Object.fromEntries(Object.keys(item).sort().map((key) => [key, canonical(item[key])]));
-          }
-          return item;
-        };
-        if (JSON.stringify(canonical(loaded.data)) !== JSON.stringify(canonical(value))) {
-          throw new Error('A nuvem não confirmou a gravação integral dos dados importados.');
+        return await enqueueSave(moduleName, value);
+      }
+      async function verifyAdminPin(pin) {
+        await ensureSession();
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.rpc('zippe_admin_pin_verify', { p_pin: String(pin || '') });
+        if (error) throw error;
+        return data === true;
+      }
+      async function deletePassengerWithAdminPin(pin, passengerId) {
+        await ensureSession();
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.rpc('zippe_admin_delete_passenger', {
+          p_pin: String(pin || ''),
+          p_passenger_id: String(passengerId || '')
+        });
+        if (error) throw error;
+        return data === true;
+      }
+      async function changeAdminPin(currentPin, newPin) {
+        await ensureSession();
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.rpc('zippe_admin_pin_change', {
+          p_current_pin: String(currentPin || ''),
+          p_new_pin: String(newPin || '')
+        });
+        if (error) throw error;
+        return data === true;
+      }
+      async function loadPublicAd() {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.from('zippe_public_ads').select('config').eq('id', 1).maybeSingle();
+        if (error) throw error;
+        return data?.config || { type: 'off' };
+      }
+      async function publishPublicAd(config) {
+        if (!ready || !client) throw new Error('Painel ainda não está conectado à nuvem. Entre na conta administrativa e tente novamente.');
+        const { data, error } = await client.rpc('zippe_admin_publish_public_ad', { p_config: config });
+        if (error) throw error;
+        if (!data || data.type !== config.type || (data.youtubeUrl || '') !== (config.youtubeUrl || '') || (data.imageUrl || '') !== (config.imageUrl || '')) {
+          throw new Error('O Supabase não confirmou o conteúdo enviado. A publicidade não foi publicada.');
         }
-        return true;
+        const persisted = await loadPublicAd();
+        if (persisted.type !== config.type || (persisted.youtubeUrl || '') !== (config.youtubeUrl || '') || (persisted.imageUrl || '') !== (config.imageUrl || '')) {
+          throw new Error('A leitura de confirmação não encontrou a publicidade salva na nuvem.');
+        }
+        return persisted;
+      }
+      async function uploadPublicAdImage(file) {
+        if (!ready || !client) throw new Error('Entre na conta administrativa do Supabase antes de enviar uma imagem.');
+        const extension = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        const unique = window.crypto?.randomUUID?.() || (Date.now() + '-' + Math.random().toString(36).slice(2));
+        const path = 'banners/' + unique + '.' + extension;
+        const { error } = await client.storage.from('zippe-public-ads').upload(path, file, { cacheControl: '3600', contentType: file.type || 'image/jpeg', upsert: false });
+        if (error) throw error;
+        const { data } = client.storage.from('zippe-public-ads').getPublicUrl(path);
+        if (!data?.publicUrl) throw new Error('O Supabase não retornou o endereço público do banner.');
+        return data.publicUrl;
       }
       async function lookupDriver(token) {
         if (!client) return null;
@@ -3342,7 +3427,7 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, saveNow, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, verifyAdminPin, deletePassengerWithAdminPin, changeAdminPin, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -3539,39 +3624,13 @@
     // 1. MÓDULO ISOLADO DE SEGURANÇA, MODAIS E NAVEGAÇÃO DO PAINEL
     // =====================================================================
     const ZippeAuthUI = (() => {
-      const ADMIN_PIN_KEY = 'zippe_car_admin_pin_v1';
       const ADMIN_SESSION_KEY = 'zippe_car_admin_unlocked_v1';
-      const DEFAULT_ADMIN_PIN = '2026';
 
-      let memoryAdminPin = null;
       let memoryAdminUnlocked = false;
       let pendingModalAction = null;
 
       function sanitizePinValue(raw) {
         return String(raw || '').replace(/[\u200B-\u200D\uFEFF\s]+/g, '').trim();
-      }
-
-      function getAdminPin() {
-        if (memoryAdminPin && String(memoryAdminPin).trim().length >= 4) {
-          return String(memoryAdminPin).trim();
-        }
-        try {
-          const stored = window.localStorage.getItem(ADMIN_PIN_KEY);
-          if (stored && stored.trim().length >= 4) {
-            memoryAdminPin = stored.trim();
-            return memoryAdminPin;
-          }
-        } catch (e) {}
-        memoryAdminPin = DEFAULT_ADMIN_PIN;
-        return DEFAULT_ADMIN_PIN;
-      }
-
-      function saveAdminPin(newPin) {
-        const clean = sanitizePinValue(newPin);
-        memoryAdminPin = clean;
-        try {
-          window.localStorage.setItem(ADMIN_PIN_KEY, clean);
-        } catch (e) {}
       }
 
       function isAdminSessionUnlocked() {
@@ -3611,27 +3670,36 @@
         syncAdminLockUI();
       }
 
-      function handleAdminPinUnlock(event) {
+      async function handleAdminPinUnlock(event) {
         if (event && typeof event.preventDefault === 'function') {
           event.preventDefault();
         }
         const inputEl = getElementSafe('adminPinInput');
         const errorEl = getElementSafe('adminPinError');
+        const submitBtn = getElementSafe('adminUnlockSubmitBtn');
         if (!inputEl) return false;
 
         const typed = sanitizePinValue(inputEl.value);
-        const expected = sanitizePinValue(getAdminPin() || DEFAULT_ADMIN_PIN);
+        if (!typed) return false;
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Verificando...'; }
 
-        if (typed && typed === expected) {
-          if (errorEl) errorEl.classList.add('hidden');
+        try {
+          const valid = await ZippeCloudSync.verifyAdminPin(typed);
+          if (!valid) {
+            if (errorEl) { errorEl.textContent = 'PIN incorreto. Tente novamente.'; errorEl.classList.remove('hidden'); }
+            inputEl.focus();
+            inputEl.select();
+            return false;
+          }
+          if (errorEl) { errorEl.textContent = 'PIN incorreto. Tente novamente.'; errorEl.classList.add('hidden'); }
           inputEl.value = '';
           setAdminSessionUnlocked(true);
           refreshAllViews();
           showToast('Painel Administrativo desbloqueado!');
-        } else {
-          if (errorEl) errorEl.classList.remove('hidden');
-          inputEl.focus();
-          inputEl.select();
+        } catch (error) {
+          if (errorEl) { errorEl.textContent = error?.message || 'Não foi possível validar o PIN no Supabase.'; errorEl.classList.remove('hidden'); }
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Desbloquear Painel'; }
         }
         return false;
       }
@@ -3655,19 +3723,12 @@
         if (modal) modal.classList.add('hidden');
       }
 
-      function handleSaveNewAdminPin(event) {
+      async function handleSaveNewAdminPin(event) {
         event.preventDefault();
         const curTyped = sanitizePinValue(getElementSafe('currentAdminPinField')?.value || '');
         const newPin = sanitizePinValue(getElementSafe('newAdminPinField')?.value || '');
         const errBox = getElementSafe('changePinErrorBox');
-
-        if (curTyped !== getAdminPin()) {
-          if (errBox) {
-            errBox.textContent = 'PIN atual incorreto.';
-            errBox.classList.remove('hidden');
-          }
-          return;
-        }
+        const submitBtn = event.submitter || event.target?.querySelector('button[type="submit"]');
 
         if (newPin.length < 4) {
           if (errBox) {
@@ -3677,9 +3738,22 @@
           return;
         }
 
-        saveAdminPin(newPin);
-        closeChangePinModal();
-        showToast('PIN do Administrador atualizado com sucesso!');
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Salvando...'; }
+        try {
+          const changed = await ZippeCloudSync.changeAdminPin(curTyped, newPin);
+          if (!changed) throw new Error('PIN atual incorreto.');
+          closeChangePinModal();
+          setValueSafe('currentAdminPinField', '');
+          setValueSafe('newAdminPinField', '');
+          showToast('PIN atualizado no Supabase. Ele será o mesmo em todos os navegadores!');
+        } catch (error) {
+          if (errBox) {
+            errBox.textContent = error?.message || 'Não foi possível atualizar o PIN no Supabase.';
+            errBox.classList.remove('hidden');
+          }
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Salvar Novo PIN'; }
+        }
       }
 
       function openConfirmDialog(title, desc, onConfirm) {
@@ -4726,7 +4800,7 @@
         })[ch]);
         container.innerHTML = `
           <table class="w-full min-w-[760px] text-left border-collapse">
-            <thead><tr class="bg-blue-50 text-[10px] uppercase tracking-wide text-[#002366]">
+            <thead class="sticky top-0 z-10"><tr class="bg-blue-50 text-[10px] uppercase tracking-wide text-[#002366]">
               <th class="px-3 py-2">Data</th><th class="px-3 py-2">Horário</th>
               <th class="px-3 py-2">Arquivo CSV</th><th class="px-3 py-2">Importação</th>
               <th class="px-3 py-2 text-right">Motoristas</th><th class="px-3 py-2 text-right">Valor bruto</th>
@@ -8384,6 +8458,16 @@
         renderDemandSlotsAdmin();
       }
 
+      function isDemandSlotCurrent(slot) {
+        const match = String(slot?.hours || '').match(/(\d{1,2}):(\d{2})\s*(?:às|as|a|-|–)\s*(\d{1,2}):(\d{2})/i);
+        if (!match) return false;
+        const now = new Date();
+        const current = now.getHours() * 60 + now.getMinutes();
+        const start = Number(match[1]) * 60 + Number(match[2]);
+        const end = Number(match[3]) * 60 + Number(match[4]);
+        return end >= start ? current >= start && current < end : current >= start || current < end;
+      }
+
       function renderDriverDemandNotification() {
         const card = getElementSafe('drvDemandAlertCard');
         const list = getElementSafe('drvDemandSlotsList');
@@ -8395,10 +8479,12 @@
           return;
         }
 
+        const currentSlot = activeSlots.find((slot) => isDemandSlotCurrent(slot)) || null;
+
         list.innerHTML = activeSlots
           .map(
             (slot) => `
-            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5">
+            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5 ${currentSlot && slot.id === currentSlot.id ? 'zippe-demand-pulse zippe-demand-current' : ''}" ${currentSlot && slot.id === currentSlot.id ? 'aria-current="time"' : ''}>
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-black text-[#002366]">${slot.title}</span>
                 ${
@@ -8415,6 +8501,13 @@
           .join('');
 
         card.classList.remove('hidden');
+      }
+
+      // Reavalia o horário durante a sessão para transferir o destaque automaticamente.
+      if (!window.zippeDemandSlotClockTimer) {
+        window.zippeDemandSlotClockTimer = window.setInterval(() => {
+          if (!document.hidden) renderDriverDemandNotification();
+        }, 30000);
       }
 
       function checkBonusBudgetCapacity(additionalAmount, targetPeriod = '') {
@@ -8664,6 +8757,37 @@ return {
         memoryPassengerState = passengerState;
       }
 
+      function mergeRemotePassengerIntoState(remotePassenger, settings = {}) {
+        if (!remotePassenger || typeof remotePassenger !== 'object') {
+          throw new Error('Cadastro do passageiro inválido retornado pela nuvem.');
+        }
+
+        const current = passengerState && typeof passengerState === 'object'
+          ? passengerState
+          : createDefaultPassengerState();
+        const passengers = Array.isArray(current.passengers) ? [...current.passengers] : [];
+        const remotePhone = normalizePhoneDigits(remotePassenger.phone);
+        const matchIndex = passengers.findIndex((item) =>
+          String(item?.id || '') === String(remotePassenger.id || '') ||
+          (remotePassenger.token && String(item?.token || '').toUpperCase() === String(remotePassenger.token).toUpperCase()) ||
+          (remotePhone.length >= 8 && normalizePhoneDigits(item?.phone) === remotePhone)
+        );
+
+        if (matchIndex >= 0) {
+          passengers[matchIndex] = { ...passengers[matchIndex], ...remotePassenger };
+        } else {
+          passengers.unshift(remotePassenger);
+        }
+
+        hydrateRemoteState({
+          ...current,
+          ...settings,
+          passengers,
+          rewards: Array.isArray(settings.rewards) ? settings.rewards : current.rewards,
+          redemptionRequests: Array.isArray(current.redemptionRequests) ? current.redemptionRequests : []
+        });
+      }
+
       function getPassengerPointValidityDays(stateObj = passengerState) {
         const n = Number(stateObj?.pointValidityDays || 30);
         return [30, 60, 90].includes(n) ? n : 30;
@@ -8785,30 +8909,8 @@ return {
       }
 
       function clearPassengerSimulationHistory() {
-        const confirmed = window.confirm(
-          'Deseja apagar os passageiros cadastrados, saldos e históricos de pontos, solicitações de resgate e IDs de corridas já pontuadas?\n\nAs regras, campanhas, prêmios cadastrados e a contagem independente dos motoristas serão preservados.'
-        );
-        if (!confirmed) return false;
-
-        passengerState.passengers = [];
-        passengerState.redemptionRequests = [];
-        passengerState.processedRideIds = [];
-        savePassengerState();
-
-        const ridesTextarea = getElementSafe('paxRidesRawTextarea');
-        if (ridesTextarea) ridesTextarea.value = '';
-        const clientsTextarea = getElementSafe('paxClientsRawTextarea');
-        if (clientsTextarea) clientsTextarea.value = '';
-        const ridesFileStatus = getElementSafe('paxRidesFileStatus');
-        if (ridesFileStatus) ridesFileStatus.textContent = 'Nenhum arquivo selecionado.';
-        const clientsFileStatus = getElementSafe('paxClientsFileStatus');
-        if (clientsFileStatus) clientsFileStatus.textContent = 'Nenhum arquivo selecionado.';
-
-        renderPassengerRidesPreview();
-        renderPassengerAdminSection();
-        renderPassengerPublicView();
-        showToast('Histórico dos passageiros apagado. Regras e prêmios foram preservados.');
-        return true;
+        showToast('A limpeza geral está desativada para proteger permanentemente cadastros, saldos, históricos, resgates e corridas pontuadas.', 'info');
+        return false;
       }
 
       function savePassengerState(target = passengerState) {
@@ -8866,7 +8968,7 @@ return {
         return matches.length === 1 ? matches[0] : null;
       }
 
-      function recordDriverRidesFromReport(parsedRows) {
+      function recordDriverRidesFromReport(parsedRows, options = {}) {
         passengerState.driverRideLedger = Array.isArray(passengerState.driverRideLedger)
           ? passengerState.driverRideLedger
           : [];
@@ -8916,7 +9018,7 @@ return {
           passengerState.driverRideLedger.push(nextRecord);
           changed++;
         });
-        if (changed > 0) {
+        if (changed > 0 && options.persist !== false) {
           savePassengerState();
         }
         // Recalcula e publica os totais mesmo quando todas as corridas do CSV
@@ -9509,7 +9611,7 @@ return {
         renderPassengerClientsPreview();
       }
 
-      function processPassengerClientsImport() {
+      async function processPassengerClientsImport() {
         const raw = getElementSafe('paxClientsRawTextarea')?.value || '';
         const parsedClients = parsePassengerClientsText(raw);
 
@@ -9524,13 +9626,19 @@ return {
           return;
         }
 
-        const welcomePts = Number(passengerState.welcomePoints ?? 15);
+        // Trabalha em uma cópia: só publica os cadastros na tela depois que
+        // o Supabase confirmar a gravação e a leitura de conferência.
+        const nextState = {
+          ...passengerState,
+          passengers: Array.isArray(passengerState.passengers) ? [...passengerState.passengers] : []
+        };
+        const welcomePts = Number(nextState.welcomePoints ?? 15);
         const nowStr = new Date().toLocaleDateString('pt-BR');
         let addedCount = 0;
 
         newClients.forEach((client) => {
-          const token = computePassengerToken(client.phoneDigits, passengerState.passengers);
-          passengerState.passengers.unshift({
+          const token = computePassengerToken(client.phoneDigits, nextState.passengers);
+          nextState.passengers.unshift({
             id: `pax-${Date.now()}-${addedCount}`,
             name: client.name,
             phone: client.phoneFormatted,
@@ -9549,13 +9657,40 @@ return {
           addedCount++;
         });
 
-        savePassengerState();
+        try {
+          await ZippeCloudSync.saveNow('passenger_loyalty', nextState);
+          passengerState = nextState;
+          memoryPassengerState = nextState;
+        } catch (error) {
+          console.error('Falha ao confirmar cadastro de passageiros na nuvem:', error);
+          const detail = error?.message || 'Erro desconhecido';
+          showToast(`Não foi possível confirmar o salvamento na nuvem: ${detail}`, 'error');
+          setTextSafe('paxClientsFileStatus', 'Falha ao salvar na nuvem. Os dados não foram confirmados; tente novamente.');
+          return;
+        }
+
         renderPassengerClientsPreview();
         renderPassengerRidesPreview();
         renderPassengerAdminSection();
         renderPassengerPublicView();
         switchPassengerBaseSubTab('list');
-        showToast(`${addedCount} novo(s) cliente(s) cadastrado(s) com sucesso! (${parsedClients.length - addedCount} repetido(s) ignorado(s))`);
+        showToast(`${addedCount} novo(s) cliente(s) salvo(s) e conferido(s) na nuvem! (${parsedClients.length - addedCount} repetido(s) ignorado(s))`, 'success');
+      }
+
+      function passengerHasRideRecord(pax, rideId) {
+        const id = String(rideId || '').trim();
+        if (!pax || !id) return false;
+        const marker = normalizeText(`corrida #${id}`);
+        const records = [
+          ...(Array.isArray(pax.history) ? pax.history : []),
+          ...(Array.isArray(pax.pointLots) ? pax.pointLots : [])
+        ];
+        return records.some((record) => {
+          if (!record || typeof record !== 'object') return false;
+          if (String(record.rideId || '').trim() === id) return true;
+          const text = normalizeText([record.label, record.source, record.description].filter(Boolean).join(' '));
+          return Boolean(marker && text.includes(marker));
+        });
       }
 
       function parsePassengerRidesReportText(rawText) {
@@ -9897,10 +10032,7 @@ return {
             : 'Conferido na Base Cadastrada';
           let points = 0;
 
-          if (isDuplicateId) {
-            eligibility = 'duplicate';
-            reasonLabel = 'ID já processado (ignorado)';
-          } else if (isCanceledStatus) {
+          if (isCanceledStatus) {
             eligibility = 'canceled';
             reasonLabel = `Corrida Cancelada ("${statusRaw || 'Cancelada'}") — não contabiliza pontos`;
             points = 0;
@@ -9925,8 +10057,14 @@ return {
               passengerState.passengers.length === 0
                 ? 'Cadastre o passageiro antes de importar'
                 : 'Passageiro não cadastrado';
+          } else if (seenInBatch.has(rideId) || (processedSet.has(rideId) && passengerHasRideRecord(registeredPax, rideId))) {
+            eligibility = 'duplicate';
+            reasonLabel = 'Corrida já contabilizada para este passageiro (sem duplicar pontos)';
           } else {
             points = calculatePointsForRideValue(rideValue);
+            if (processedSet.has(rideId)) {
+              reasonLabel = 'Vínculo recuperado: ID já existia na lista geral, mas faltava no histórico deste passageiro';
+            }
             seenInBatch.add(rideId);
           }
 
@@ -10216,10 +10354,12 @@ return {
         showToast(`${createdCount} passageiro(s) cadastrado(s)! Agora clique em "Processar Relatório & Creditar Pontos".`);
       }
 
-      function processPassengerRidesReport() {
+      async function processPassengerRidesReport() {
         const raw = getElementSafe('paxRidesRawTextarea')?.value || '';
         const parsedRows = parsePassengerRidesReportText(raw);
-        const driverRidesAdded = recordDriverRidesFromReport(parsedRows);
+        // O processamento completo salva o estado uma única vez ao final.
+        // Evita uma gravação automática intermediária antes do crédito dos pontos.
+        const driverRidesAdded = recordDriverRidesFromReport(parsedRows, { persist: false });
         const eligibleRows = parsedRows.filter((r) => r.eligibility === 'eligible' && r.registeredPax);
 
         if (typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
@@ -10249,10 +10389,11 @@ return {
         let totalPointsAdded = 0;
 
         eligibleRows.forEach((r) => {
-          if (processedSet.has(r.rideId)) return;
           const pax = passengerState.passengers.find((p) => p.id === r.registeredPax.id);
-          if (!pax) return;
+          if (!pax || passengerHasRideRecord(pax, r.rideId)) return;
 
+          // Um ID pode existir na lista global sem ter sido vinculado ao passageiro.
+          // Nesse caso, recuperamos o vínculo uma única vez, sem duplicar pontos.
           processedSet.add(r.rideId);
           const creditedLot = creditPassengerPoints(pax, r.points, `Corrida #${r.rideId}`, r.rideDate ? (() => { const m = String(r.rideDate).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : getTodayIsoLocal(); })() : getTodayIsoLocal());
           pax.ridesCount = Number(pax.ridesCount || 0) + 1;
@@ -10270,14 +10411,23 @@ return {
         });
 
         passengerState.processedRideIds = Array.from(processedSet);
-        savePassengerState();
+        memoryPassengerState = passengerState;
+        try {
+          // Só confirma o crédito depois de gravar e reler o estado completo na nuvem.
+          await ZippeCloudSync.saveNow('passenger_loyalty', passengerState);
+        } catch (error) {
+          console.error('Falha ao confirmar os pontos dos passageiros na nuvem:', error);
+          const detail = error?.message || 'Erro desconhecido';
+          showToast(`Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: ${detail}`, 'error');
+          return;
+        }
         renderPassengerRidesPreview();
         renderPassengerAdminSection();
         renderPassengerPublicView();
         if (typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
           ZippeDriverBonusModule.renderBonusAdminSection();
         }
-        showToast(`${creditedRides} corrida(s) processada(s), ${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +${totalPointsAdded} pontos creditados!`);
+        showToast(`${creditedRides} corrida(s) processada(s), ${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +${totalPointsAdded} pontos creditados! Dados confirmados na nuvem.`);
       }
 
       function updatePassengerProgramRules() {
@@ -10540,17 +10690,32 @@ return {
         showToast('Prêmio removido.', 'info');
       }
 
-      function removeRegisteredPassenger(paxId) {
+      async function removeRegisteredPassenger(paxId) {
         const pax = passengerState.passengers.find((p) => p.id === paxId);
         if (!pax) return;
-        passengerState.passengers = passengerState.passengers.filter((p) => p.id !== paxId);
-        if (activePassengerToken === pax.token) {
-          activePassengerToken = null;
+        const confirmed = window.confirm(`ATENÇÃO: deseja excluir o cadastro de "${pax.name}"? Esta ação remove o passageiro da base ativa. O histórico geral de corridas processadas não será apagado.`);
+        if (!confirmed) return;
+        const pin = window.prompt('Digite o PIN administrativo de 4 dígitos para autorizar esta exclusão:');
+        if (pin === null) return;
+        if (!/^[0-9]{4}$/.test(String(pin).trim())) {
+          showToast('Informe exatamente 4 números.', 'error');
+          return;
         }
-        savePassengerState();
-        renderPassengerAdminSection();
-        renderPassengerPublicView();
-        showToast(`Passageiro "${pax.name}" removido do clube.`, 'info');
+        try {
+          const deleted = await ZippeCloudSync.deletePassengerWithAdminPin(String(pin).trim(), paxId);
+          if (!deleted) {
+            showToast('PIN incorreto ou passageiro não encontrado. Nenhum dado foi excluído.', 'error');
+            return;
+          }
+          passengerState.passengers = passengerState.passengers.filter((item) => item.id !== paxId);
+          memoryPassengerState = passengerState;
+          renderPassengerAdminSection();
+          renderPassengerPublicView();
+          showToast(`Cadastro de "${pax.name}" excluído da base ativa.`, 'success');
+        } catch (error) {
+          console.error('Falha ao excluir passageiro:', error);
+          showToast(error?.message || 'Não foi possível concluir a exclusão.', 'error');
+        }
       }
 
       async function copyPassengerPortalLink() {
@@ -10641,15 +10806,7 @@ return {
         try {
           const remote = await ZippeCloudSync.registerPassenger(name, phoneRaw);
           if (!remote || !remote.passenger) throw new Error('O Supabase não confirmou o cadastro. Tente novamente.');
-          const defaults = createDefaultPassengerState();
-          const settings = remote.settings || {};
-          hydrateRemoteState({
-            ...defaults,
-            ...settings,
-            passengers: [remote.passenger],
-            rewards: Array.isArray(settings.rewards) ? settings.rewards : defaults.rewards,
-            redemptionRequests: []
-          });
+          mergeRemotePassengerIntoState(remote.passenger, remote.settings || {});
           activePassengerToken = remote.passenger.token;
           setValueSafe('paxRegNameInput', '');
           setValueSafe('paxRegPhoneInput', '');
@@ -10681,9 +10838,7 @@ return {
         try {
           const remote = await ZippeCloudSync.lookupPassenger(query);
           if (remote && remote.passenger) {
-            const current = passengerState;
-            const settings = remote.settings || {};
-            hydrateRemoteState({ ...current, ...settings, passengers: [remote.passenger] });
+            mergeRemotePassengerIntoState(remote.passenger, remote.settings || {});
             activePassengerToken = remote.passenger.token;
             if (errBox) errBox.classList.add('hidden');
             renderPassengerPublicView();
@@ -11193,10 +11348,11 @@ return {
                   <td class="py-3 px-4 text-right">
                     <button
                       type="button"
-                      onclick="removeRegisteredPassenger('${p.id}')"
-                      class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      onclick="removeRegisteredPassenger('${String(p.id).replace(/'/g, '&#39;')}')"
+                      title="Excluir este passageiro mediante PIN administrativo de 4 dígitos"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-colors"
                     >
-                      Remover
+                      Excluir com PIN
                     </button>
                   </td>
                 </tr>
@@ -11713,7 +11869,7 @@ return {
     window.submitDriverBonusPayout = submitDriverBonusPayout;
     window.updateDriverBonusPayoutRequest = updateDriverBonusPayoutRequest;
 
-    let zippeAdsDraft = { type: 'off', youtubeUrl: '', imageData: '' };
+    let zippeAdsDraft = { type: 'off', youtubeUrl: '', imageData: '', imageUrl: '', imageFile: null };
     function zippeAdsSetType(type) {
       zippeAdsDraft.type = type;
       const y = getElementSafe('zippeAdsYoutubeFields'), i = getElementSafe('zippeAdsImageFields');
@@ -11727,7 +11883,7 @@ return {
       if (!file.type.startsWith('image/')) { alert('Selecione um arquivo de imagem.'); return; }
       if (file.size > 4 * 1024 * 1024) { alert('Escolha uma imagem de até 4 MB para esta demonstração.'); return; }
       const reader = new FileReader();
-      reader.onload = () => { zippeAdsDraft.imageData = String(reader.result || ''); zippeAdsRenderPreview(); };
+      reader.onload = () => { zippeAdsDraft.imageData = String(reader.result || ''); zippeAdsDraft.imageFile = file; zippeAdsDraft.imageUrl = ''; zippeAdsRenderPreview(); };
       reader.readAsDataURL(file);
     }
     function zippeAdsYouTubeEmbed(url) {
@@ -11748,57 +11904,91 @@ return {
         preview.innerHTML = '<div class="text-center text-slate-400 py-8"><strong class="block text-slate-600">Publicidade desativada</strong><span class="text-xs">O espaço ficará oculto.</span></div>';
         if (status) status.textContent = 'Desativado';
       } else if (zippeAdsDraft.type === 'image') {
-        preview.innerHTML = zippeAdsDraft.imageData ? '<img src="' + zippeAdsDraft.imageData + '" alt="Prévia do banner" class="max-h-80 w-full object-contain rounded-lg">' : '<span>Escolha uma imagem para visualizar o banner.</span>';
-        if (status) status.textContent = zippeAdsDraft.imageData ? 'Imagem carregada' : 'Aguardando imagem';
+        const imagePreviewUrl = zippeAdsDraft.imageData || zippeAdsDraft.imageUrl;
+        preview.innerHTML = imagePreviewUrl ? '<img src="' + imagePreviewUrl + '" alt="Prévia do banner" class="max-h-80 w-full object-contain rounded-lg">' : '<span>Escolha uma imagem para visualizar o banner.</span>';
+        if (status) status.textContent = imagePreviewUrl ? 'Imagem carregada' : 'Aguardando imagem';
       } else {
         const embed = zippeAdsYouTubeEmbed(zippeAdsDraft.youtubeUrl);
         preview.innerHTML = embed ? '<iframe class="w-full aspect-video rounded-lg" src="' + embed + '" title="Prévia do vídeo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>' : '<span>Cole um link válido do YouTube para ver a prévia.</span>';
         if (status) status.textContent = embed ? 'Vídeo pronto para prévia' : 'Link pendente ou inválido';
       }
     }
-    function zippeAdsSaveLocalPreview() {
-      const selected = document.querySelector('input[name="zippeAdType"]:checked'); if (selected) zippeAdsDraft.type = selected.value;
-      const url = getElementSafe('zippeAdsYoutubeUrl'); if (url) zippeAdsDraft.youtubeUrl = url.value.trim();
+    async function zippeAdsPublish() {
+      const selected = document.querySelector('input[name="zippeAdType"]:checked');
+      if (selected) zippeAdsDraft.type = selected.value;
+      const url = getElementSafe('zippeAdsYoutubeUrl');
+      if (url) zippeAdsDraft.youtubeUrl = url.value.trim();
       if (zippeAdsDraft.type === 'youtube' && !zippeAdsYouTubeEmbed(zippeAdsDraft.youtubeUrl)) { alert('Informe um link válido do YouTube.'); return; }
-      if (zippeAdsDraft.type === 'image' && !zippeAdsDraft.imageData) { alert('Escolha uma imagem antes de salvar.'); return; }
+      if (zippeAdsDraft.type === 'image' && !zippeAdsDraft.imageFile && !zippeAdsDraft.imageUrl) { alert('Escolha uma imagem antes de publicar.'); return; }
+      const button = document.querySelector('button[onclick="zippeAdsPublish()"]');
+      const feedback = getElementSafe('zippeAdsFeedback');
+      if (button) { button.disabled = true; button.textContent = 'Publicando...'; }
+      if (feedback) feedback.textContent = 'Salvando a publicidade no Supabase...';
       try {
-        localStorage.setItem('zippe_passenger_ad_preview_v1', JSON.stringify(zippeAdsDraft));
-        zippeAdsApplyToPassenger();
-        const feedback = getElementSafe('zippeAdsFeedback');
-        if (feedback) feedback.textContent = 'Demonstração salva neste navegador e aplicada à prévia da Área do Passageiro. Ainda não está publicada para outros dispositivos.';
-        alert('Prévia salva neste navegador. Abra a Área do Passageiro neste mesmo navegador para conferir.');
-      } catch (_) { alert('Não foi possível salvar a prévia. A imagem pode ser grande demais.'); }
+        let imageUrl = zippeAdsDraft.imageUrl || '';
+        if (zippeAdsDraft.type === 'image' && zippeAdsDraft.imageFile) imageUrl = await ZippeCloudSync.uploadPublicAdImage(zippeAdsDraft.imageFile);
+        const config = { type: zippeAdsDraft.type, youtubeUrl: zippeAdsDraft.type === 'youtube' ? zippeAdsDraft.youtubeUrl : '', imageUrl: zippeAdsDraft.type === 'image' ? imageUrl : '' };
+        const savedConfig = await ZippeCloudSync.publishPublicAd(config);
+        zippeAdsDraft = { ...savedConfig, imageData: '', imageFile: null };
+        zippeAdsApplyToPassenger(); zippeAdsRenderPreview();
+        if (feedback) feedback.textContent = 'Publicidade publicada! O anúncio está salvo na nuvem e será exibido para todos os passageiros.';
+        alert('Publicidade publicada para todos os passageiros.');
+      } catch (error) {
+        console.error('Falha ao publicar publicidade:', error);
+        if (feedback) feedback.textContent = 'Não foi possível publicar: ' + (error?.message || 'verifique a conexão e o acesso administrativo.');
+        alert('Não foi possível publicar. Confira o acesso administrativo e tente novamente.');
+      } finally {
+        if (button) { button.disabled = false; button.textContent = 'Publicar para todos os passageiros'; }
+      }
     }
-    function zippeAdsLoadSavedLocalPreview() {
+    async function zippeAdsLoadCloud() {
+      const feedback = getElementSafe('zippeAdsFeedback');
       try {
-        const saved = JSON.parse(localStorage.getItem('zippe_passenger_ad_preview_v1') || 'null');
-        if (saved) {
-          zippeAdsDraft = saved;
-          const radio = document.querySelector('input[name="zippeAdType"][value="' + saved.type + '"]'); if (radio) radio.checked = true;
-          const url = getElementSafe('zippeAdsYoutubeUrl'); if (url) url.value = saved.youtubeUrl || '';
-          zippeAdsSetType(saved.type || 'off');
-        } else {
-          const radio = document.querySelector('input[name="zippeAdType"][value="off"]'); if (radio) radio.checked = true;
-          zippeAdsSetType('off');
-        }
-      } catch (_) { zippeAdsSetType('off'); }
+        const saved = await ZippeCloudSync.loadPublicAd();
+        zippeAdsDraft = { type: saved?.type || 'off', youtubeUrl: saved?.youtubeUrl || '', imageUrl: saved?.imageUrl || '', imageData: '', imageFile: null };
+        const radio = document.querySelector('input[name="zippeAdType"][value="' + zippeAdsDraft.type + '"]'); if (radio) radio.checked = true;
+        const url = getElementSafe('zippeAdsYoutubeUrl'); if (url) url.value = zippeAdsDraft.youtubeUrl;
+        zippeAdsSetType(zippeAdsDraft.type); zippeAdsApplyToPassenger();
+        if (feedback && ZippeCloudSync.ready) feedback.textContent = 'Configuração carregada do Supabase. As alterações publicadas aparecem para todos os passageiros.';
+      } catch (error) {
+        console.error('Falha ao carregar publicidade do Supabase:', error);
+        const slot = getElementSafe('passengerAdvertisementSlot'); if (slot) { slot.classList.add('hidden'); slot.innerHTML = ''; }
+        if (feedback && ZippeCloudSync.ready) feedback.textContent = 'Não foi possível carregar a publicidade compartilhada. Verifique a conexão.';
+      }
+    }
+    let zippeAdsSoundEnabled = false;
+    function zippeAdsToggleSound() {
+      const frame = getElementSafe('zippePassengerAdVideo');
+      const button = getElementSafe('zippePassengerAdSoundButton');
+      if (!frame || !frame.contentWindow) return;
+      zippeAdsSoundEnabled = !zippeAdsSoundEnabled;
+      frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: zippeAdsSoundEnabled ? 'unMute' : 'mute', args: [] }), '*');
+      if (button) {
+        button.textContent = zippeAdsSoundEnabled ? '🔇 Desativar som' : '🔊 Ativar som';
+        button.setAttribute('aria-pressed', String(zippeAdsSoundEnabled));
+      }
     }
     function zippeAdsApplyToPassenger() {
       const slot = getElementSafe('passengerAdvertisementSlot'); if (!slot) return;
       if (zippeAdsDraft.type === 'off') { slot.classList.add('hidden'); slot.innerHTML = ''; return; }
-      if (zippeAdsDraft.type === 'image' && zippeAdsDraft.imageData) slot.innerHTML = '<img src="' + zippeAdsDraft.imageData + '" alt="Publicidade Zippê Car" class="block w-full max-h-96 object-contain bg-white">';
+      if (zippeAdsDraft.type === 'image' && (zippeAdsDraft.imageData || zippeAdsDraft.imageUrl)) slot.innerHTML = '<img src="' + (zippeAdsDraft.imageData || zippeAdsDraft.imageUrl) + '" alt="Publicidade Zippê Car" class="block w-full max-h-96 object-contain bg-white">';
       else if (zippeAdsDraft.type === 'youtube') {
         const embed = zippeAdsYouTubeEmbed(zippeAdsDraft.youtubeUrl);
-        slot.innerHTML = embed ? '<div class="aspect-video bg-black"><iframe class="w-full h-full" src="' + embed + '" title="Publicidade Zippê Car" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>' : '';
+        zippeAdsSoundEnabled = false;
+        const autoplayEmbed = embed ? embed + '?autoplay=1&mute=1&playsinline=1&controls=1&enablejsapi=1&rel=0' : '';
+        slot.innerHTML = autoplayEmbed
+          ? '<div class="bg-black"><div class="aspect-video"><iframe id="zippePassengerAdVideo" class="w-full h-full" src="' + autoplayEmbed + '" title="Publicidade Zippê Car" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div><div class="flex items-center justify-between gap-3 bg-[#002366] px-3 py-2"><span class="text-xs font-semibold text-white">O vídeo começa sem som.</span><button id="zippePassengerAdSoundButton" type="button" onclick="zippeAdsToggleSound()" aria-pressed="false" class="shrink-0 rounded-lg bg-white px-3 py-2 text-xs font-extrabold text-[#002366]">🔊 Ativar som</button></div></div>'
+          : '';
       }
       slot.classList.toggle('hidden', !slot.innerHTML);
     }
     window.zippeAdsSetType = zippeAdsSetType;
     window.zippeAdsLoadImage = zippeAdsLoadImage;
     window.zippeAdsRenderPreview = zippeAdsRenderPreview;
-    window.zippeAdsSaveLocalPreview = zippeAdsSaveLocalPreview;
-    window.zippeAdsLoadSavedLocalPreview = zippeAdsLoadSavedLocalPreview;
+    window.zippeAdsPublish = zippeAdsPublish;
+    window.zippeAdsLoadCloud = zippeAdsLoadCloud;
     window.zippeAdsApplyToPassenger = zippeAdsApplyToPassenger;
+    window.zippeAdsToggleSound = zippeAdsToggleSound;
 
     // =====================================================================
     // 7. ORQUESTRADOR DE NAVEGAÇÃO ENTRE VISÕES E SUB-ABAS
@@ -11843,7 +12033,7 @@ return {
       if (tabKey === 'ads' && adsPanel) {
         adsPanel.classList.remove('hidden'); adsPanel.style.display = '';
         if (adsBtn) adsBtn.className = activeBtnClass;
-        zippeAdsLoadSavedLocalPreview();
+        zippeAdsLoadCloud();
       } else if (tabKey === 'annual') {
         annualPanel.classList.remove('hidden');
         annualPanel.style.display = '';
@@ -12804,7 +12994,7 @@ return {
         }
         if (tabPassenger) tabPassenger.className = activeTabClass;
         ZippePassengerLoyaltyModule.renderPassengerPublicView();
-        try { zippeAdsLoadSavedLocalPreview(); zippeAdsApplyToPassenger(); } catch (_) {}
+        try { zippeAdsLoadCloud(); zippeAdsApplyToPassenger(); } catch (_) {}
       } else if (viewName === 'robot') {
         if (robotView) {
           robotView.classList.remove('hidden');
