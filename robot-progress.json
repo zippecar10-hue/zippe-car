@@ -1,32 +1,10 @@
 {
-  "run_id": "50993709302",
-  "updated_at": "2026-12-22T03:50:27.706059-03:00",
+  "run_id": "51024890687",
+  "updated_at": "2026-12-22T06:42:17.960853-03:00",
   "overall": {
-    "percent": 94,
-    "stage": "Execução com falha",
-    "message": "O painel informou falha ao salvar os dados de passageiros na nuvem: As corridas foram identificadas, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due t"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "Importação do mês atual confirmada na nuvem"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV original baixado (309261 bytes)"
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 65,
-      "status": "failed",
-      "message": "Falha: O painel informou falha ao salvar os dados de passageiros na nuvem: As corridas foram identificadas, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due t"
-    }
-  ]
+  "files": []
 }
