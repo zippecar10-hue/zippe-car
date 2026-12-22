@@ -1,10 +1,10 @@
 {
   "run_id": "50939729858",
-  "updated_at": "2026-12-21T21:58:16.882510-03:00",
+  "updated_at": "2026-12-21T21:59:19.653712-03:00",
   "overall": {
     "percent": 94,
-    "stage": "Processando passageiros",
-    "message": "Enviando o CSV original de corridas à área de passageiros"
+    "stage": "Coleta dos relatórios",
+    "message": "Falha: Page.wait_for_function: Timeout 60000ms exceeded."
   },
   "files": [
     {
@@ -32,8 +32,8 @@
       "key": "annual_partners",
       "label": "Desempenho Anual (Sócios)",
       "percent": 65,
-      "status": "in_progress",
-      "message": "CSV anual original baixado e validado (3639185 bytes)"
+      "status": "failed",
+      "message": "Falha: Page.wait_for_function: Timeout 60000ms exceeded."
     }
   ]
 }
