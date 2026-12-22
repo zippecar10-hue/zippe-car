@@ -23,6 +23,8 @@ jobs:
   collect-and-import:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      retryable: ${{ steps.classify-failure.outputs.retryable }}
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
@@ -67,6 +69,19 @@ jobs:
           set -o pipefail
           python robot.py 2>&1 | tee robot.log
 
+      - name: Classificar falha para recuperação automática
+        id: classify-failure
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f robot.log ] && grep -Eiq 'RETRYABLE_NETWORK_ERROR|ProxyEndpointConnectionError|ERR_TUNNEL_CONNECTION_FAILED|ERR_PROXY_CONNECTION_FAILED|ERR_CONNECTION_(RESET|CLOSED|REFUSED|TIMED_OUT)|ERR_TIMED_OUT|ERR_NAME_NOT_RESOLVED|proxy connection|tunnel connection|connection reset|connection refused|connection timed out|HTTP 50[234]|bad gateway|service unavailable|gateway timeout' robot.log; then
+            echo "retryable=true" >> "$GITHUB_OUTPUT"
+            echo "Falha de rede/proxy reconhecida: uma reinicialização após 15 minutos será agendada."
+          else
+            echo "retryable=false" >> "$GITHUB_OUTPUT"
+            echo "Falha não classificada como transitória de rede: não haverá repetição automática."
+          fi
+
       - name: Registrar resumo técnico da falha
         if: failure()
         shell: bash
@@ -92,7 +107,7 @@ jobs:
 
   retry-once-after-failure:
     needs: collect-and-import
-    if: ${{ needs.collect-and-import.result == 'failure' && inputs.retry_after_failure != true }}
+    if: ${{ failure() && needs.collect-and-import.result == 'failure' && needs.collect-and-import.outputs.retryable == 'true' && inputs.retry_after_failure != true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -138,7 +153,8 @@ jobs:
               "updated_at": now.isoformat(),
               "retry_at": retry_at.isoformat(),
               "retry_pending": True,
-              "overall": {"percent": 0, "stage": "Aguardando reinicialização", "message": "Falha na conexão do proxy. Nova tentativa automática em 15 minutos."},
+              "retry_reason": "Falha de rede ou proxy reconhecida pelo robô.",
+              "overall": {"percent": 0, "stage": "Aguardando reinicialização", "message": "Falha de rede/proxy reconhecida. Nova tentativa automática em 15 minutos."},
               "files": []
           }
           body = {"message":"Registra reinicialização automática do robô após falha","content":base64.b64encode(json.dumps(payload,ensure_ascii=False,indent=2).encode()).decode(),"branch":"robot-status"}
