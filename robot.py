@@ -911,57 +911,57 @@ async def collect_svrbr_reports(
         # uma nova execução completa após 15 minutos.
         set_overall_progress(4, "Conectando ao SVRBR", "Validando proxy GTI — verificação única")
         await check_proxy_endpoint(proxy_host, proxy_port)
-            set_overall_progress(5, "Conectando ao SVRBR", "Proxy GTI conectado; abrindo navegador")
-            browser = await playwright.chromium.launch(
-                headless=True,
-                proxy=proxy_config,
-            )
-            context = await browser.new_context(accept_downloads=True)
-            source_page = await context.new_page()
-            set_overall_progress(5, "Acessando o SVRBR", "Fazendo login no sistema de relatórios")
-            await login_svrbr(source_page)
-            set_overall_progress(7, "Coletando relatórios", "Login no SVRBR confirmado; iniciando relatórios")
+        set_overall_progress(5, "Conectando ao SVRBR", "Proxy GTI conectado; abrindo navegador")
+        browser = await playwright.chromium.launch(
+            headless=True,
+            proxy=proxy_config,
+        )
+        context = await browser.new_context(accept_downloads=True)
+        source_page = await context.new_page()
+        set_overall_progress(5, "Acessando o SVRBR", "Fazendo login no sistema de relatórios")
+        await login_svrbr(source_page)
+        set_overall_progress(7, "Coletando relatórios", "Login no SVRBR confirmado; iniciando relatórios")
 
-            if run_base:
-                log.info(
-                    "PERÍODO BASE - MOTORISTAS (SUPABASE): %s até %s.",
-                    iso(previous_start), iso(previous_end)
-                )
-                await download_driver_csv(
-                    source_page, previous_start, previous_end,
-                    driver_previous_file, "drivers_previous",
-                    "Motoristas — mês anterior (base)",
-                )
-
+        if run_base:
             log.info(
-                "PERÍODO ATUAL - MOTORISTAS: %s até %s.",
-                iso(current_start), iso(current_end)
+                "PERÍODO BASE - MOTORISTAS (SUPABASE): %s até %s.",
+                iso(previous_start), iso(previous_end)
             )
             await download_driver_csv(
-                source_page, current_start, current_end,
-                driver_current_file, "drivers_current",
-                "Motoristas — mês atual",
+                source_page, previous_start, previous_end,
+                driver_previous_file, "drivers_previous",
+                "Motoristas — mês anterior (base)",
             )
 
-            log.info(
-                "PERÍODO ATUAL - PASSAGEIROS: %s até %s.",
-                iso(current_start), iso(current_end)
+        log.info(
+            "PERÍODO ATUAL - MOTORISTAS: %s até %s.",
+            iso(current_start), iso(current_end)
+        )
+        await download_driver_csv(
+            source_page, current_start, current_end,
+            driver_current_file, "drivers_current",
+            "Motoristas — mês atual",
+        )
+
+        log.info(
+            "PERÍODO ATUAL - PASSAGEIROS: %s até %s.",
+            iso(current_start), iso(current_end)
+        )
+        await download_passenger_csv(
+            source_page, current_start, current_end,
+            passenger_file, "passengers_current",
+        )
+        try:
+            await download_annual_csv(source_page, annual_file)
+        except Exception as annual_download_exc:
+            annual_message = str(annual_download_exc).splitlines()[0][:220] or annual_download_exc.__class__.__name__
+            progress_update(
+                "annual_partners", "Desempenho Anual (Sócios)",
+                PROGRESS_FILES.get("annual_partners", {}).get("percent", 0),
+                "failed", "Falha isolada no download anual: " + annual_message,
             )
-            await download_passenger_csv(
-                source_page, current_start, current_end,
-                passenger_file, "passengers_current",
-            )
-            try:
-                await download_annual_csv(source_page, annual_file)
-            except Exception as annual_download_exc:
-                annual_message = str(annual_download_exc).splitlines()[0][:220] or annual_download_exc.__class__.__name__
-                progress_update(
-                    "annual_partners", "Desempenho Anual (Sócios)",
-                    PROGRESS_FILES.get("annual_partners", {}).get("percent", 0),
-                    "failed", "Falha isolada no download anual: " + annual_message,
-                )
-                log.exception("Falha isolada ao baixar o CSV anual; as etapas de motoristas e passageiros continuarão.")
-            log.info("Coleta dos relatórios concluída.")
+            log.exception("Falha isolada ao baixar o CSV anual; as etapas de motoristas e passageiros continuarão.")
+        log.info("Coleta dos relatórios concluída.")
         except Exception as exc:
             if browser:
                 try:
