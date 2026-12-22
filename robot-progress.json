@@ -1,10 +1,10 @@
 {
   "run_id": "51102804309",
-  "updated_at": "2026-12-22T13:00:21.540711-03:00",
+  "updated_at": "2026-12-22T13:00:23.764590-03:00",
   "overall": {
     "percent": 51,
-    "stage": "Coleta dos relatórios",
-    "message": "Abrindo relatório anual no SVRBR"
+    "stage": "Acessando sistema",
+    "message": "Abrindo relatório anual de corridas (Sócios) — tentativa 1/5"
   },
   "files": [
     {
