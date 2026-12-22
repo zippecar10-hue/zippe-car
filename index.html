@@ -34,7 +34,8 @@
     .robot-status-light { display:inline-block; width:13px; height:13px; flex:0 0 13px; border-radius:9999px; background:#94a3b8; box-shadow:0 0 0 3px rgba(148,163,184,.16); }
     .robot-status-idle { background:#94a3b8; }
     .robot-status-queued { background:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.16); }
-    .robot-status-running { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.18); animation:robotLightPulse 1.1s ease-in-out infinite; }
+    .robot-status-running { background:linear-gradient(135deg,#0066FF 0%,#0066FF 45%,#22c55e 55%,#16a34a 100%); background-size:220% 220%; box-shadow:0 0 0 3px rgba(0,102,255,.20),0 0 12px rgba(34,197,94,.35); animation:robotLightPulse 1.1s ease-in-out infinite,robotLightColorFlow 1.8s ease-in-out infinite; }
+    @keyframes robotLightColorFlow { 0%,100% { background-position:0% 50%; box-shadow:0 0 0 3px rgba(0,102,255,.22),0 0 10px rgba(34,197,94,.25); } 50% { background-position:100% 50%; box-shadow:0 0 0 3px rgba(34,197,94,.22),0 0 12px rgba(0,102,255,.35); } }
     .robot-status-success { background:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.16); }
     .robot-status-failed { background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.16); }
     @keyframes robotLightPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(.82); } }
