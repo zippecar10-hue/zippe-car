@@ -1333,17 +1333,24 @@ async def load_passenger_csv(page, file_path):
     await page.locator("#adminSubTabPassengerBonusBtn").click()
     await page.wait_for_timeout(500)
     await page.locator("#paxRidesRawTextarea").fill("")
-    await page.locator("#paxRidesReportFileInput").set_input_files(str(file_path))
-    await page.wait_for_function(
-        "() => (document.getElementById('paxRidesRawTextarea')?.value || '').trim().length > 0",
-        timeout=60000,
-    )
-    await page.wait_for_function(
-        "() => !/Carregue um CSV/.test(document.getElementById('paxRidesPreviewList')?.textContent || '')",
-        timeout=60000,
-    )
-    preview_text = await page.locator("#paxRidesPreviewBadge").inner_text()
-    log.info("CSV original de passageiros carregado; prévia do painel: %s.", preview_text)
+    # A prévia do robô deve ser somente leitura: não grava o ledger nem dispara
+    # sincronizações automáticas antes do processamento explícito do relatório.
+    await page.evaluate("() => { window.__zippeRobotPreviewOnly = true; }")
+    try:
+        await page.locator("#paxRidesReportFileInput").set_input_files(str(file_path))
+        await page.wait_for_function(
+            "() => (document.getElementById('paxRidesRawTextarea')?.value || '').trim().length > 0",
+            timeout=60000,
+        )
+        await page.wait_for_function(
+            "() => !/Carregue um CSV/.test(document.getElementById('paxRidesPreviewList')?.textContent || '')",
+            timeout=60000,
+        )
+        preview_text = await page.locator("#paxRidesPreviewBadge").inner_text()
+        log.info("CSV original de passageiros carregado; prévia somente leitura: %s.", preview_text)
+    finally:
+        # Libera a gravação somente para o botão de processamento abaixo.
+        await page.evaluate("() => { delete window.__zippeRobotPreviewOnly; }")
 
     await page.locator("#toastContainer").evaluate("(el) => el.replaceChildren()")
     await click_text(
