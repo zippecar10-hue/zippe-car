@@ -1,39 +1,10 @@
 {
-  "run_id": "51149774098",
-  "updated_at": "2026-12-22T16:33:29.138455-03:00",
+  "run_id": "51155939909",
+  "updated_at": "2026-12-22T17:00:58.875775-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Execução com falha",
-    "message": "O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint do proxy GTI (gw101.gtiproxy.com:20466) em uma única verificação. A execução será encerrada para permi"
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_previous",
-      "label": "Motoristas — mês anterior (base)",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint do proxy GTI (gw101.gtiproxy.com:20466) em uma única verificação. A execução será encerrada "
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint do proxy GTI (gw101.gtiproxy.com:20466) em uma única verificação. A execução será encerrada "
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint do proxy GTI (gw101.gtiproxy.com:20466) em uma única verificação. A execução será encerrada "
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint do proxy GTI (gw101.gtiproxy.com:20466) em uma única verificação. A execução será encerrada "
-    }
-  ]
+  "files": []
 }
