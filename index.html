@@ -12353,7 +12353,7 @@ return {
           const data = await response.json();
           const files = Array.isArray(data.files) ? data.files : [];
           const updated = getElementSafe('robotProgressUpdated');
-          if (data.retry_pending === true && !files.length) {
+          if (data.retry_pending === true) {
             const retryAt = Date.parse(data.retry_at || '');
             const remaining = Number.isFinite(retryAt) ? Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)) : 0;
             const elapsed = Math.max(0, Math.min(900, 900 - remaining));
@@ -12390,7 +12390,7 @@ return {
               ? 'Falha de rede/proxy identificada. Nova tentativa automática em ' + countdown + '.'
               : 'Tempo concluído. Aguardando o GitHub iniciar a nova tentativa automática.';
             if (updated) updated.textContent = 'Aguardando reinicialização • ' + formatDate(data.updated_at);
-            setRobotExecutionIndicator('queued', remaining > 0 ? 'REINÍCIO EM 15 MINUTOS' : 'INICIALIZANDO NOVA TENTATIVA');
+            setRobotExecutionIndicator('running', remaining > 0 ? '2ª ETAPA — AGUARDANDO REINÍCIO' : '2ª ETAPA — INICIALIZANDO NOVA TENTATIVA');
             setText('robotStatusValue', remaining > 0
               ? 'Erro reconhecido — aguardando reinicialização em ' + countdown
               : 'Inicializando nova tentativa de coleta');
