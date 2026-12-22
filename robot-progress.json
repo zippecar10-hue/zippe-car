@@ -1,10 +1,10 @@
 {
   "run_id": "50941789335",
-  "updated_at": "2026-12-21T22:10:52.405816-03:00",
+  "updated_at": "2026-12-21T22:11:04.700414-03:00",
   "overall": {
     "percent": 94,
-    "stage": "Processando passageiros",
-    "message": "Enviando o CSV original de corridas à área de passageiros"
+    "stage": "Coleta dos relatórios",
+    "message": "Falha: O painel informou falha ao salvar os dados de passageiros na nuvem: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to sta"
   },
   "files": [
     {
@@ -25,8 +25,8 @@
       "key": "annual_partners",
       "label": "Desempenho Anual (Sócios)",
       "percent": 65,
-      "status": "in_progress",
-      "message": "CSV anual original baixado e validado (3639185 bytes)"
+      "status": "failed",
+      "message": "Falha: O painel informou falha ao salvar os dados de passageiros na nuvem: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to sta"
     }
   ]
 }
