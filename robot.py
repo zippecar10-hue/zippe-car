@@ -1354,15 +1354,21 @@ async def load_passenger_csv(page, file_path):
     await page.wait_for_function(
         """() => {
           const text = document.getElementById("toastContainer")?.textContent || "";
-          return /corrida\\(s\\) processada\\(s\\)/i.test(text)
+          return /corrida[(]s[)] processada[(]s[)]/i.test(text)
             || /nenhuma corrida nova para pontuar/i.test(text)
-            || /corrida\\(s\\) finalizada\(s\) registrada\\(s\\)/i.test(text)
+            || /corrida[(]s[)] finalizada[(]s[)] registrada[(]s[)]/i.test(text)
             || /nenhuma linha de corrida válida encontrada/i.test(text)
-            || /nenhuma corrida elegível encontrada/i.test(text);
+            || /nenhuma corrida elegível encontrada/i.test(text)
+            || /não foi possível confirmar o salvamento na nuvem/i.test(text);
         }""",
         timeout=60000,
     )
     result_text = (await page.locator("#toastContainer").inner_text()).strip()
+    if re.search(r"não foi possível confirmar o salvamento na nuvem", result_text, re.I):
+        raise RuntimeError(
+            "O painel informou falha ao salvar os dados de passageiros na nuvem: "
+            + result_text[:220]
+        )
     if re.search(
         r"nenhuma linha de corrida válida encontrada|nenhuma corrida elegível encontrada",
         result_text,
