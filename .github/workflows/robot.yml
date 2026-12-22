@@ -4,9 +4,16 @@ on:
   schedule:
     - cron: "0 */2 * * *"
   workflow_dispatch:
+    inputs:
+      retry_after_failure:
+        description: "Execução de reinício automático após falha"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: zippe-car-report-robot
@@ -82,3 +89,68 @@ jobs:
       - name: Limpar arquivos temporários
         if: always()
         run: rm -rf tmp_reports
+
+  retry-once-after-failure:
+    needs: collect-and-import
+    if: ${{ needs.collect-and-import.result == 'failure' && inputs.retry_after_failure != true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Registrar espera de 15 minutos no painel do robô
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAILED_RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import base64, datetime, json, os, urllib.request
+          token = os.environ["GITHUB_TOKEN"]
+          api = "https://api.github.com/repos/" + os.environ["REPO"]
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": "Bearer " + token,
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "zippe-car-robot-retry",
+          }
+          def request(url, method="GET", body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(url, data=data, headers={**headers, "Content-Type":"application/json"}, method=method)
+              with urllib.request.urlopen(req, timeout=20) as response:
+                  return json.loads(response.read().decode() or "{}")
+          try:
+              ref = request(api + "/git/ref/heads/robot-status")
+          except Exception:
+              main = request(api + "/git/ref/heads/main")
+              try:
+                  request(api + "/git/refs", "POST", {"ref":"refs/heads/robot-status","sha":main["object"]["sha"]})
+              except Exception:
+                  pass
+          file_url = api + "/contents/robot-progress.json?ref=robot-status"
+          try:
+              existing = request(file_url)
+              sha = existing.get("sha")
+          except Exception:
+              sha = None
+          now = datetime.datetime.now(datetime.timezone.utc)
+          retry_at = now + datetime.timedelta(minutes=15)
+          payload = {
+              "run_id": os.environ["FAILED_RUN_ID"],
+              "updated_at": now.isoformat(),
+              "retry_at": retry_at.isoformat(),
+              "retry_pending": True,
+              "overall": {"percent": 0, "stage": "Aguardando reinicialização", "message": "Falha na conexão do proxy. Nova tentativa automática em 15 minutos."},
+              "files": []
+          }
+          body = {"message":"Registra reinicialização automática do robô após falha","content":base64.b64encode(json.dumps(payload,ensure_ascii=False,indent=2).encode()).decode(),"branch":"robot-status"}
+          if sha: body["sha"] = sha
+          request(api + "/contents/robot-progress.json", "PUT", body)
+          PY
+
+      - name: Aguardar 15 minutos
+        run: sleep 900
+
+      - name: Inicializar uma única nova execução
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run robot.yml --ref "${{ github.ref_name }}" -f retry_after_failure=true
