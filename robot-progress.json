@@ -1,39 +1,10 @@
 {
-  "run_id": "50930363378",
-  "updated_at": "2026-12-21T21:01:25.631815-03:00",
+  "run_id": "50931845855",
+  "updated_at": "2026-12-21T21:08:00.107225-03:00",
   "overall": {
-    "percent": 100,
-    "stage": "Arquivos enviados",
-    "message": "CSVs carregados nas prévias; nenhum cálculo ou crédito executado"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_previous",
-      "label": "Motoristas — mês anterior (base)",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV da base anterior carregado na prévia do painel"
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV do mês atual carregado na prévia do painel"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV carregado na prévia; processamento não executado pelo robô"
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV carregado na prévia; consolidação não executada pelo robô"
-    }
-  ]
+  "files": []
 }
