@@ -2947,7 +2947,22 @@
             <div class="self-start min-w-0 rounded-2xl border border-blue-200 bg-[#DCEBFF] p-3.5"><p class="text-xs font-bold text-[#24518A]">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1 break-words">Aguardando robô</p></div>
           </div>
 
-                    <section class="border border-blue-100 rounded-2xl p-4 sm:p-5 space-y-4">
+          <section id="robotRetryPanel" class="hidden rounded-2xl border border-blue-200 bg-[#F0F5FF] p-4 sm:p-5 space-y-3" aria-live="polite">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-extrabold text-[#002366]">Reinicialização automática após erro</h2>
+                <p id="robotRetryMessage" class="text-xs text-slate-600 mt-1">O robô identificou uma falha temporária e está aguardando para tentar novamente.</p>
+              </div>
+              <span id="robotRetryCountdown" class="text-xl font-black tabular-nums text-[#002366]">15:00</span>
+            </div>
+            <div id="robotRetryDots" class="flex flex-wrap items-center gap-2" role="progressbar" aria-label="Tempo de espera de 15 minutos até a nova tentativa" aria-valuemin="0" aria-valuemax="900" aria-valuenow="0"></div>
+            <div class="flex items-center justify-between gap-3 text-[10px] font-semibold text-slate-500">
+              <span>Erro identificado</span><span id="robotRetryElapsed">0 de 15 minutos</span><span>Nova tentativa</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Cada bolinha representa um minuto. Ao completar as 15 bolinhas, o GitHub Actions inicia uma nova execução da coleta dos CSVs.</p>
+          </section>
+
+          <section class="border border-blue-100 rounded-2xl p-4 sm:p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div><h2 class="font-extrabold text-[#002366]">Progresso dos arquivos CSV</h2><p id="robotProgressUpdated" class="text-xs text-slate-500 mt-1">Aguardando dados da execução…</p></div>
               <span id="robotProgressRun" class="text-[11px] font-bold text-slate-500">Sem execução ativa</span>
