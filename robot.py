@@ -312,45 +312,27 @@ class ProxyEndpointConnectionError(RuntimeError):
     """Falha ao abrir conexão TCP com o endpoint do proxy GTI."""
 
 
-async def check_proxy_endpoint(host, port, attempts=12):
-    """Aguarda o proxy GTI com janela ampliada para oscilações temporárias de rede."""
-    retry_delay = 15
+async def check_proxy_endpoint(host, port):
+    """Faz uma única verificação TCP do proxy GTI; falha rapidamente para permitir reinício agendado."""
     connect_timeout = 15
-    last_error = None
-
-    for attempt in range(1, attempts + 1):
-        try:
-            set_overall_progress(4, "Conectando ao SVRBR", f"Testando conexão com proxy GTI — tentativa {attempt}/{attempts}")
-            log.info(
-                "Verificando conexão TCP com o proxy GTI (tentativa %s/%s; timeout %ss).",
-                attempt, attempts, connect_timeout
-            )
-            connection = await asyncio.to_thread(
-                socket.create_connection, (host, port), connect_timeout
-            )
-            connection.close()
-            log.info("Conexão TCP com o proxy GTI confirmada; iniciando acesso ao SVRBR.")
-            return
-        except OSError as exc:
-            last_error = exc
-            log.warning(
-                "Proxy GTI ainda indisponível (tentativa %s/%s): %s",
-                attempt, attempts, str(exc).splitlines()[0]
-            )
-            if attempt < attempts:
-                log.info(
-                    "Aguardando %s segundos antes de testar novamente o endpoint GTI.",
-                    retry_delay
-                )
-                await asyncio.sleep(retry_delay)
-
-    raise ProxyEndpointConnectionError(
-        "O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint "
-        f"do proxy GTI ({host}:{port}) após {attempts} tentativas, durante cerca de "
-        f"{attempts * connect_timeout + (attempts - 1) * retry_delay} segundos. "
-        "Isso não confirma falha de usuário/senha. Compare o IP público e a região do runner "
-        "com os registros do provedor GTI e verifique bloqueios/limites de conexão."
-    ) from last_error
+    set_overall_progress(4, "Conectando ao SVRBR", "Verificando uma vez a conexão com o proxy GTI")
+    log.info(
+        "Verificando conexão TCP com o proxy GTI (verificação única; timeout %ss).",
+        connect_timeout,
+    )
+    try:
+        connection = await asyncio.to_thread(
+            socket.create_connection, (host, port), connect_timeout
+        )
+        connection.close()
+        log.info("Conexão TCP com o proxy GTI confirmada; iniciando acesso ao SVRBR.")
+    except OSError as exc:
+        log.error("Falha na verificação única do proxy GTI: %s", str(exc).splitlines()[0])
+        raise ProxyEndpointConnectionError(
+            "O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint "
+            f"do proxy GTI ({host}:{port}) em uma única verificação. "
+            "A execução será encerrada para permitir uma nova tentativa automática após 15 minutos."
+        ) from exc
 
 
 async def goto_with_retry(page, url, description, attempts=5):
