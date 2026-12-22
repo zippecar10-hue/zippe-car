@@ -1,32 +1,10 @@
 {
-  "run_id": "50941789335",
-  "updated_at": "2026-12-21T22:11:06.284987-03:00",
+  "run_id": "50947695370",
+  "updated_at": "2026-12-21T22:47:02.617598-03:00",
   "overall": {
-    "percent": 94,
-    "stage": "Execução com falha",
-    "message": "O painel informou falha ao salvar os dados de passageiros na nuvem: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to sta"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "Importação do mês atual confirmada na nuvem"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV original baixado (309261 bytes)"
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 65,
-      "status": "failed",
-      "message": "Falha: O painel informou falha ao salvar os dados de passageiros na nuvem: Os pontos foram calculados, mas NÃO foi possível confirmar o salvamento na nuvem: canceling statement due to sta"
-    }
-  ]
+  "files": []
 }
