@@ -10318,8 +10318,8 @@ return {
         });
         passengerState.processedRideIds=Array.from(processedSet);
         passengerState.passengerProcessingReports=Array.isArray(passengerState.passengerProcessingReports)?passengerState.passengerProcessingReports:[];
-        passengerState.passengerProcessingReports.push({createdAtISO:now.toISOString(),totalRows:parsedRows.length,credited:creditedRides,duplicates:duplicateRides,unregistered:unregisteredRides,canceled:canceledRides,operational:operationalRides,totalPoints:totalPointsAdded,rows:reportRows.slice(0,500)});
-        passengerState.passengerProcessingReports=passengerState.passengerProcessingReports.slice(-30);
+        passengerState.passengerProcessingReports.push({createdAtISO:now.toISOString(),totalRows:parsedRows.length,credited:creditedRides,duplicates:duplicateRides,unregistered:unregisteredRides,canceled:canceledRides,operational:operationalRides,totalPoints:totalPointsAdded,rows:reportRows.slice(0,300)});
+        passengerState.passengerProcessingReports=passengerState.passengerProcessingReports.slice(-10);
         savePassengerState();
         renderPassengerRidesPreview();
         renderPassengerAdminSection();
