@@ -962,25 +962,25 @@ async def collect_svrbr_reports(
             )
             log.exception("Falha isolada ao baixar o CSV anual; as etapas de motoristas e passageiros continuarão.")
         log.info("Coleta dos relatórios concluída.")
-        except Exception as exc:
-            if browser:
-                try:
-                    await browser.close()
-                except Exception as close_exc:
-                    log.warning("Falha ao fechar navegador após erro: %s", close_exc)
-            if is_recoverable_network_error(exc):
-                log.error(
-                    "RETRYABLE_NETWORK_ERROR: falha transitória de rede/proxy reconhecida. "
-                    "O workflow poderá reiniciar a coleta após 15 minutos. Tipo=%s | detalhe=%s",
-                    type(exc).__name__, str(exc).splitlines()[0][:240],
-                )
-            else:
-                log.error(
-                    "Falha não classificada como transitória; não haverá repetição automática. "
-                    "Tipo=%s | detalhe=%s",
-                    type(exc).__name__, str(exc).splitlines()[0][:240],
-                )
-            raise
+    except Exception as exc:
+        if browser:
+            try:
+                await browser.close()
+            except Exception as close_exc:
+                log.warning("Falha ao fechar navegador após erro: %s", close_exc)
+        if is_recoverable_network_error(exc):
+            log.error(
+                "RETRYABLE_NETWORK_ERROR: falha transitória de rede/proxy reconhecida. "
+                "O workflow poderá reiniciar a coleta após 15 minutos. Tipo=%s | detalhe=%s",
+                type(exc).__name__, str(exc).splitlines()[0][:240],
+            )
+        else:
+            log.error(
+                "Falha não classificada como transitória; não haverá repetição automática. "
+                "Tipo=%s | detalhe=%s",
+                type(exc).__name__, str(exc).splitlines()[0][:240],
+            )
+        raise
 
 
 async def login_panel_supabase(page):
