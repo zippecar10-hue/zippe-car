@@ -897,33 +897,20 @@ async def collect_svrbr_reports(
     previous_start, previous_end, current_start, current_end, passenger_file,
     driver_current_file, driver_previous_file, annual_file,
 ):
-    """Coleta CSVs com uma recuperação completa de navegador em falhas de rede."""
+    """Coleta CSVs em uma única tentativa; falhas transitórias são retomadas pelo workflow após 15 minutos."""
     proxy_server = f"http://{proxy_host}:{proxy_port}"
     proxy_config = {
         "server": proxy_server,
         "username": os.environ["PROXY_USERNAME"],
         "password": os.environ["PROXY_PASSWORD"],
     }
-    max_browser_cycles = 2
-    last_error = None
-
-    set_overall_progress(2, "Preparando conexão", "Verificando a rede e preparando o acesso ao SVRBR")
-    for cycle in range(1, max_browser_cycles + 1):
-        browser = None
-        try:
-            if cycle == 1:
-                log_runner_network_context()
-            else:
-                log.warning(
-                    "AUTORRECUPERAÇÃO: iniciando ciclo %s/%s; "
-                    "o navegador anterior será substituído.",
-                    cycle, max_browser_cycles,
-                )
-                await asyncio.sleep(20)
-
-            # Revalida o endpoint antes de abrir um navegador novo.
-            set_overall_progress(4, "Conectando ao SVRBR", f"Validando proxy GTI — ciclo {cycle}/{max_browser_cycles}")
-            await check_proxy_endpoint(proxy_host, proxy_port)
+    browser = None
+    try:
+        log_runner_network_context()
+        # Verifica o proxy uma única vez. Se a rede falhar, o workflow agenda
+        # uma nova execução completa após 15 minutos.
+        set_overall_progress(4, "Conectando ao SVRBR", "Validando proxy GTI — verificação única")
+        await check_proxy_endpoint(proxy_host, proxy_port)
             set_overall_progress(5, "Conectando ao SVRBR", "Proxy GTI conectado; abrindo navegador")
             browser = await playwright.chromium.launch(
                 headless=True,
@@ -974,35 +961,26 @@ async def collect_svrbr_reports(
                     "failed", "Falha isolada no download anual: " + annual_message,
                 )
                 log.exception("Falha isolada ao baixar o CSV anual; as etapas de motoristas e passageiros continuarão.")
-            log.info("AUTORRECUPERAÇÃO: coleta dos relatórios concluída no ciclo %s.", cycle)
-            return
+            log.info("Coleta dos relatórios concluída.")
         except Exception as exc:
-            last_error = exc
             if browser:
                 try:
                     await browser.close()
                 except Exception as close_exc:
-                    log.warning("Falha ao fechar navegador durante recuperação: %s", close_exc)
-
-            if cycle >= max_browser_cycles or not is_recoverable_network_error(exc):
-                if not is_recoverable_network_error(exc):
-                    log.error(
-                        "AUTORRECUPERAÇÃO não será acionada: erro não classificado "
-                        "como falha de rede. Tipo=%s | detalhe=%s",
-                        type(exc).__name__, str(exc).splitlines()[0][:240],
-                    )
-                raise
-
-            log.warning(
-                "AUTORRECUPERAÇÃO: falha de rede identificada no ciclo %s/%s "
-                "(%s). O robô vai revalidar o proxy, abrir outro navegador, "
-                "refazer o login e repetir somente os downloads.",
-                cycle, max_browser_cycles,
-                str(exc).splitlines()[0][:240],
-            )
-
-    if last_error:
-        raise last_error
+                    log.warning("Falha ao fechar navegador após erro: %s", close_exc)
+            if is_recoverable_network_error(exc):
+                log.error(
+                    "RETRYABLE_NETWORK_ERROR: falha transitória de rede/proxy reconhecida. "
+                    "O workflow poderá reiniciar a coleta após 15 minutos. Tipo=%s | detalhe=%s",
+                    type(exc).__name__, str(exc).splitlines()[0][:240],
+                )
+            else:
+                log.error(
+                    "Falha não classificada como transitória; não haverá repetição automática. "
+                    "Tipo=%s | detalhe=%s",
+                    type(exc).__name__, str(exc).splitlines()[0][:240],
+                )
+            raise
 
 
 async def login_panel_supabase(page):
