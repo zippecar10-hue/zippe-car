@@ -153,4 +153,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh workflow run robot.yml --ref "${{ github.ref_name }}" -f retry_after_failure=true
+          gh workflow run robot.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.ref_name }}" -f retry_after_failure=true
