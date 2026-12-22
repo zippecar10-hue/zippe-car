@@ -1,10 +1,10 @@
 {
   "run_id": "51155939909",
-  "updated_at": "2026-12-22T17:03:01.122327-03:00",
+  "updated_at": "2026-12-22T17:03:03.898406-03:00",
   "overall": {
     "percent": 83,
-    "stage": "Enviando base mensal",
-    "message": "Importando o CSV original do mês anterior"
+    "stage": "Salvando base mensal",
+    "message": "Enviando motoristas_mes_anterior.csv ao importador do painel"
   },
   "files": [
     {
