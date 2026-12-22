@@ -1342,6 +1342,11 @@
               >
                 Processar Relatório &amp; Creditar Pontos (Ignorando IDs Repetidos)
               </button>
+
+              <section class="rounded-xl border border-blue-100 bg-white p-3 space-y-3" aria-label="Relatório de processamento de bônus de passageiros">
+                <div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="text-sm font-extrabold text-[#002366]">Relatório de Corridas Contabilizadas</h4><p class="text-[11px] text-slate-500">Resultado real após o processamento, sem repetir créditos.</p></div><span class="text-[10px] font-bold text-slate-500">Somente Bônus Passageiros</span></div>
+                <div id="paxProcessingReportsList" class="max-h-[520px] overflow-auto rounded-lg border border-blue-100 bg-slate-50 text-xs"><p class="p-3 text-slate-400 italic">Nenhum processamento registrado nesta área ainda.</p></div>
+              </section>
             </div>
 
             <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-blue-100 shadow-sm space-y-4">
@@ -8670,6 +8675,7 @@ return {
           participationRules:
             '1. Faça seu cadastro informando o mesmo Nome Completo utilizado no aplicativo Zippê Car.\n2. Baixe o aplicativo oficial no botão ao lado e realize suas corridas normalmente.\n3. A cada atualização da central, suas corridas finalizadas somam pontos proporcionais ao valor da viagem (corridas maiores geram mais pontos!).\n4. Troque seus pontos acumulados por descontos e corridas grátis.',
           processedRideIds: [],
+          passengerProcessingReports: [],
           driverRideLedger: [],
           rewards: [
             { id: 'rew-5', title: 'R$ 5,00 de Desconto na Próxima Corrida', benefitBrl: 5, cost: 170, startDate: '', endDate: '', active: true },
@@ -8690,7 +8696,7 @@ return {
       function hydrateRemoteState(data) {
         if (!data || typeof data !== 'object') return;
         const def = createDefaultPassengerState();
-        passengerState = { ...def, ...data, passengers: Array.isArray(data.passengers) ? data.passengers : [], rewards: Array.isArray(data.rewards) ? data.rewards : def.rewards, redemptionRequests: Array.isArray(data.redemptionRequests) ? data.redemptionRequests : [], processedRideIds: Array.isArray(data.processedRideIds) ? data.processedRideIds : [], driverRideLedger: Array.isArray(data.driverRideLedger) ? data.driverRideLedger : [] };
+        passengerState = { ...def, ...data, passengers: Array.isArray(data.passengers) ? data.passengers : [], rewards: Array.isArray(data.rewards) ? data.rewards : def.rewards, redemptionRequests: Array.isArray(data.redemptionRequests) ? data.redemptionRequests : [], processedRideIds: Array.isArray(data.processedRideIds) ? data.processedRideIds : [], passengerProcessingReports: Array.isArray(data.passengerProcessingReports) ? data.passengerProcessingReports : [], driverRideLedger: Array.isArray(data.driverRideLedger) ? data.driverRideLedger : [] };
         memoryPassengerState = passengerState;
       }
 
@@ -10246,6 +10252,28 @@ return {
         showToast(`${createdCount} passageiro(s) cadastrado(s)! Agora clique em "Processar Relatório & Creditar Pontos".`);
       }
 
+      function escapePassengerReportHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      }
+      function renderPassengerProcessingReports() {
+        const container = getElementSafe('paxProcessingReportsList');
+        if (!container) return;
+        const reports = Array.isArray(passengerState.passengerProcessingReports) ? passengerState.passengerProcessingReports : [];
+        if (!reports.length) { container.innerHTML = '<p class="p-3 text-slate-400 italic">Nenhum processamento registrado nesta área ainda.</p>'; return; }
+        container.innerHTML = reports.slice().reverse().map((report,index) => {
+          const esc = escapePassengerReportHtml;
+          const rows = Array.isArray(report.rows) ? report.rows : [];
+          const body = rows.map(row => {
+            const color = row.resultCode === 'credited' ? 'text-emerald-700' : (['duplicate','unregistered','homonym_conflict'].includes(row.resultCode) ? 'text-amber-700' : 'text-slate-600');
+            const pts = Number(row.pointsCredited || 0);
+            return '<tr class="border-b border-slate-100 align-top"><td class="px-2 py-2 font-mono">'+esc(row.rideId || '—')+'<div class="text-[10px] text-slate-400">'+esc(row.rideDate || '—')+'</div></td><td class="px-2 py-2">'+esc(row.passengerName || 'Não identificado')+'<div class="text-[10px] '+color+' font-bold">'+esc(row.resultLabel || 'Analisada')+'</div></td><td class="px-2 py-2 text-right">'+esc(row.rideValueLabel || '—')+'<div class="font-bold text-emerald-700">'+(pts?'+'+pts+' pts':'0 pts')+'</div></td><td class="px-2 py-2 text-slate-500">'+esc(row.reason || '')+'</td></tr>';
+          }).join('');
+          const date = report.createdAtISO ? new Date(report.createdAtISO).toLocaleString('pt-BR') : 'Data não informada';
+          const omitted = Math.max(0,Number(report.totalRows || rows.length)-rows.length);
+          return '<details class="border-b border-blue-100 bg-white" '+(index===0?'open':'')+'><summary class="cursor-pointer list-none p-3 hover:bg-blue-50"><div class="flex flex-wrap justify-between gap-2"><strong class="text-[#002366]">'+esc(date)+'</strong><span>'+Number(report.totalRows||0)+' corridas</span></div><div class="mt-2 flex flex-wrap gap-3 text-[10px]"><b class="text-emerald-700">Aprovadas: '+Number(report.credited||0)+'</b><b class="text-amber-700">Repetidas: '+Number(report.duplicates||0)+'</b><b class="text-amber-700">Não cadastradas: '+Number(report.unregistered||0)+'</b><span>Canceladas: '+Number(report.canceled||0)+'</span><span>Operacionais: '+Number(report.operational||0)+'</span><b class="text-emerald-700">+'+Number(report.totalPoints||0)+' pontos</b></div></summary><div class="overflow-x-auto"><table class="w-full min-w-[650px] text-left text-[10px]"><thead class="bg-blue-50 text-[#002366]"><tr><th class="px-2 py-2">ID / Data</th><th class="px-2 py-2">Passageiro / Resultado</th><th class="px-2 py-2 text-right">Valor / Pontos</th><th class="px-2 py-2">Motivo</th></tr></thead><tbody>'+body+'</tbody></table></div>'+(omitted?'<p class="p-2 text-amber-700">Exibição limitada: '+omitted+' linha(s) não incluídas.</p>':'')+'</details>';
+        }).join('');
+      }
+
       function processPassengerRidesReport() {
         const raw = getElementSafe('paxRidesRawTextarea')?.value || '';
         const parsedRows = parsePassengerRidesReportText(raw);
@@ -10261,45 +10289,37 @@ return {
           return;
         }
 
-        if (eligibleRows.length === 0) {
-          const dupCount = parsedRows.filter((r) => r.eligibility === 'duplicate').length;
-          if (dupCount > 0) {
-            showToast(`Nenhuma corrida nova para pontuar (${dupCount} ID(s) já haviam sido processados anteriormente).`, 'info');
-          } else if (driverRidesAdded > 0) {
-            showToast(`${driverRidesAdded} corrida(s) finalizada(s) registrada(s) para a bonificação dos motoristas. Nenhum ponto de passageiro foi creditado.`);
-          } else {
-            showToast('Nenhuma corrida elegível encontrada. Confira se o relatório contém corridas finalizadas e nomes de motoristas cadastrados na frota.', 'error');
-          }
-          return;
-        }
-
         const processedSet = new Set((passengerState.processedRideIds || []).map((id) => String(id).trim()));
-        const nowStr = new Date().toLocaleDateString('pt-BR');
-        let creditedRides = 0;
-        let totalPointsAdded = 0;
-
-        eligibleRows.forEach((r) => {
-          if (processedSet.has(r.rideId)) return;
-          const pax = passengerState.passengers.find((p) => p.id === r.registeredPax.id);
-          if (!pax) return;
-
-          processedSet.add(r.rideId);
-          const creditedLot = creditPassengerPoints(pax, r.points, `Corrida #${r.rideId}`, r.rideDate ? (() => { const m = String(r.rideDate).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : getTodayIsoLocal(); })() : getTodayIsoLocal());
-          pax.ridesCount = Number(pax.ridesCount || 0) + 1;
-          pax.totalSpent = round2(Number(pax.totalSpent || 0) + Number(r.rideValue || 0));
-          pax.history = Array.isArray(pax.history) ? pax.history : [];
-          pax.history.unshift({
-            date: r.rideDate || nowStr,
-            label: `Corrida #${r.rideId} (${formatBRL(r.rideValue)})`,
-            delta: `+${r.points} pts`,
-            expiresAtISO: creditedLot?.expiresAtISO || ''
-          });
-
-          creditedRides++;
-          totalPointsAdded += Number(r.points || 0);
+        const now = new Date();
+        const nowStr = now.toLocaleDateString('pt-BR');
+        let creditedRides = 0, totalPointsAdded = 0, duplicateRides = 0, unregisteredRides = 0, canceledRides = 0, operationalRides = 0;
+        const reportRows = parsedRows.map((r) => {
+          const rideId = String(r.rideId || '').trim();
+          const row = { rideId, rideDate: r.rideDate || '', passengerName: r.registeredPax?.name || r.passengerName || '', rideValueLabel: formatBRL(Number(r.rideValue || 0)), pointsCredited: 0, resultCode: r.eligibility || 'review', resultLabel: r.reasonLabel || 'Não elegível para pontuação', reason: r.reasonLabel || 'Não elegível para pontuação' };
+          if (r.eligibility === 'eligible') {
+            if (rideId && processedSet.has(rideId)) {
+              duplicateRides++; row.resultCode='duplicate'; row.resultLabel='Ignorada — ID já processado'; row.reason='Esta corrida já havia sido processada; nenhum ponto foi creditado novamente.'; return row;
+            }
+            const pax = passengerState.passengers.find((p) => p.id === r.registeredPax?.id);
+            if (!pax) {
+              unregisteredRides++; row.resultCode='unregistered'; row.resultLabel='Não aprovada — passageiro não cadastrado'; row.reason='Passageiro não localizado na base no momento do processamento.'; return row;
+            }
+            if (rideId) processedSet.add(rideId);
+            const creditedLot = creditPassengerPoints(pax, r.points, `Corrida #${rideId}`, r.rideDate ? (() => { const m=String(r.rideDate).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m?`${m[3]}-${m[2]}-${m[1]}`:getTodayIsoLocal(); })() : getTodayIsoLocal());
+            pax.ridesCount=Number(pax.ridesCount||0)+1; pax.totalSpent=round2(Number(pax.totalSpent||0)+Number(r.rideValue||0)); pax.history=Array.isArray(pax.history)?pax.history:[];
+            pax.history.unshift({date:r.rideDate||nowStr,label:`Corrida #${rideId} (${formatBRL(r.rideValue)})`,delta:`+${r.points} pts`,expiresAtISO:creditedLot?.expiresAtISO||''});
+            creditedRides++; totalPointsAdded+=Number(r.points||0); row.resultCode='credited'; row.resultLabel='Aprovada — pontos creditados'; row.reason=`Passageiro identificado; ${Number(r.points||0)} ponto(s) creditado(s).`; row.pointsCredited=Number(r.points||0); return row;
+          }
+          if (r.eligibility==='duplicate') duplicateRides++;
+          else if (r.eligibility==='unregistered'||r.eligibility==='homonym_conflict') unregisteredRides++;
+          else if (r.eligibility==='canceled') canceledRides++;
+          else if (r.eligibility==='operational') operationalRides++;
+          return row;
         });
-
-        passengerState.processedRideIds = Array.from(processedSet);
+        passengerState.processedRideIds=Array.from(processedSet);
+        passengerState.passengerProcessingReports=Array.isArray(passengerState.passengerProcessingReports)?passengerState.passengerProcessingReports:[];
+        passengerState.passengerProcessingReports.push({createdAtISO:now.toISOString(),totalRows:parsedRows.length,credited:creditedRides,duplicates:duplicateRides,unregistered:unregisteredRides,canceled:canceledRides,operational:operationalRides,totalPoints:totalPointsAdded,rows:reportRows.slice(0,500)});
+        passengerState.passengerProcessingReports=passengerState.passengerProcessingReports.slice(-30);
         savePassengerState();
         renderPassengerRidesPreview();
         renderPassengerAdminSection();
@@ -10307,7 +10327,8 @@ return {
         if (typeof ZippeDriverBonusModule?.renderBonusAdminSection === 'function') {
           ZippeDriverBonusModule.renderBonusAdminSection();
         }
-        showToast(`${creditedRides} corrida(s) processada(s), ${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +${totalPointsAdded} pontos creditados!`);
+        if (creditedRides > 0) showToast(`${creditedRides} corrida(s) processada(s), ${driverRidesAdded} corrida(s) registrada(s) para os motoristas e +${totalPointsAdded} pontos creditados!`);
+        else showToast(`Relatório registrado: nenhuma nova corrida de passageiro recebeu pontos. ${driverRidesAdded} corrida(s) registrada(s) para os motoristas.`, 'info');
       }
 
       function updatePassengerProgramRules() {
@@ -10927,6 +10948,7 @@ return {
       }
 
       function renderPassengerAdminSection() {
+        renderPassengerProcessingReports();
         const m = getMarginProtectionMetrics(passengerState);
         setValueSafe('paxWelcomePointsInput', passengerState.welcomePoints ?? 15);
         setValueSafe('paxPointValidityDaysInput', getPassengerPointValidityDays());
