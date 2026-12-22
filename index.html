@@ -12354,7 +12354,6 @@ return {
           const updated = getElementSafe('robotProgressUpdated');
           if (data.retry_pending === true && !files.length) {
             const retryAt = Date.parse(data.retry_at || '');
-            const retryStarted = Date.parse(data.updated_at || '');
             const remaining = Number.isFinite(retryAt) ? Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)) : 0;
             const elapsed = Math.max(0, Math.min(900, 900 - remaining));
             const minutes = Math.floor(remaining / 60);
