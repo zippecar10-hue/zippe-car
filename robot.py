@@ -192,6 +192,18 @@ def iso(value):
     return value.strftime("%Y-%m-%d")
 
 
+def automatic_report_periods():
+    """Calcula os períodos oficiais pela data atual de Brasília."""
+    today = today_br()
+    current_start = date(today.year, today.month, 1)
+    previous_end = current_start - timedelta(days=1)
+    previous_start = date(previous_end.year, previous_end.month, 1)
+    return {
+        "previous": {"start": iso(previous_start), "end": iso(previous_end)},
+        "current": {"start": iso(current_start), "end": iso(today)},
+    }
+
+
 FILE_SHA256 = {}
 
 def sha256_file(path):
@@ -1020,9 +1032,9 @@ async def login_panel_supabase(page):
 
 
 
-async def load_robot_dry_run(page):
+async def load_robot_dry_run(page, automatic_periods):
     """Lê modo e períodos oficiais no Supabase; ausência ou inconsistência interrompe a execução."""
-    result = await page.evaluate("""async () => {
+    result = await page.evaluate("""async (automaticPeriods) => {
       if (typeof ZippeCloudSync === "undefined") {
         throw new Error("Módulo de sessão da nuvem não está disponível no painel.");
       }
@@ -1044,7 +1056,33 @@ async def load_robot_dry_run(page):
       if (typeof payload.dry_run !== "boolean") {
         throw new Error("A nuvem não retornou um estado DRY_RUN válido.");
       }
-      const periods = payload.settings?.periods;
+      let periods = payload.settings?.periods;
+      const wanted = automaticPeriods;
+      const periodsMatch = periods
+        && periods.previous?.start === wanted.previous.start
+        && periods.previous?.end === wanted.previous.end
+        && periods.current?.start === wanted.current.start
+        && periods.current?.end === wanted.current.end;
+      if (!periodsMatch) {
+        const saveResponse = await fetch("https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": "sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw",
+            "Authorization": "Bearer " + session.access_token
+          },
+          body: JSON.stringify({ action: "set_periods", periods: wanted })
+        });
+        const saved = await saveResponse.json().catch(() => ({}));
+        if (!saveResponse.ok || !saved.ok || saved.cloud_saved !== true
+            || saved.settings?.periods?.previous?.start !== wanted.previous.start
+            || saved.settings?.periods?.previous?.end !== wanted.previous.end
+            || saved.settings?.periods?.current?.start !== wanted.current.start
+            || saved.settings?.periods?.current?.end !== wanted.current.end) {
+          throw new Error(saved.error || "O Supabase não confirmou a atualização automática dos períodos oficiais.");
+        }
+        periods = saved.settings.periods;
+      }
       const validDate = value => typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
         && !Number.isNaN(Date.parse(value + "T00:00:00Z"))
         && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
@@ -1057,7 +1095,7 @@ async def load_robot_dry_run(page):
         throw new Error("Os períodos salvos no Supabase são inválidos ou se sobrepõem. Corrija as datas na Área do Robô.");
       }
       return { dry_run: payload.dry_run, periods, updated_at: payload.updated_at };
-    }""")
+    }""", automatic_periods)
     if not isinstance(result, dict) or not isinstance(result.get("dry_run"), bool):
         raise RuntimeError("Não foi possível validar o DRY_RUN na nuvem; execução interrompida por segurança.")
     periods = result.get("periods")
@@ -1315,7 +1353,8 @@ async def main():
             panel_context = await panel_browser.new_context(accept_downloads=True)
             panel_page = await panel_context.new_page()
             await login_panel_supabase(panel_page)
-            robot_settings = await load_robot_dry_run(panel_page)
+            automatic_periods = automatic_report_periods()
+            robot_settings = await load_robot_dry_run(panel_page, automatic_periods)
             dry_run = robot_settings["dry_run"]
             previous_start, previous_end = robot_settings["periods"]["previous"]
             current_start, current_end = robot_settings["periods"]["current"]
