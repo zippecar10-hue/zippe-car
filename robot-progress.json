@@ -1,10 +1,10 @@
 {
   "run_id": "51430815281",
-  "updated_at": "2026-12-23T17:31:38.579846-03:00",
+  "updated_at": "2026-12-23T17:31:40.411617-03:00",
   "overall": {
     "percent": 5,
-    "stage": "Acessando o SVRBR",
-    "message": "Fazendo login no sistema de relatórios"
+    "stage": "Acessando sistema",
+    "message": "Abrindo login do SVRBR — tentativa 1/5"
   },
   "files": [
     {
