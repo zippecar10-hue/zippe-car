@@ -2909,7 +2909,7 @@
 
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
             <div>
-              <h2 class="text-base font-black text-[#002366]">Períodos oficiais dos relatórios</h2>
+              <div class="flex flex-wrap items-center gap-3"><h2 class="text-base font-black text-[#002366]">Períodos oficiais dos relatórios</h2><span id="robotAutomaticPeriodsBadge" class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-600"><span class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>AUTOMÁTICO AGUARDANDO</span></div>
               <p class="text-xs sm:text-sm text-slate-500 mt-1">Os períodos são atualizados automaticamente pelo calendário de Brasília e salvos no Supabase. O robô confirma essas datas antes de consultar os relatórios no SVRBR.</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -12191,9 +12191,19 @@ return {
             : periods
               ? 'Períodos oficiais atualizados automaticamente e confirmados no Supabase (horário de Brasília).'
               : 'Ainda não há períodos cadastrados. O robô atualizará automaticamente antes da coleta.';
+          const automaticBadge = getElementSafe('robotAutomaticPeriodsBadge');
+          if (automaticBadge) {
+            automaticBadge.className = 'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-extrabold ' + (periodSyncError ? 'bg-rose-100 text-rose-700' : periods ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600');
+            automaticBadge.innerHTML = '<span class="h-2.5 w-2.5 rounded-full ' + (periodSyncError ? 'bg-rose-500' : periods ? 'bg-emerald-500' : 'bg-slate-400') + '"></span>' + (periodSyncError ? 'AUTOMÁTICO COM FALHA' : periods ? 'AUTOMÁTICO ATIVADO' : 'AGUARDANDO PERÍODOS');
+          }
           return true;
         } catch (error) {
           console.warn('Não foi possível carregar as configurações da nuvem:', error);
+          const automaticBadge = getElementSafe('robotAutomaticPeriodsBadge');
+          if (automaticBadge) {
+            automaticBadge.className = 'inline-flex items-center gap-2 rounded-full bg-rose-100 px-3 py-1.5 text-xs font-extrabold text-rose-700';
+            automaticBadge.innerHTML = '<span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>AUTOMÁTICO NÃO CONFIRMADO';
+          }
           dryRunSettingsReady = false;
           const dryFeedback = getElementSafe('robotDryRunFeedback');
           if (dryFeedback) dryFeedback.textContent = 'NÃO FOI POSSÍVEL CONFIRMAR O ESTADO NA NUVEM. O controle fica bloqueado e o robô deve permanecer em modo seguro. ' + (error.message || '');
