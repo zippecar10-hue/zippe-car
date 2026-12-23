@@ -1,33 +1,11 @@
 {
-  "run_id": "51442207520",
-  "updated_at": "2026-12-23T18:30:56.557554-03:00",
+  "run_id": "51453469100",
+  "updated_at": "2026-12-23T19:29:39.404151-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 100,
-    "stage": "Execução concluída",
-    "message": "Etapas de motoristas e passageiros confirmadas; etapa anual registrada"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "Importação do mês atual confirmada na nuvem"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "Relatório processado pelo painel; resultado confirmado"
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV enviado; consolidação e gráficos confirmados pelo painel"
-    }
-  ]
+  "files": []
 }
