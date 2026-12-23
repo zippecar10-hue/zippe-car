@@ -1,10 +1,10 @@
 {
   "run_id": "51353723755",
-  "updated_at": "2026-12-23T11:23:56.139312-03:00",
+  "updated_at": "2026-12-23T11:23:59.467253-03:00",
   "overall": {
-    "percent": 42,
+    "percent": 48,
     "stage": "Coleta dos relatórios",
-    "message": "Relatório pronto; baixando CSV"
+    "message": "CSV original baixado (326061 bytes)"
   },
   "files": [
     {
@@ -17,9 +17,9 @@
     {
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
-      "percent": 70,
-      "status": "in_progress",
-      "message": "Relatório pronto; baixando CSV"
+      "percent": 100,
+      "status": "completed",
+      "message": "CSV original baixado (326061 bytes)"
     },
     {
       "key": "annual_partners",
