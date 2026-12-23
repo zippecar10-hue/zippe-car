@@ -2844,6 +2844,13 @@
         </div>
 
         <div class="p-5 sm:p-7 space-y-6">
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start gap-3">
+            <div id="robotStatusCard" class="self-start min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-3.5"><p class="text-xs font-bold text-slate-600">Status do robô</p><div class="flex items-center gap-2 mt-2"><span id="robotExecutionLight" class="robot-status-light robot-status-idle" aria-hidden="true"></span><span id="robotExecutionLabel" class="text-sm font-extrabold text-slate-700">AGUARDANDO</span></div><p id="robotStatusValue" title="Clique para expandir ou recolher a mensagem" role="button" tabindex="0" aria-expanded="false" class="cursor-pointer text-sm leading-snug font-extrabold text-slate-800 mt-1 line-clamp-4 break-words">Aguardando construção</p></div>
+            <div class="self-start min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1 break-words">Ainda não existe</p></div>
+            <div class="self-start min-w-0 rounded-2xl border border-[#002366] bg-[#002366] p-3.5"><p class="text-xs font-bold text-blue-100">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-white mt-1 break-words">Aguardando robô</p></div>
+            <div class="self-start min-w-0 rounded-2xl border border-blue-200 bg-[#DCEBFF] p-3.5"><p class="text-xs font-bold text-[#24518A]">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1 break-words">Aguardando robô</p></div>
+          </div>
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
             <div>
               <h2 class="text-base font-black text-[#002366]">Configuração do intervalo</h2>
@@ -2941,12 +2948,7 @@
             <p class="text-[11px] text-slate-500">O GitHub pode iniciar a execução alguns instantes depois do horário previsto.</p>
           </section>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-start gap-3">
-            <div id="robotStatusCard" class="self-start min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-3.5"><p class="text-xs font-bold text-slate-600">Status do robô</p><div class="flex items-center gap-2 mt-2"><span id="robotExecutionLight" class="robot-status-light robot-status-idle" aria-hidden="true"></span><span id="robotExecutionLabel" class="text-sm font-extrabold text-slate-700">AGUARDANDO</span></div><p id="robotStatusValue" title="Clique para expandir ou recolher a mensagem" role="button" tabindex="0" aria-expanded="false" class="cursor-pointer text-sm leading-snug font-extrabold text-slate-800 mt-1 line-clamp-4 break-words">Aguardando construção</p></div>
-            <div class="self-start min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5"><p class="text-xs font-bold text-slate-500">Última execução</p><p id="robotLastRunValue" class="text-lg font-black text-[#002366] mt-1 break-words">Ainda não existe</p></div>
-            <div class="self-start min-w-0 rounded-2xl border border-[#002366] bg-[#002366] p-3.5"><p class="text-xs font-bold text-blue-100">Relatório de motoristas</p><p id="robotDriversValue" class="text-lg font-black text-white mt-1 break-words">Aguardando robô</p></div>
-            <div class="self-start min-w-0 rounded-2xl border border-blue-200 bg-[#DCEBFF] p-3.5"><p class="text-xs font-bold text-[#24518A]">Relatório de passageiros</p><p id="robotPassengersValue" class="text-lg font-black text-[#002366] mt-1 break-words">Aguardando robô</p></div>
-          </div>
+
 
           <section id="robotRetryPanel" class="hidden rounded-2xl border border-blue-200 bg-[#F0F5FF] p-4 sm:p-5 space-y-3" aria-live="polite">
             <div class="flex flex-wrap items-center justify-between gap-2">
