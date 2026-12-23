@@ -12076,6 +12076,32 @@ return {
         paintNextRun();
       }
       async function loadActualInterval() {
+      function calculateAutomaticReportPeriods() {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Sao_Paulo',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(new Date());
+        const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+        const year = Number(values.year);
+        const month = Number(values.month);
+        const today = values.year + '-' + values.month + '-' + values.day;
+        const currentMonthStart = new Date(Date.UTC(year, month - 1, 1));
+        const previousMonthEnd = new Date(currentMonthStart.getTime() - 86400000);
+        const previousYear = previousMonthEnd.getUTCFullYear();
+        const previousMonth = String(previousMonthEnd.getUTCMonth() + 1).padStart(2, '0');
+        return {
+          previous: {
+            start: previousYear + '-' + previousMonth + '-01',
+            end: previousMonthEnd.toISOString().slice(0, 10)
+          },
+          current: {
+            start: values.year + '-' + values.month + '-01',
+            end: today
+          }
+        };
+      }
         try {
           const session = await ZippeCloudSync.getControlSession();
           if (!session?.access_token) throw new Error('Entre na conta autorizada para carregar as configurações da nuvem.');
@@ -12099,7 +12125,35 @@ return {
           if (select) select.value = String(minutes);
           const feedback = getElementSafe('robotSettingsFeedback');
           if (feedback) feedback.textContent = 'Configurações carregadas e confirmadas na nuvem: a cada ' + formatInterval(minutes) + '.';
-          const periods = result.settings?.periods;
+          let periods = result.settings?.periods;
+          let periodSyncError = null;
+          const automaticPeriods = calculateAutomaticReportPeriods();
+          const periodsMatch = periods
+            && periods.previous?.start === automaticPeriods.previous.start
+            && periods.previous?.end === automaticPeriods.previous.end
+            && periods.current?.start === automaticPeriods.current.start
+            && periods.current?.end === automaticPeriods.current.end;
+          if (!periodsMatch) {
+            try {
+              const periodResponse = await fetch('https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-robot-control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'apikey': 'sb_publishable_t3Tp2nloMLqcmG2GwnhAuQ_aFC9mLIw', 'Authorization': 'Bearer ' + session.access_token },
+                body: JSON.stringify({ action: 'set_periods', periods: automaticPeriods })
+              });
+              const periodResult = await periodResponse.json().catch(() => ({}));
+              if (!periodResponse.ok || !periodResult.ok || periodResult.cloud_saved !== true
+                  || periodResult.settings?.periods?.previous?.start !== automaticPeriods.previous.start
+                  || periodResult.settings?.periods?.previous?.end !== automaticPeriods.previous.end
+                  || periodResult.settings?.periods?.current?.start !== automaticPeriods.current.start
+                  || periodResult.settings?.periods?.current?.end !== automaticPeriods.current.end) {
+                throw new Error(periodResult.error || 'O Supabase não confirmou as datas automáticas.');
+              }
+              periods = periodResult.settings.periods;
+            } catch (periodError) {
+              periodSyncError = periodError.message || 'Falha ao atualizar os períodos automáticos.';
+              console.warn('Falha ao sincronizar períodos oficiais automaticamente:', periodError);
+            }
+          }
           const periodFields = {
             robotPreviousStart: periods?.previous?.start || '',
             robotPreviousEnd: periods?.previous?.end || '',
@@ -12111,9 +12165,11 @@ return {
             if (field) field.value = value;
           });
           const periodStatus = getElementSafe('robotPeriodsStatus');
-          if (periodStatus) periodStatus.textContent = periods
-            ? 'Períodos carregados e confirmados no Supabase.'
-            : 'Ainda não há períodos cadastrados. Preencha as quatro datas e salve antes da próxima execução.';
+          if (periodStatus) periodStatus.textContent = periodSyncError
+            ? 'ATENÇÃO: não foi possível salvar os períodos automáticos no Supabase: ' + periodSyncError
+            : periods
+              ? 'Períodos oficiais atualizados automaticamente e confirmados no Supabase (horário de Brasília).'
+              : 'Ainda não há períodos cadastrados. O robô atualizará automaticamente antes da coleta.';
           return true;
         } catch (error) {
           console.warn('Não foi possível carregar as configurações da nuvem:', error);
