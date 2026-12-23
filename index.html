@@ -2542,6 +2542,15 @@
               Fique online nos horários de maior movimento abaixo para aproveitar o deságio de chamada ativo e acelerar o seu faturamento mensal:
             </p>
 
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-[#F0F5FF] p-3">
+              <div class="min-w-0">
+                <span class="block text-xs font-extrabold text-[#002366]">Avisos sonoros de demanda</span>
+                <span id="drvDemandSoundStatus" class="text-[11px] text-slate-600">Som desativado neste navegador.</span>
+              </div>
+              <button id="drvDemandSoundToggle" type="button" onclick="toggleDriverDemandSound()" class="rounded-xl bg-[#0066CC] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#002366]">
+                🔊 Ativar avisos sonoros
+              </button>
+            </div>
             <div id="drvDemandSlotsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
           </div>
 
@@ -8465,6 +8474,53 @@
       }
 
       function renderDriverDemandNotification() {
+        // Áudio local do navegador: só é liberado após toque explícito do motorista.
+        if (!window.zippeDemandSoundHelpersReady) {
+          window.zippeDemandSoundHelpersReady = true;
+          window.zippeDemandSoundEnabled = false;
+          window.zippeDemandSoundStages = {};
+          window.toggleDriverDemandSound = async function () {
+            const status = getElementSafe('drvDemandSoundStatus');
+            const button = getElementSafe('drvDemandSoundToggle');
+            try {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) throw new Error('Áudio não compatível neste navegador.');
+              if (!window.zippeDemandAudioContext) window.zippeDemandAudioContext = new AudioCtx();
+              await window.zippeDemandAudioContext.resume();
+              window.zippeDemandSoundEnabled = true;
+              const ctx = window.zippeDemandAudioContext;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine'; osc.frequency.value = 880;
+              gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.025);
+              gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+              osc.connect(gain); gain.connect(ctx.destination);
+              osc.start(); osc.stop(ctx.currentTime + 0.2);
+              if (status) status.textContent = 'Avisos sonoros ativados. Você ouviu o toque de teste.';
+              if (button) { button.textContent = '🔔 Avisos sonoros ativados'; button.classList.remove('bg-[#0066CC]'); button.classList.add('bg-emerald-600'); }
+            } catch (error) {
+              if (status) status.textContent = error.message || 'Não foi possível ativar o áudio. Verifique as configurações do navegador.';
+            }
+          };
+          window.zippePlayDemandStageSound = function (stage) {
+            if (!window.zippeDemandSoundEnabled || !window.zippeDemandAudioContext) return;
+            const ctx = window.zippeDemandAudioContext;
+            const patterns = stage === 'upcoming30' ? [660]
+              : stage === 'upcoming15' ? [740, 740] : [880, 660, 880];
+            patterns.forEach((frequency, index) => {
+              const start = ctx.currentTime + index * 0.16;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine'; osc.frequency.value = frequency;
+              gain.gain.setValueAtTime(0.0001, start);
+              gain.gain.exponentialRampToValueAtTime(0.11, start + 0.025);
+              gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+              osc.connect(gain); gain.connect(ctx.destination);
+              osc.start(start); osc.stop(start + 0.15);
+            });
+          };
+        }
         const card = getElementSafe('drvDemandAlertCard');
         const list = getElementSafe('drvDemandSlotsList');
         if (!card || !list) return;
@@ -8503,6 +8559,15 @@
             const upcomingMinutes = !glowingNow && visual.minutesUntil !== null && visual.minutesUntil <= 30
               ? (visual.minutesUntil <= 15 ? 15 : 30)
               : null;
+            const soundStage = glowingNow ? 'now' : upcomingMinutes === 15 ? 'upcoming15' : upcomingMinutes === 30 ? 'upcoming30' : 'none';
+            const soundDate = new Date().toLocaleDateString('pt-BR');
+            const soundKey = soundDate + '|' + String(slot.title || '') + '|' + String(slot.hours || '');
+            const previousSoundStage = window.zippeDemandSoundStages[soundKey];
+            if (previousSoundStage !== undefined && previousSoundStage !== soundStage && soundStage !== 'none') {
+              const soundName = soundStage === 'upcoming30' ? 'upcoming30' : soundStage === 'upcoming15' ? 'upcoming15' : 'now';
+              window.zippePlayDemandStageSound(soundName);
+            }
+            window.zippeDemandSoundStages[soundKey] = soundStage;
             const visualClass = glowingNow ? 'drv-demand-slot-active'
               : upcomingMinutes === 15 ? 'drv-demand-slot-upcoming-15'
               : upcomingMinutes === 30 ? 'drv-demand-slot-upcoming-30' : '';
