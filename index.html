@@ -232,7 +232,7 @@
           <p class="text-xs text-slate-500">Informe o PIN para gerenciar faturamento, metas e tokens da frota.</p>
         </div>
 
-        <form id="adminUnlockForm" onsubmit="return handleAdminPinUnlock(event);" class="space-y-3.5">
+        <form id="adminUnlockForm" class="space-y-3.5">
           <div>
             <label for="adminPinInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
               PIN do Administrador
@@ -3808,6 +3808,10 @@
       openConfirmDialog,
       closeConfirmModal
     } = ZippeAuthUI;
+
+    // O formulário está dentro do escopo do módulo; registre o evento diretamente
+    // para não depender de uma função interna chamada por atributo HTML inline.
+    getElementSafe('adminUnlockForm')?.addEventListener('submit', handleAdminPinUnlock);
 
     getElementSafe('confirmModalActionBtn')?.addEventListener('click', () => {
       ZippeAuthUI.executeConfirmModalAction();
