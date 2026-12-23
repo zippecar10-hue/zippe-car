@@ -61,6 +61,7 @@ def publish_progress():
     payload = {
         "run_id": PROGRESS_RUN_ID,
         "updated_at": datetime.now(TZ).isoformat(),
+        "retry_pending": False,
         "overall": dict(PROGRESS_OVERALL),
         "files": list(PROGRESS_FILES.values()),
     }
@@ -433,7 +434,7 @@ async def login_svrbr(page):
     except PlaywrightTimeoutError:
         log.warning("A página não concluiu a navegação após o envio do login; verificando o estado atual.")
     await page.wait_for_timeout(1800)
-    log.info("Após envio do login SVRBR: URL=%s | título=%s", page.url, await page.title())
+    log.info("Após envio do login SVRBR: URL=%s", page.url)
     if "login.php" in page.url.lower():
         post_login_text = (await page.locator("body").inner_text())[:1600]
         post_login_inputs = await page.locator("input").evaluate_all(
