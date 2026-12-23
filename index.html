@@ -31,6 +31,30 @@
     };
   </script>
   <style>
+    .drv-demand-slot-active {
+      background:linear-gradient(110deg,#002366 0%,#0066CC 48%,#002366 100%) !important;
+      background-size:220% 220% !important;
+      border-color:#0066CC !important;
+      color:#fff !important;
+      animation:drvDemandBlueGlow 2s ease-in-out infinite;
+    }
+    .drv-demand-slot-active .drv-demand-title,
+    .drv-demand-slot-active .drv-demand-hours,
+    .drv-demand-slot-active .drv-demand-note { color:#fff !important; }
+    .drv-demand-now-badge {
+      display:inline-flex; align-items:center; gap:5px; padding:3px 8px;
+      border-radius:9999px; background:#fff; color:#002366;
+      font-size:9px; font-weight:900; letter-spacing:.04em; white-space:nowrap;
+    }
+    .drv-demand-now-badge::before {
+      content:""; width:7px; height:7px; border-radius:50%;
+      background:#0066FF; box-shadow:0 0 7px #60A5FA;
+    }
+    @keyframes drvDemandBlueGlow {
+      0%,100% { background-position:0% 50%; box-shadow:0 0 0 1px rgba(0,102,255,.18),0 0 8px rgba(0,102,255,.22); }
+      50% { background-position:100% 50%; box-shadow:0 0 0 2px rgba(0,102,255,.28),0 0 19px rgba(0,102,255,.52); }
+    }
+    @media (prefers-reduced-motion: reduce) { .drv-demand-slot-active { animation:none; } }
     .robot-status-light { display:inline-block; width:13px; height:13px; flex:0 0 13px; border-radius:9999px; background:#94a3b8; box-shadow:0 0 0 3px rgba(148,163,184,.16); }
     .robot-status-idle { background:#94a3b8; }
     .robot-status-queued { background:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.16); }
@@ -8437,6 +8461,24 @@
         const list = getElementSafe('drvDemandSlotsList');
         if (!card || !list) return;
 
+        // Atualiza somente o destaque visual do horário vigente; não altera dados nem cálculos.
+        const isSlotInProgress = (slot) => {
+          const match = String(slot.hours || '').match(/(\d{1,2}):(\d{2})\s*às\s*(\d{1,2}):(\d{2})/i);
+          if (!match) return false;
+          const start = Number(match[1]) * 60 + Number(match[2]);
+          const end = Number(match[3]) * 60 + Number(match[4]);
+          const now = new Date();
+          const current = now.getHours() * 60 + now.getMinutes();
+          return end > start ? current >= start && current < end : current >= start || current < end;
+        };
+
+        // Reavalia a luz a cada 30 segundos enquanto a página estiver aberta.
+        if (!window.zippeDemandGlowTimer) {
+          window.zippeDemandGlowTimer = window.setInterval(() => {
+            if (!document.hidden) renderDriverDemandNotification();
+          }, 30000);
+        }
+
         const activeSlots = (annualState.demandSlots || []).filter((s) => s.active);
         if (activeSlots.length === 0) {
           card.classList.add('hidden');
@@ -8444,22 +8486,26 @@
         }
 
         list.innerHTML = activeSlots
-          .map(
-            (slot) => `
-            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5">
+          .map((slot) => {
+            const glowingNow = isSlotInProgress(slot);
+            return `
+            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5 ${glowingNow ? 'drv-demand-slot-active' : ''}">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-black text-[#002366]">${slot.title}</span>
-                ${
-                  Number(slot.discountPct) > 0
-                    ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black shrink-0">Deságio ${slot.discountPct}%</span>`
-                    : `<span class="px-2 py-0.5 rounded-lg bg-[#0066CC] text-white text-[10px] font-black shrink-0">Alta Demanda</span>`
-                }
+                <span class="drv-demand-title text-xs font-black text-[#002366]">${slot.title}</span>
+                <div class="flex items-center gap-1.5">
+                  ${glowingNow ? '<span class="drv-demand-now-badge">DEMANDA AGORA</span>' : ''}
+                  ${
+                    Number(slot.discountPct) > 0
+                      ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black shrink-0">Deságio ${slot.discountPct}%</span>`
+                      : `<span class="px-2 py-0.5 rounded-lg bg-[#0066CC] text-white text-[10px] font-black shrink-0">Alta Demanda</span>`
+                  }
+                </div>
               </div>
-              <div class="text-sm font-black text-[#0066CC] tracking-tight">⏰ ${slot.hours}</div>
-              ${slot.note ? `<p class="text-[11px] text-slate-600 leading-snug">${sanitizeConfidentialCompanyNote(slot.note)}</p>` : ''}
+              <div class="drv-demand-hours text-sm font-black text-[#0066CC] tracking-tight">⏰ ${slot.hours}</div>
+              ${slot.note ? `<p class="drv-demand-note text-[11px] text-slate-600 leading-snug">${sanitizeConfidentialCompanyNote(slot.note)}</p>` : ''}
             </div>
-          `
-          )
+          `;
+          })
           .join('');
 
         card.classList.remove('hidden');
