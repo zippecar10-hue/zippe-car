@@ -38,6 +38,11 @@
       color:#fff !important;
       animation:drvDemandBlueGlow 2s ease-in-out infinite;
     }
+    .drv-demand-slot-upcoming-30 { border-color:#60a5fa !important; box-shadow:0 0 0 2px rgba(0,102,255,.12),0 0 13px rgba(0,102,255,.16); animation:drvDemandPrepareGlow 2.8s ease-in-out infinite; }
+    .drv-demand-slot-upcoming-15 { border-color:#0066CC !important; box-shadow:0 0 0 2px rgba(0,102,255,.2),0 0 17px rgba(0,102,255,.24); animation:drvDemandPrepareGlow 1.5s ease-in-out infinite; }
+    .drv-demand-upcoming-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:9999px; background:#dbeafe; color:#002366; font-size:9px; font-weight:900; letter-spacing:.04em; white-space:nowrap; }
+    .drv-demand-slot-upcoming-15 .drv-demand-upcoming-badge { background:#0066CC; color:#fff; }
+    @keyframes drvDemandPrepareGlow { 0%,100% { box-shadow:0 0 0 1px rgba(0,102,255,.12),0 0 7px rgba(0,102,255,.12); } 50% { box-shadow:0 0 0 2px rgba(0,102,255,.22),0 0 16px rgba(0,102,255,.28); } }
     .drv-demand-slot-active .drv-demand-title,
     .drv-demand-slot-active .drv-demand-hours,
     .drv-demand-slot-active .drv-demand-note { color:#fff !important; }
@@ -8464,18 +8469,21 @@
         const list = getElementSafe('drvDemandSlotsList');
         if (!card || !list) return;
 
-        // Atualiza somente o destaque visual do horário vigente; não altera dados nem cálculos.
-        const isSlotInProgress = (slot) => {
+        // Somente apresentação: identifica demanda vigente e avisos antecipados.
+        const getDemandVisualState = (slot) => {
           const match = String(slot.hours || '').match(/(\d{1,2}):(\d{2})\s*às\s*(\d{1,2}):(\d{2})/i);
-          if (!match) return false;
+          if (!match) return { now: false, minutesUntil: null };
           const start = Number(match[1]) * 60 + Number(match[2]);
           const end = Number(match[3]) * 60 + Number(match[4]);
           const now = new Date();
           const current = now.getHours() * 60 + now.getMinutes();
-          return end > start ? current >= start && current < end : current >= start || current < end;
+          const inProgress = end > start
+            ? current >= start && current < end
+            : current >= start || current < end;
+          const minutesUntil = (start - current + 1440) % 1440;
+          return { now: inProgress, minutesUntil: inProgress ? null : minutesUntil };
         };
 
-        // Reavalia a luz a cada 30 segundos enquanto a página estiver aberta.
         if (!window.zippeDemandGlowTimer) {
           window.zippeDemandGlowTimer = window.setInterval(() => {
             if (!document.hidden) renderDriverDemandNotification();
@@ -8490,24 +8498,37 @@
 
         list.innerHTML = activeSlots
           .map((slot) => {
-            const glowingNow = isSlotInProgress(slot);
-            return `
-            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5 ${glowingNow ? 'drv-demand-slot-active' : ''}">
+            const visual = getDemandVisualState(slot);
+            const glowingNow = visual.now;
+            const upcomingMinutes = !glowingNow && visual.minutesUntil !== null && visual.minutesUntil <= 30
+              ? (visual.minutesUntil <= 15 ? 15 : 30)
+              : null;
+            const visualClass = glowingNow ? 'drv-demand-slot-active'
+              : upcomingMinutes === 15 ? 'drv-demand-slot-upcoming-15'
+              : upcomingMinutes === 30 ? 'drv-demand-slot-upcoming-30' : '';
+            const visualBadge = glowingNow
+              ? '<span class="drv-demand-now-badge">DEMANDA AGORA</span>'
+              : upcomingMinutes === 15
+                ? '<span class="drv-demand-upcoming-badge">ATENÇÃO • COMEÇA EM ATÉ 15 MIN</span>'
+                : upcomingMinutes === 30
+                  ? '<span class="drv-demand-upcoming-badge">PREPARE-SE • EM ATÉ 30 MIN</span>' : '';
+            return \`
+            <div class="rounded-2xl bg-[#F0F5FF] border border-blue-200 p-3.5 flex flex-col justify-between gap-1.5 \${visualClass}">
               <div class="flex items-center justify-between gap-2">
-                <span class="drv-demand-title text-xs font-black text-[#002366]">${slot.title}</span>
-                <div class="flex items-center gap-1.5">
-                  ${glowingNow ? '<span class="drv-demand-now-badge">DEMANDA AGORA</span>' : ''}
-                  ${
+                <span class="drv-demand-title text-xs font-black text-[#002366]">\${slot.title}</span>
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                  \${visualBadge}
+                  \${
                     Number(slot.discountPct) > 0
-                      ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black shrink-0">Deságio ${slot.discountPct}%</span>`
-                      : `<span class="px-2 py-0.5 rounded-lg bg-[#0066CC] text-white text-[10px] font-black shrink-0">Alta Demanda</span>`
+                      ? \`<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black shrink-0">Deságio \${slot.discountPct}%</span>\`
+                      : \`<span class="px-2 py-0.5 rounded-lg bg-[#0066CC] text-white text-[10px] font-black shrink-0">Alta Demanda</span>\`
                   }
                 </div>
               </div>
-              <div class="drv-demand-hours text-sm font-black text-[#0066CC] tracking-tight">⏰ ${slot.hours}</div>
-              ${slot.note ? `<p class="drv-demand-note text-[11px] text-slate-600 leading-snug">${sanitizeConfidentialCompanyNote(slot.note)}</p>` : ''}
+              <div class="drv-demand-hours text-sm font-black text-[#0066CC] tracking-tight">⏰ \${slot.hours}</div>
+              \${slot.note ? \`<p class="drv-demand-note text-[11px] text-slate-600 leading-snug">\${sanitizeConfidentialCompanyNote(slot.note)}</p>\` : ''}
             </div>
-          `;
+          \`;
           })
           .join('');
 
