@@ -8491,6 +8491,7 @@
               await navigator.serviceWorker.ready;
               window.zippeDemandServiceWorker = registration;
               window.zippeDemandNotificationsEnabled = true;
+              window.zippeDemandNotificationStages = {};
               if (status) status.textContent = 'Notificações autorizadas. Os avisos de pico serão enviados automaticamente enquanto a área estiver aberta.';
               if (button) { button.textContent = '✓ Notificações autorizadas'; button.classList.remove('bg-[#0066CC]'); button.classList.add('bg-emerald-600'); }
             } catch (error) {
@@ -8557,8 +8558,8 @@
             const notificationStage = glowingNow ? 'now' : upcomingMinutes === 15 ? 'upcoming15' : upcomingMinutes === 30 ? 'upcoming30' : 'none';
             const notificationDate = new Date().toLocaleDateString('pt-BR');
             const notificationKey = notificationDate + '|' + String(slot.title || '') + '|' + String(slot.hours || '');
-            const previousNotificationStage = window.zippeDemandNotificationStages[notificationKey];
-            if (previousNotificationStage !== undefined && previousNotificationStage !== notificationStage && notificationStage !== 'none') {
+            const previousNotificationStage = window.zippeDemandNotificationStages[notificationKey] || 'none';
+            if (previousNotificationStage !== notificationStage && notificationStage !== 'none') {
               window.zippeShowDemandNotification(notificationStage, slot).catch((error) => console.warn('Notificação de demanda:', error));
             }
             window.zippeDemandNotificationStages[notificationKey] = notificationStage;
