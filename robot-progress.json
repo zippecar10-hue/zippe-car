@@ -1,11 +1,11 @@
 {
   "run_id": "51463518955",
-  "updated_at": "2026-12-23T20:31:11.868472-03:00",
+  "updated_at": "2026-12-23T20:31:13.744247-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 94,
-    "stage": "Coleta dos relatórios",
-    "message": "Relatório processado pelo painel; resultado confirmado"
+    "percent": 97,
+    "stage": "Atualizando Desempenho Anual (Sócios)",
+    "message": "Enviando o CSV anual original ao painel"
   },
   "files": [
     {
