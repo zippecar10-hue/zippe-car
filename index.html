@@ -2905,7 +2905,7 @@
           <section class="rounded-2xl border border-blue-100 p-4 sm:p-5 space-y-4">
             <div>
               <h2 class="text-base font-black text-[#002366]">Períodos oficiais dos relatórios</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">Estas datas ficam salvas no Supabase. O robô consulta esta configuração e usa exatamente os períodos abaixo no SVRBR. Se não estiverem configurados, ele interrompe a execução sem importar.</p>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">Os períodos são atualizados automaticamente pelo calendário de Brasília e salvos no Supabase. O robô confirma essas datas antes de consultar os relatórios no SVRBR.</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 space-y-3">
@@ -12075,7 +12075,6 @@ return {
         activeIntervalMinutes = Number(minutes);
         paintNextRun();
       }
-      async function loadActualInterval() {
       function calculateAutomaticReportPeriods() {
         const parts = new Intl.DateTimeFormat('en-CA', {
           timeZone: 'America/Sao_Paulo',
@@ -12102,6 +12101,7 @@ return {
           }
         };
       }
+      async function loadActualInterval() {
         try {
           const session = await ZippeCloudSync.getControlSession();
           if (!session?.access_token) throw new Error('Entre na conta autorizada para carregar as configurações da nuvem.');
