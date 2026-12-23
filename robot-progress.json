@@ -1,10 +1,10 @@
 {
   "run_id": "51239740183",
-  "updated_at": "2026-12-23T00:41:56.728726-03:00",
+  "updated_at": "2026-12-23T00:41:58.140485-03:00",
   "overall": {
-    "percent": 97,
-    "stage": "Coleta dos relatórios",
-    "message": "CSV enviado; consolidação e gráficos confirmados pelo painel"
+    "percent": 100,
+    "stage": "Execução concluída",
+    "message": "Etapas de motoristas e passageiros confirmadas; etapa anual registrada"
   },
   "files": [
     {
