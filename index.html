@@ -2974,19 +2974,22 @@
 
 
 
-          <section id="robotRetryPanel" class="hidden rounded-2xl border border-blue-200 bg-[#F0F5FF] p-4 sm:p-5 space-y-3" aria-live="polite">
+          <section id="robotRetryPanel" class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3" aria-live="polite">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="font-extrabold text-[#002366]">Reinicialização automática após erro</h2>
-                <p id="robotRetryMessage" class="text-xs text-slate-600 mt-1">O robô identificou uma falha temporária e está aguardando para tentar novamente.</p>
+              <div class="flex items-center gap-2">
+                <span id="robotRetryLight" class="inline-block h-3.5 w-3.5 shrink-0 rounded-full bg-slate-400 shadow-[0_0_0_3px_rgba(148,163,184,.16)]" aria-label="Recuperação aguardando"></span>
+                <div>
+                  <h2 class="font-extrabold text-[#002366]">Acompanhamento da recuperação automática • 15 minutos</h2>
+                  <p id="robotRetryMessage" class="text-xs text-slate-600 mt-1">Nenhuma recuperação em andamento. A área ficará visível e será atualizada quando uma falha iniciar a espera.</p>
+                </div>
               </div>
-              <span id="robotRetryCountdown" class="text-xl font-black tabular-nums text-[#002366]">15:00</span>
+              <span id="robotRetryCountdown" class="text-xl font-black tabular-nums text-[#002366]">--:--</span>
             </div>
             <div id="robotRetryDots" class="flex flex-wrap items-center gap-2" role="progressbar" aria-label="Tempo de espera de 15 minutos até a nova tentativa" aria-valuemin="0" aria-valuemax="900" aria-valuenow="0"></div>
             <div class="flex items-center justify-between gap-3 text-[10px] font-semibold text-slate-500">
-              <span>Erro identificado</span><span id="robotRetryElapsed">0 de 15 minutos</span><span>Nova tentativa</span>
+              <span>Erro identificado</span><span id="robotRetryElapsed">Aguardando falha</span><span>Nova tentativa</span>
             </div>
-            <p class="text-[11px] text-slate-500">Cada bolinha representa um minuto. Ao completar as 15 bolinhas, o GitHub Actions inicia uma nova execução da coleta dos CSVs.</p>
+            <p class="text-[11px] text-slate-500">Cada bolinha representa um minuto. Quando a recuperação começar, as 15 bolinhas mostrarão o tempo decorrido até a nova execução automática.</p>
           </section>
 
           <section class="border border-blue-100 rounded-2xl p-4 sm:p-5 space-y-4">
@@ -12414,6 +12417,11 @@ return {
             const retryElapsed = getElementSafe('robotRetryElapsed');
             const retryDots = getElementSafe('robotRetryDots');
             if (retryPanel) retryPanel.classList.remove('hidden');
+            const retryLight = getElementSafe('robotRetryLight');
+            if (retryLight) {
+              retryLight.className = 'inline-block h-3.5 w-3.5 shrink-0 rounded-full bg-[#0066FF] shadow-[0_0_0_3px_rgba(0,102,255,.18),0_0_12px_rgba(0,102,255,.65)] animate-pulse';
+              retryLight.setAttribute('aria-label', 'Recuperação ativa');
+            }
             if (retryMessage) retryMessage.textContent = data.retry_reason || 'Falha temporária de rede/proxy reconhecida. O robô está aguardando para tentar baixar os CSVs novamente.';
             if (retryCountdown) retryCountdown.textContent = countdown;
             if (retryElapsed) retryElapsed.textContent = Math.floor(elapsed / 60) + ' de 15 minutos';
@@ -12445,7 +12453,29 @@ return {
             return;
           }
           const retryPanel = getElementSafe('robotRetryPanel');
-          if (retryPanel) retryPanel.classList.add('hidden');
+          const retryMessage = getElementSafe('robotRetryMessage');
+          const retryCountdown = getElementSafe('robotRetryCountdown');
+          const retryElapsed = getElementSafe('robotRetryElapsed');
+          const retryDots = getElementSafe('robotRetryDots');
+          const retryLight = getElementSafe('robotRetryLight');
+          if (retryPanel) retryPanel.classList.remove('hidden');
+          if (retryMessage) retryMessage.textContent = 'Nenhuma recuperação em andamento. A área ficará visível e será atualizada quando uma falha iniciar a espera.';
+          if (retryCountdown) retryCountdown.textContent = '--:--';
+          if (retryElapsed) retryElapsed.textContent = 'Aguardando falha';
+          if (retryLight) {
+            retryLight.className = 'inline-block h-3.5 w-3.5 shrink-0 rounded-full bg-slate-400 shadow-[0_0_0_3px_rgba(148,163,184,.16)]';
+            retryLight.setAttribute('aria-label', 'Recuperação aguardando');
+          }
+          if (retryDots) {
+            retryDots.replaceChildren();
+            for (let i = 0; i < 15; i++) {
+              const dot = document.createElement('span');
+              dot.className = 'block w-5 h-5 rounded-full border border-slate-300 bg-slate-100';
+              dot.setAttribute('aria-label', 'Minuto ' + (i + 1) + ' aguardando');
+              retryDots.appendChild(dot);
+            }
+            retryDots.setAttribute('aria-valuenow', '0');
+          }
           if (!files.length) return;
           const run = getElementSafe('robotProgressRun');
           const progressTime = Date.parse(data.updated_at || '');
