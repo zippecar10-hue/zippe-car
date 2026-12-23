@@ -232,7 +232,7 @@
           <p class="text-xs text-slate-500">Informe o PIN para gerenciar faturamento, metas e tokens da frota.</p>
         </div>
 
-        <form id="adminUnlockForm" onsubmit="return handleAdminPinUnlock(event);" class="space-y-3.5">
+        <form id="adminUnlockForm" class="space-y-3.5">
           <div>
             <label for="adminPinInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
               PIN do Administrador
@@ -3102,7 +3102,7 @@
   <div id="changePinModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-blue-100 space-y-4">
       <h3 class="text-lg font-black text-[#002366]">Alterar PIN do Administrador</h3>
-      <form onsubmit="handleSaveNewAdminPin(event)" class="space-y-3">
+      <form id="changeAdminPinForm" class="space-y-3">
         <div>
           <label for="currentAdminPinField" class="block text-xs font-bold text-slate-700 mb-1">PIN Atual</label>
           <input
@@ -3301,6 +3301,25 @@
         try { return await ensureSessionPromise; }
         finally { ensureSessionPromise = null; }
       }
+      async function verifyAdminPin(pin) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
+        const session = await ensureSession();
+        if (!session) throw new Error('A sessão do Supabase não foi autenticada. Entre na conta autorizada e tente novamente.');
+        const { data, error } = await client.rpc('zippe_admin_pin_verify', { p_pin: String(pin || '') });
+        if (error) throw error;
+        return data === true;
+      }
+      async function changeAdminPin(currentPin, newPin) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
+        const session = await ensureSession();
+        if (!session) throw new Error('A sessão do Supabase não foi autenticada. Entre na conta autorizada e tente novamente.');
+        const { data, error } = await client.rpc('zippe_admin_pin_change', {
+          p_current_pin: String(currentPin || ''),
+          p_new_pin: String(newPin || '')
+        });
+        if (error) throw error;
+        return data === true;
+      }
       async function initializeAdmin(handlers) {
         const session = await ensureSession();
         if (!session) return false;
@@ -3422,7 +3441,7 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, verifyAdminPin, changeAdminPin, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -3619,39 +3638,12 @@
     // 1. MÓDULO ISOLADO DE SEGURANÇA, MODAIS E NAVEGAÇÃO DO PAINEL
     // =====================================================================
     const ZippeAuthUI = (() => {
-      const ADMIN_PIN_KEY = 'zippe_car_admin_pin_v1';
       const ADMIN_SESSION_KEY = 'zippe_car_admin_unlocked_v1';
-      const DEFAULT_ADMIN_PIN = '2026';
-
-      let memoryAdminPin = null;
       let memoryAdminUnlocked = false;
       let pendingModalAction = null;
 
       function sanitizePinValue(raw) {
         return String(raw || '').replace(/[\u200B-\u200D\uFEFF\s]+/g, '').trim();
-      }
-
-      function getAdminPin() {
-        if (memoryAdminPin && String(memoryAdminPin).trim().length >= 4) {
-          return String(memoryAdminPin).trim();
-        }
-        try {
-          const stored = window.localStorage.getItem(ADMIN_PIN_KEY);
-          if (stored && stored.trim().length >= 4) {
-            memoryAdminPin = stored.trim();
-            return memoryAdminPin;
-          }
-        } catch (e) {}
-        memoryAdminPin = DEFAULT_ADMIN_PIN;
-        return DEFAULT_ADMIN_PIN;
-      }
-
-      function saveAdminPin(newPin) {
-        const clean = sanitizePinValue(newPin);
-        memoryAdminPin = clean;
-        try {
-          window.localStorage.setItem(ADMIN_PIN_KEY, clean);
-        } catch (e) {}
       }
 
       function isAdminSessionUnlocked() {
@@ -3691,27 +3683,55 @@
         syncAdminLockUI();
       }
 
-      function handleAdminPinUnlock(event) {
-        if (event && typeof event.preventDefault === 'function') {
-          event.preventDefault();
-        }
+      async function handleAdminPinUnlock(event) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault();
         const inputEl = getElementSafe('adminPinInput');
         const errorEl = getElementSafe('adminPinError');
+        const submitButton = getElementSafe('adminUnlockSubmitBtn');
         if (!inputEl) return false;
 
         const typed = sanitizePinValue(inputEl.value);
-        const expected = sanitizePinValue(getAdminPin() || DEFAULT_ADMIN_PIN);
+        if (!typed) {
+          if (errorEl) {
+            errorEl.textContent = 'Digite o PIN administrativo.';
+            errorEl.classList.remove('hidden');
+          }
+          inputEl.focus();
+          return false;
+        }
 
-        if (typed && typed === expected) {
-          if (errorEl) errorEl.classList.add('hidden');
+        if (submitButton) {
+          submitButton.disabled = true;
+          submitButton.textContent = 'Verificando no Supabase...';
+        }
+        if (errorEl) errorEl.classList.add('hidden');
+        try {
+          const valid = await ZippeCloudSync.verifyAdminPin(typed);
+          if (!valid) {
+            if (errorEl) {
+              errorEl.textContent = 'PIN incorreto. Tente novamente.';
+              errorEl.classList.remove('hidden');
+            }
+            inputEl.focus();
+            inputEl.select();
+            return false;
+          }
           inputEl.value = '';
           setAdminSessionUnlocked(true);
           refreshAllViews();
           showToast('Painel Administrativo desbloqueado!');
-        } else {
-          if (errorEl) errorEl.classList.remove('hidden');
+        } catch (error) {
+          console.error('Falha ao validar PIN administrativo no Supabase:', error);
+          if (errorEl) {
+            errorEl.textContent = error?.message || 'Não foi possível validar o PIN no Supabase. Confira a conexão e a conta autorizada.';
+            errorEl.classList.remove('hidden');
+          }
           inputEl.focus();
-          inputEl.select();
+        } finally {
+          if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Desbloquear Painel';
+          }
         }
         return false;
       }
@@ -3735,19 +3755,14 @@
         if (modal) modal.classList.add('hidden');
       }
 
-      function handleSaveNewAdminPin(event) {
+      async function handleSaveNewAdminPin(event) {
         event.preventDefault();
-        const curTyped = sanitizePinValue(getElementSafe('currentAdminPinField')?.value || '');
-        const newPin = sanitizePinValue(getElementSafe('newAdminPinField')?.value || '');
+        const curField = getElementSafe('currentAdminPinField');
+        const newField = getElementSafe('newAdminPinField');
+        const curTyped = sanitizePinValue(curField?.value || '');
+        const newPin = sanitizePinValue(newField?.value || '');
         const errBox = getElementSafe('changePinErrorBox');
-
-        if (curTyped !== getAdminPin()) {
-          if (errBox) {
-            errBox.textContent = 'PIN atual incorreto.';
-            errBox.classList.remove('hidden');
-          }
-          return;
-        }
+        const submitButton = event.currentTarget?.querySelector('button[type="submit"]');
 
         if (newPin.length < 4) {
           if (errBox) {
@@ -3757,9 +3772,36 @@
           return;
         }
 
-        saveAdminPin(newPin);
-        closeChangePinModal();
-        showToast('PIN do Administrador atualizado com sucesso!');
+        if (submitButton) {
+          submitButton.disabled = true;
+          submitButton.textContent = 'Salvando no Supabase...';
+        }
+        if (errBox) errBox.classList.add('hidden');
+        try {
+          const changed = await ZippeCloudSync.changeAdminPin(curTyped, newPin);
+          if (!changed) {
+            if (errBox) {
+              errBox.textContent = 'PIN atual incorreto ou alteração não autorizada.';
+              errBox.classList.remove('hidden');
+            }
+            return;
+          }
+          setValueSafe('currentAdminPinField', '');
+          setValueSafe('newAdminPinField', '');
+          closeChangePinModal();
+          showToast('PIN do Administrador atualizado no Supabase!');
+        } catch (error) {
+          console.error('Falha ao alterar PIN administrativo no Supabase:', error);
+          if (errBox) {
+            errBox.textContent = error?.message || 'Não foi possível alterar o PIN no Supabase. Confira a conexão e a conta autorizada.';
+            errBox.classList.remove('hidden');
+          }
+        } finally {
+          if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Salvar Novo PIN';
+          }
+        }
       }
 
       function openConfirmDialog(title, desc, onConfirm) {
@@ -3808,6 +3850,9 @@
       openConfirmDialog,
       closeConfirmModal
     } = ZippeAuthUI;
+
+    getElementSafe('adminUnlockForm')?.addEventListener('submit', ZippeAuthUI.handleAdminPinUnlock);
+    getElementSafe('changeAdminPinForm')?.addEventListener('submit', ZippeAuthUI.handleSaveNewAdminPin);
 
     getElementSafe('confirmModalActionBtn')?.addEventListener('click', () => {
       ZippeAuthUI.executeConfirmModalAction();
