@@ -1,6 +1,6 @@
 {
   "run_id": "51463518955",
-  "updated_at": "2026-12-23T20:28:12.258961-03:00",
+  "updated_at": "2026-12-23T20:28:14.113960-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 5,
@@ -11,6 +11,13 @@
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
+      "percent": 0,
+      "status": "queued",
+      "message": "Aguardando coleta"
+    },
+    {
+      "key": "passengers_current",
+      "label": "Passageiros — mês atual",
       "percent": 0,
       "status": "queued",
       "message": "Aguardando coleta"
