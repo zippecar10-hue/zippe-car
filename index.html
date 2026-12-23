@@ -8463,7 +8463,7 @@
 
         // Atualiza somente o destaque visual do horário vigente; não altera dados nem cálculos.
         const isSlotInProgress = (slot) => {
-          const match = String(slot.hours || '').match(/(\\d{1,2}):(\\d{2})\\s*às\\s*(\\d{1,2}):(\\d{2})/i);
+          const match = String(slot.hours || '').match(/(\d{1,2}):(\d{2})\s*às\s*(\d{1,2}):(\d{2})/i);
           if (!match) return false;
           const start = Number(match[1]) * 60 + Number(match[2]);
           const end = Number(match[3]) * 60 + Number(match[4]);
