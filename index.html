@@ -11950,6 +11950,7 @@ return {
       let statusRefreshTimer = null;
       let latestWorkflowRunId = null;
       let latestWorkflowRunStatus = null;
+      let robotRetryPending = false;
       let robotStatusExpanded = false;
       let robotStatusClickBound = false;
       function setRobotExecutionIndicator(state, label) {
@@ -12418,6 +12419,7 @@ return {
             throw new Error('HTTP ' + response.status);
           }
           const data = await response.json();
+          robotRetryPending = data.retry_pending === true;
           const files = Array.isArray(data.files) ? data.files : [];
           const updated = getElementSafe('robotProgressUpdated');
           if (data.retry_pending === true) {
@@ -12747,7 +12749,7 @@ return {
       async function refresh() {
         if (loading) return;
         loading = true;
-        setText('robotStatusValue', 'Consultando GitHub pelo servidor seguro…');
+        if (!robotRetryPending) setText('robotStatusValue', 'Consultando GitHub pelo servidor seguro…');
         try {
           const session = await ZippeCloudSync.getControlSession();
           if (!session?.access_token) throw new Error('Entre na conta Supabase autorizada para consultar o GitHub.');
@@ -12806,13 +12808,15 @@ return {
           latestWorkflowRunId = latest ? latest.id : null;
           latestWorkflowRunStatus = latest ? latest.status : null;
           setControlAvailability(controlReady);
-          if (latest && latest.status === 'in_progress') setRobotExecutionIndicator('running', 'ROBÔ EM EXECUÇÃO');
-          else if (latest && latest.status === 'queued') setRobotExecutionIndicator('queued', 'NA FILA DE EXECUÇÃO');
-          else if (latest && latest.status === 'completed' && latest.conclusion === 'success') setRobotExecutionIndicator('success', 'ÚLTIMA EXECUÇÃO OK');
-          else if (latest && latest.status === 'completed' && latest.conclusion === 'failure') setRobotExecutionIndicator('failed', 'ERRO NA EXECUÇÃO');
-          else if (workflowState !== 'active') setRobotExecutionIndicator('idle', 'ROBÔ PAUSADO');
-          else setRobotExecutionIndicator('idle', 'AGUARDANDO');
-          setText('robotStatusValue', latest ? (latest.status === 'in_progress' || latest.status === 'queued' ? 'Executando' : latest.conclusion === 'success' ? 'Ativo • última execução OK' : latest.conclusion === 'failure' ? 'Atenção • última falhou' : latest.conclusion || latest.status) : (workflowState === 'active' ? 'Agendado • aguardando execução' : workflowState));
+          if (!robotRetryPending) {
+            if (latest && latest.status === 'in_progress') setRobotExecutionIndicator('running', 'ROBÔ EM EXECUÇÃO');
+            else if (latest && latest.status === 'queued') setRobotExecutionIndicator('queued', 'NA FILA DE EXECUÇÃO');
+            else if (latest && latest.status === 'completed' && latest.conclusion === 'success') setRobotExecutionIndicator('success', 'ÚLTIMA EXECUÇÃO OK');
+            else if (latest && latest.status === 'completed' && latest.conclusion === 'failure') setRobotExecutionIndicator('failed', 'ERRO NA EXECUÇÃO');
+            else if (workflowState !== 'active') setRobotExecutionIndicator('idle', 'ROBÔ PAUSADO');
+            else setRobotExecutionIndicator('idle', 'AGUARDANDO');
+            setText('robotStatusValue', latest ? (latest.status === 'in_progress' || latest.status === 'queued' ? 'Executando' : latest.conclusion === 'success' ? 'Ativo • última execução OK' : latest.conclusion === 'failure' ? 'Atenção • última falhou' : latest.conclusion || latest.status) : (workflowState === 'active' ? 'Agendado • aguardando execução' : workflowState));
+          }
           setText('robotLastRunValue', latest ? formatDate(latest.updated_at || latest.created_at) : 'Ainda não existe');
           const successful = latest && latest.status === 'completed' && latest.conclusion === 'success';
           await loadFailureDetails(latest && latest.status === 'completed' && latest.conclusion === 'failure' ? latest : null);
@@ -12851,8 +12855,10 @@ return {
           const message = error?.message || 'Não foi possível consultar o GitHub pelo servidor. Verifique a sessão autorizada e tente novamente.';
           dryRunSettingsReady = false;
           renderDryRunSettings();
-          setText('robotStatusValue', 'Não foi possível confirmar o estado do GitHub');
-          setRobotExecutionIndicator('idle', 'FALHA NA CONSULTA');
+          if (!robotRetryPending) {
+            setText('robotStatusValue', 'Não foi possível confirmar o estado do GitHub');
+            setRobotExecutionIndicator('idle', 'FALHA NA CONSULTA');
+          }
           const badge = getElementSafe('robotConnectionBadge');
           if (badge) badge.textContent = 'Falha na consulta segura ao GitHub';
           const log = getElementSafe('robotActivityLog');
