@@ -1,0 +1,44 @@
+name: Validate modular panel
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "assets/js/**"
+      - "assets/css/**"
+      - ".github/workflows/validate-modules.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in assets/js/*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+      - name: Check module references and stylesheet
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f assets/css/base.css
+          for file in assets/js/00-cloud-sync.js assets/js/01-core.js assets/js/02-auth-ui.js assets/js/03-fleet.js assets/js/04-driver-bonus.js assets/js/05-annual-analytics.js assets/js/06-passenger-loyalty.js assets/js/07-inline-handlers.js assets/js/08-navigation.js assets/js/09-robot-panel.js assets/js/10-bootstrap.js; do
+            test -f "$file"
+            grep -Fq "$file" index.html
+          done
+          grep -Fq "assets/css/base.css" index.html
+          echo "All module and CSS references are present."
