@@ -3430,7 +3430,23 @@
         if (error) throw error;
         return data;
       }
-      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, getControlSession: ensureSession, get ready() { return ready; } };
+      async function deletePassenger(passengerId) {
+        if (!ready || !client) throw new Error('Painel ainda não está conectado à nuvem.');
+        const { data, error } = await client.rpc('zippe_admin_delete_passenger_v2', {
+          p_passenger_id: String(passengerId || '')
+        });
+        if (error) throw error;
+        if (data !== true) throw new Error('O Supabase não confirmou a remoção do passageiro.');
+        return true;
+      }
+      async function clearPassengerRegistry() {
+        if (!ready || !client) throw new Error('Painel ainda não está conectado à nuvem.');
+        const { data, error } = await client.rpc('zippe_admin_clear_passenger_registry');
+        if (error) throw error;
+        if (data !== true) throw new Error('O Supabase não confirmou a limpeza do cadastro de passageiros.');
+        return true;
+      }
+      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -8910,16 +8926,23 @@ return {
         return next || null;
       }
 
-      function clearPassengerSimulationHistory() {
+      async function clearPassengerSimulationHistory() {
         const confirmed = window.confirm(
-          'Deseja apagar os passageiros cadastrados, saldos e históricos de pontos, solicitações de resgate e IDs de corridas já pontuadas?\n\nAs regras, campanhas, prêmios cadastrados e a contagem independente dos motoristas serão preservados.'
+          'Deseja apagar os passageiros cadastrados, saldos e históricos de pontos, solicitações de resgate e IDs de corridas já pontuadas?\\n\\nAs regras, campanhas, prêmios cadastrados e a contagem independente dos motoristas serão preservados.'
         );
         if (!confirmed) return false;
 
-        passengerState.passengers = [];
-        passengerState.redemptionRequests = [];
-        passengerState.processedRideIds = [];
-        savePassengerState();
+        try {
+          await ZippeCloudSync.clearPassengerRegistry();
+          passengerState.passengers = [];
+          passengerState.redemptionRequests = [];
+          passengerState.processedRideIds = [];
+          savePassengerState();
+        } catch (error) {
+          console.error('Falha ao limpar cadastros de passageiros na nuvem:', error);
+          showToast('Não foi possível confirmar a limpeza na nuvem. Nenhum cadastro foi removido da tela.', 'error');
+          return false;
+        }
 
         const ridesTextarea = getElementSafe('paxRidesRawTextarea');
         if (ridesTextarea) ridesTextarea.value = '';
@@ -10666,17 +10689,23 @@ return {
         showToast('Prêmio removido.', 'info');
       }
 
-      function removeRegisteredPassenger(paxId) {
+      async function removeRegisteredPassenger(paxId) {
         const pax = passengerState.passengers.find((p) => p.id === paxId);
         if (!pax) return;
-        passengerState.passengers = passengerState.passengers.filter((p) => p.id !== paxId);
-        if (activePassengerToken === pax.token) {
-          activePassengerToken = null;
+        try {
+          await ZippeCloudSync.deletePassenger(paxId);
+          passengerState.passengers = passengerState.passengers.filter((p) => p.id !== paxId);
+          if (activePassengerToken === pax.token) {
+            activePassengerToken = null;
+          }
+          savePassengerState();
+          renderPassengerAdminSection();
+          renderPassengerPublicView();
+          showToast(`Passageiro "${pax.name}" removido do clube.`, 'info');
+        } catch (error) {
+          console.error('Falha ao remover passageiro na nuvem:', error);
+          showToast('Não foi possível confirmar a remoção na nuvem. O cadastro foi mantido.', 'error');
         }
-        savePassengerState();
-        renderPassengerAdminSection();
-        renderPassengerPublicView();
-        showToast(`Passageiro "${pax.name}" removido do clube.`, 'info');
       }
 
       async function copyPassengerPortalLink() {
