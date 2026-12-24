@@ -1,0 +1,98 @@
+
+    .drv-demand-slot-active {
+      background:linear-gradient(110deg,#002366 0%,#0066CC 48%,#002366 100%) !important;
+      background-size:220% 220% !important;
+      border-color:#0066CC !important;
+      color:#fff !important;
+      animation:drvDemandBlueGlow 2s ease-in-out infinite;
+    }
+    .drv-demand-slot-upcoming-30 { border-color:#60a5fa !important; box-shadow:0 0 0 2px rgba(0,102,255,.12),0 0 13px rgba(0,102,255,.16); animation:drvDemandPrepareGlow 2.8s ease-in-out infinite; }
+    .drv-demand-slot-upcoming-15 { border-color:#0066CC !important; box-shadow:0 0 0 2px rgba(0,102,255,.2),0 0 17px rgba(0,102,255,.24); animation:drvDemandPrepareGlow 1.5s ease-in-out infinite; }
+    .drv-demand-upcoming-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:9999px; background:#dbeafe; color:#002366; font-size:9px; font-weight:900; letter-spacing:.04em; white-space:nowrap; }
+    .drv-demand-slot-upcoming-15 .drv-demand-upcoming-badge { background:#0066CC; color:#fff; }
+    @keyframes drvDemandPrepareGlow { 0%,100% { box-shadow:0 0 0 1px rgba(0,102,255,.12),0 0 7px rgba(0,102,255,.12); } 50% { box-shadow:0 0 0 2px rgba(0,102,255,.22),0 0 16px rgba(0,102,255,.28); } }
+    .drv-demand-slot-active .drv-demand-title,
+    .drv-demand-slot-active .drv-demand-hours,
+    .drv-demand-slot-active .drv-demand-note { color:#fff !important; }
+    .drv-demand-now-badge {
+      display:inline-flex; align-items:center; gap:5px; padding:3px 8px;
+      border-radius:9999px; background:#fff; color:#002366;
+      font-size:9px; font-weight:900; letter-spacing:.04em; white-space:nowrap;
+    }
+    .drv-demand-now-badge::before {
+      content:""; width:7px; height:7px; border-radius:50%;
+      background:#0066FF; box-shadow:0 0 7px #60A5FA;
+    }
+    @keyframes drvDemandBlueGlow {
+      0%,100% { background-position:0% 50%; box-shadow:0 0 0 1px rgba(0,102,255,.18),0 0 8px rgba(0,102,255,.22); }
+      50% { background-position:100% 50%; box-shadow:0 0 0 2px rgba(0,102,255,.28),0 0 19px rgba(0,102,255,.52); }
+    }
+    @media (prefers-reduced-motion: reduce) { .drv-demand-slot-active { animation:none; } }
+    .robot-status-light { display:inline-block; width:13px; height:13px; flex:0 0 13px; border-radius:9999px; background:#94a3b8; box-shadow:0 0 0 3px rgba(148,163,184,.16); }
+    .robot-status-idle { background:#94a3b8; }
+    .robot-status-queued { background:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.16); }
+    .robot-status-running { background:linear-gradient(135deg,#0066FF 0%,#0066FF 45%,#22c55e 55%,#16a34a 100%); background-size:220% 220%; box-shadow:0 0 0 3px rgba(0,102,255,.20),0 0 12px rgba(34,197,94,.35); animation:robotLightPulse 1.1s ease-in-out infinite,robotLightColorFlow 1.8s ease-in-out infinite; }
+    @keyframes robotLightColorFlow { 0%,100% { background-position:0% 50%; box-shadow:0 0 0 3px rgba(0,102,255,.22),0 0 10px rgba(34,197,94,.25); } 50% { background-position:100% 50%; box-shadow:0 0 0 3px rgba(34,197,94,.22),0 0 12px rgba(0,102,255,.35); } }
+    .robot-status-success { background:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.16); }
+    .robot-status-failed { background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.16); }
+    @keyframes robotLightPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(.82); } }
+    @media (prefers-reduced-motion: reduce) { .robot-status-running { animation:none; } }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F0F5FF;
+      color: #0f172a;
+    }
+    .dropzone-active {
+      border-color: #0066CC !important;
+      background-color: #dbeafe !important;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  
+    /* Menus públicos: cada link mostra somente sua própria área. */
+    html.zippe-driver-access #tabBtnAdmin,
+    html.zippe-driver-access #tabBtnPassenger,
+    html.zippe-driver-access #tabBtnRobot,
+    html.zippe-passenger-access #tabBtnAdmin,
+    html.zippe-passenger-access #tabBtnDriver,
+    html.zippe-passenger-access #tabBtnRobot { display: none !important; }
+    html.zippe-driver-access #mainViewTabs,
+    html.zippe-passenger-access #mainViewTabs {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      width: 100%;
+      max-width: 560px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    html.zippe-driver-access #tabBtnDriver,
+    html.zippe-passenger-access #tabBtnPassenger {
+      width: 100%;
+      min-height: 44px;
+      white-space: normal;
+      text-align: center;
+    }
+    @media (max-width: 640px) {
+      #mainViewTabs { width: 100%; }
+      #mainViewTabs button { min-width: 0; line-height: 1.35; }
+    }
+    @media print {
+      body.partner-finance-print * { visibility: hidden !important; }
+      body.partner-finance-print #partnerFinancialReport,
+      body.partner-finance-print #partnerFinancialReport * { visibility: visible !important; }
+      body.partner-finance-print #partnerFinancialReport { position: absolute; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; }
+      body.partner-finance-print #partnerFinancialReport button { display: none !important; }
+    }
+  
