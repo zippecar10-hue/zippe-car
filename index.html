@@ -11883,7 +11883,7 @@ return {
     function zippeAdsCancelEdit(){zippeAdsResetForm();}
     function zippeAdsEdit(n){const ad=zippeAdsSchedule[n];if(!ad)return;zippeAdsEditingIndex=n;zippeAdsDraft={type:ad.type,youtubeUrl:ad.youtubeUrl||'',imageData:'',imageUrl:ad.imageUrl||'',imageFile:null};const t=getElementSafe('zippeAdsNewType'),u=getElementSafe('zippeAdsYoutubeUrl'),s=getElementSafe('zippeAdsStartTime'),e=getElementSafe('zippeAdsEndTime');if(t)t.value=ad.type;if(u)u.value=ad.youtubeUrl||'';if(s)s.value=ad.startTime;if(e)e.value=ad.endTime;const l=getElementSafe('zippeAdsEditStatus');if(l)l.textContent='Editando anúncio '+(n+1);const b=getElementSafe('zippeAdsAddButton');if(b)b.textContent='Salvar edição';getElementSafe('zippeAdsCancelEditButton')?.classList.remove('hidden');zippeAdsSetType(ad.type);zippeAdsRenderPreview();getElementSafe('adminAdsSubPanel')?.scrollIntoView({behavior:'smooth',block:'start'});}
     function zippeAdsTimeSegments(startTime,endTime){
-      const toMinutes=value=>{const match=/^(\\d{2}):(\\d{2})$/.exec(String(value||''));if(!match)return null;const h=Number(match[1]),m=Number(match[2]);return h<24&&m<60?h*60+m:null;};
+      const toMinutes=value=>{const match=/^(\d{2}):(\d{2})$/.exec(String(value||''));if(!match)return null;const h=Number(match[1]),m=Number(match[2]);return h<24&&m<60?h*60+m:null;};
       const start=toMinutes(startTime),end=toMinutes(endTime);
       if(start===null||end===null||start===end)return null;
       return start<end?[[start,end]]:[[start,1440],[0,end]];
@@ -11905,8 +11905,8 @@ return {
       if(type==='youtube'&&!zippeAdsYouTubeEmbed(url)){alert('Informe um link válido do YouTube.');return;}
       const conflicts=zippeAdsFindConflicts(startTime,endTime,zippeAdsEditingIndex);
       if(conflicts.length){
-        const details=conflicts.map(item=>(item.type==='youtube'?'Vídeo':'Banner')+' — '+item.startTime+' às '+item.endTime).join('\\n');
-        alert('Este horário já está ocupado por anúncio ativo:\\n'+details+'\\n\\nEscolha outro horário para garantir que os dois anúncios sejam exibidos.');
+        const details=conflicts.map(item=>(item.type==='youtube'?'Vídeo':'Banner')+' — '+item.startTime+' às '+item.endTime).join('\n');
+        alert('Este horário já está ocupado por anúncio ativo:\n'+details+'\n\nEscolha outro horário para garantir que os dois anúncios sejam exibidos.');
         return;
       }
       let imageUrl=zippeAdsDraft.imageUrl||'';
