@@ -1,11 +1,11 @@
 {
   "run_id": "51606810545",
-  "updated_at": "2026-12-24T11:42:44.323745-03:00",
+  "updated_at": "2026-12-24T11:42:45.890121-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 97,
-    "stage": "Atualizando Desempenho Anual (Sócios)",
-    "message": "Enviando o CSV anual original ao painel"
+    "stage": "Coleta dos relatórios",
+    "message": "CSV original baixado; aguardando envio ao painel"
   },
   "files": [
     {
@@ -25,9 +25,9 @@
     {
       "key": "annual_partners",
       "label": "Desempenho Anual (Sócios)",
-      "percent": 65,
+      "percent": 70,
       "status": "in_progress",
-      "message": "CSV anual original baixado e validado (3671519 bytes)"
+      "message": "CSV original baixado; aguardando envio ao painel"
     }
   ]
 }
