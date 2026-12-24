@@ -1,6 +1,6 @@
 {
   "run_id": "51474347515",
-  "updated_at": "2026-12-23T21:35:57.377810-03:00",
+  "updated_at": "2026-12-23T21:35:58.846756-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 5,
@@ -18,6 +18,13 @@
     {
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
+      "percent": 0,
+      "status": "queued",
+      "message": "Aguardando coleta"
+    },
+    {
+      "key": "annual_partners",
+      "label": "Desempenho Anual (Sócios)",
       "percent": 0,
       "status": "queued",
       "message": "Aguardando coleta"
