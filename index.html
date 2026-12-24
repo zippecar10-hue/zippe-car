@@ -11882,7 +11882,48 @@ return {
     function zippeAdsResetForm(){zippeAdsEditingIndex=-1;zippeAdsDraft={type:'youtube',youtubeUrl:'',imageData:'',imageUrl:'',imageFile:null};['zippeAdsYoutubeUrl','zippeAdsImageFile'].forEach(id=>{const e=getElementSafe(id);if(e)e.value='';});const s=getElementSafe('zippeAdsStartTime'),e=getElementSafe('zippeAdsEndTime');if(s)s.value='06:00';if(e)e.value='10:00';const l=getElementSafe('zippeAdsEditStatus');if(l)l.textContent='Novo anúncio';const b=getElementSafe('zippeAdsAddButton');if(b)b.textContent='Adicionar à programação';getElementSafe('zippeAdsCancelEditButton')?.classList.add('hidden');zippeAdsSetType('youtube');}
     function zippeAdsCancelEdit(){zippeAdsResetForm();}
     function zippeAdsEdit(n){const ad=zippeAdsSchedule[n];if(!ad)return;zippeAdsEditingIndex=n;zippeAdsDraft={type:ad.type,youtubeUrl:ad.youtubeUrl||'',imageData:'',imageUrl:ad.imageUrl||'',imageFile:null};const t=getElementSafe('zippeAdsNewType'),u=getElementSafe('zippeAdsYoutubeUrl'),s=getElementSafe('zippeAdsStartTime'),e=getElementSafe('zippeAdsEndTime');if(t)t.value=ad.type;if(u)u.value=ad.youtubeUrl||'';if(s)s.value=ad.startTime;if(e)e.value=ad.endTime;const l=getElementSafe('zippeAdsEditStatus');if(l)l.textContent='Editando anúncio '+(n+1);const b=getElementSafe('zippeAdsAddButton');if(b)b.textContent='Salvar edição';getElementSafe('zippeAdsCancelEditButton')?.classList.remove('hidden');zippeAdsSetType(ad.type);zippeAdsRenderPreview();getElementSafe('adminAdsSubPanel')?.scrollIntoView({behavior:'smooth',block:'start'});}
-    async function zippeAdsAddToSchedule(){const type=getElementSafe('zippeAdsNewType')?.value||'youtube',url=getElementSafe('zippeAdsYoutubeUrl')?.value.trim()||'',startTime=getElementSafe('zippeAdsStartTime')?.value||'',endTime=getElementSafe('zippeAdsEndTime')?.value||'';if(!startTime||!endTime||startTime===endTime){alert('Informe um horário inicial e final diferentes.');return;}if(type==='youtube'&&!zippeAdsYouTubeEmbed(url)){alert('Informe um link válido do YouTube.');return;}let imageUrl=zippeAdsDraft.imageUrl||'';if(type==='image'&&zippeAdsDraft.imageFile){try{imageUrl=await ZippeCloudSync.uploadPublicAdImage(zippeAdsDraft.imageFile);}catch(error){alert('Não foi possível enviar o banner: '+(error.message||'erro de conexão'));return;}}if(type==='image'&&!imageUrl){alert('Escolha uma imagem antes de adicionar.');return;}const old=zippeAdsEditingIndex>=0?zippeAdsSchedule[zippeAdsEditingIndex]:null;const ad={id:old?.id||(window.crypto?.randomUUID?.()||('ad-'+Date.now())),type,youtubeUrl:type==='youtube'?url:'',imageUrl:type==='image'?imageUrl:'',startTime,endTime,active:old?old.active!==false:true,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};if(zippeAdsEditingIndex>=0)zippeAdsSchedule[zippeAdsEditingIndex]=ad;else zippeAdsSchedule.push(ad);zippeAdsSchedule.sort((a,b)=>String(a.startTime).localeCompare(String(b.startTime)));zippeAdsRenderSchedule();zippeAdsResetForm();const fdb=getElementSafe('zippeAdsFeedback');if(fdb)fdb.textContent='Anúncio incluído. Clique em “Salvar programação e publicar” para disponibilizar aos passageiros.';}
+    function zippeAdsTimeSegments(startTime,endTime){
+      const toMinutes=value=>{const match=/^(\d{2}):(\d{2})$/.exec(String(value||''));if(!match)return null;const h=Number(match[1]),m=Number(match[2]);return h<24&&m<60?h*60+m:null;};
+      const start=toMinutes(startTime),end=toMinutes(endTime);
+      if(start===null||end===null||start===end)return null;
+      return start<end?[[start,end]]:[[start,1440],[0,end]];
+    }
+    function zippeAdsFindConflicts(startTime,endTime,excludeIndex=-1){
+      const proposed=zippeAdsTimeSegments(startTime,endTime);if(!proposed)return [];
+      return zippeAdsSchedule.filter((item,index)=>{
+        if(index===excludeIndex||item.active===false)return false;
+        const existing=zippeAdsTimeSegments(item.startTime,item.endTime);if(!existing)return false;
+        return proposed.some(([a,b])=>existing.some(([c,d])=>a<d&&c<b));
+      });
+    }
+    async function zippeAdsAddToSchedule(){
+      const type=getElementSafe('zippeAdsNewType')?.value||'youtube';
+      const url=getElementSafe('zippeAdsYoutubeUrl')?.value.trim()||'';
+      const startTime=getElementSafe('zippeAdsStartTime')?.value||'';
+      const endTime=getElementSafe('zippeAdsEndTime')?.value||'';
+      if(!zippeAdsTimeSegments(startTime,endTime)){alert('Informe horários válidos e diferentes.');return;}
+      if(type==='youtube'&&!zippeAdsYouTubeEmbed(url)){alert('Informe um link válido do YouTube.');return;}
+      const conflicts=zippeAdsFindConflicts(startTime,endTime,zippeAdsEditingIndex);
+      if(conflicts.length){
+        const details=conflicts.map(item=>(item.type==='youtube'?'Vídeo':'Banner')+' — '+item.startTime+' às '+item.endTime).join('\n');
+        alert('Este horário já está ocupado por anúncio ativo:\n'+details+'\n\nEscolha outro horário para garantir que os dois anúncios sejam exibidos.');
+        return;
+      }
+      let imageUrl=zippeAdsDraft.imageUrl||'';
+      if(type==='image'&&zippeAdsDraft.imageFile){
+        try{imageUrl=await ZippeCloudSync.uploadPublicAdImage(zippeAdsDraft.imageFile);}
+        catch(error){alert('Não foi possível enviar o banner: '+(error.message||'erro de conexão'));return;}
+      }
+      if(type==='image'&&!imageUrl){alert('Escolha uma imagem antes de adicionar.');return;}
+      const previous=zippeAdsEditingIndex>=0?zippeAdsSchedule[zippeAdsEditingIndex]:null;
+      const ad={id:previous?.id||(window.crypto?.randomUUID?.()||('ad-'+Date.now())),type,youtubeUrl:type==='youtube'?url:'',imageUrl:type==='image'?imageUrl:'',startTime,endTime,active:previous?previous.active!==false:true,createdAt:previous?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+      if(zippeAdsEditingIndex>=0)zippeAdsSchedule[zippeAdsEditingIndex]=ad;else zippeAdsSchedule.push(ad);
+      zippeAdsSchedule.sort((a,b)=>String(a.startTime).localeCompare(String(b.startTime)));
+      zippeAdsRenderSchedule();zippeAdsResetForm();
+      const feedback=getElementSafe('zippeAdsFeedback');
+      if(feedback)feedback.textContent='Anúncio adicionado. Salvando a programação completa na nuvem...';
+      await zippeAdsPublish();
+    }
     function zippeAdsToggle(n){if(!zippeAdsSchedule[n])return;zippeAdsSchedule[n].active=zippeAdsSchedule[n].active===false;zippeAdsRenderSchedule();}
     function zippeAdsRemove(n){if(!zippeAdsSchedule[n]||!confirm('Excluir este anúncio da programação?'))return;zippeAdsSchedule.splice(n,1);if(zippeAdsEditingIndex===n)zippeAdsResetForm();zippeAdsRenderSchedule();}
     function zippeAdsDisableAll(){zippeAdsSchedule.forEach(ad=>ad.active=false);zippeAdsRenderSchedule();}
