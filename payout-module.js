@@ -162,7 +162,7 @@ const DEC_2026_P1_REPORT={
  'carlos eduardo garcia de oliveira':{gross:0,repasse:0}
 };
 function normalizePayoutDriverName(value){
- return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 }
 async function ensureDecember2026P1ReportBase(driver){
  const cfg=settings(),all={...(cfg.payoutBases||{})},byDriver={...(all[driver.id]||{})};
