@@ -114,8 +114,9 @@ window.confirmPayoutReceipt=async function(id){
  try{await window.ZippeCloudSync.confirmDriverPayoutReceipt(id);await window.ZippeFleetModule.refreshPayoutState();window.renderPayoutAdminArea();alert('Pagamento confirmado. O status será atualizado na área do motorista.')}
  catch(e){alert(e.message||'Não foi possível confirmar o pagamento.')}
 };
-window.renderPayoutDriverArea=function(token){
+window.renderPayoutDriverArea=async function(token){
  const schedule=$('payoutDriverSchedule'),history=$('payoutDriverHistory');if(!schedule||!window.ZippeFleetModule)return;
+ try{await window.ZippeFleetModule.refreshPayoutState()}catch(e){console.warn('Não foi possível atualizar as liberações de repasse:',e)}
  const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previous=new Date(now.getFullYear(),now.getMonth()-1,1),cycles=[cycleInfo(previous,2,cfg),cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],driver=window.ZippeFleetModule.getDriverByToken(token);
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
