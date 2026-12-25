@@ -2467,6 +2467,7 @@
           <!-- NOVO MÓDULO ADITIVO: ÁREA DE REPASSE DO MOTORISTA -->
           <section id="payoutDriverModule" class="rounded-3xl border-2 border-blue-200 bg-white p-5 shadow-sm space-y-4">
             <div><span class="text-[10px] font-black uppercase tracking-wider text-[#0066CC]">Área exclusiva de repasse</span><h3 class="text-lg font-black text-[#002366]">Meus Repasses e Comprovantes</h3><p class="text-xs text-slate-500">Consulte os relatórios liberados conforme a programação da Zippê Car e acompanhe seus pagamentos.</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2"><div><h4 class="text-sm font-extrabold text-[#002366]">PIX da Zippê Car</h4><p class="text-xs text-slate-600">CNPJ: <strong class="select-all text-[#002366]">64.600.972/0001-08</strong></p></div><button type="button" onclick="copyPayoutPix()" class="rounded-xl bg-[#0066CC] px-4 py-2.5 text-xs font-extrabold text-white">📋 Copiar PIX da empresa</button><p id="payoutPixCopyStatus" class="text-xs text-slate-500" aria-live="polite"></p><p class="text-[11px] text-slate-500">Favorecido: Zippê Car</p></div>
             <div id="payoutDriverSchedule" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2">
               <h4 class="text-sm font-extrabold text-[#002366]">Enviar comprovante de pagamento</h4>
@@ -13275,6 +13276,6 @@ return {
       bootstrapZippeApp();
     }
   </script>
-<script src="./payout-module.js?v=20261225-4"></script>
+<script src="./payout-module.js?v=20261225-5"></script>
 </body>
 </html>
