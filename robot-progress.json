@@ -1,11 +1,11 @@
 {
   "run_id": "51695098299",
-  "updated_at": "2026-12-24T21:38:41.182793-03:00",
+  "updated_at": "2026-12-24T21:38:43.758622-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 94,
-    "stage": "Processando passageiros",
-    "message": "Enviando o CSV original de corridas à área de passageiros"
+    "stage": "Coleta dos relatórios",
+    "message": "Relatório processado pelo painel; resultado confirmado"
   },
   "files": [
     {
@@ -20,7 +20,7 @@
       "label": "Passageiros — mês atual",
       "percent": 100,
       "status": "completed",
-      "message": "CSV original baixado (352828 bytes)"
+      "message": "Relatório processado pelo painel; resultado confirmado"
     },
     {
       "key": "annual_partners",
