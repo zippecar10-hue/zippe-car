@@ -36,6 +36,100 @@ function statusFor(receipt,at,cfg){
  if(now.getTime()>at.getTime()+deadline*DAY)return {key:'overdue',label:'Atrasado',elapsed:elapsed};
  return {key:'pending',label:receipt?'Comprovante recebido • conferir depósito':'Pagamento pendente',elapsed:elapsed};
 }
+
+const ocrInProgress=new Set();
+let ocrWorkerPromise=null,ocrScriptPromise=null,pdfScriptPromise=null;
+function loadExternalScript(src,marker){
+ if(marker&&document.querySelector('script[data-'+marker+']'))return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');if(marker)script.dataset[marker]='1';
+  script.src=src;script.async=true;script.onload=resolve;script.onerror=()=>reject(new Error('Não foi possível carregar o leitor automático de comprovantes.'));
+  document.head.appendChild(script);
+ });
+}
+async function getPayoutOcrWorker(){
+ if(ocrWorkerPromise)return ocrWorkerPromise;
+ ocrWorkerPromise=(async()=>{
+  if(!window.Tesseract)await loadExternalScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js','zippeOcr');
+  if(!window.Tesseract?.createWorker)throw new Error('Leitor automático indisponível.');
+  return window.Tesseract.createWorker('por+eng',1,{
+   workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
+   langPath:'https://tessdata.projectnaptha.com/4.0.0',
+   corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5'
+  });
+ })().catch(error=>{ocrWorkerPromise=null;throw error});
+ return ocrWorkerPromise;
+}
+async function getPayoutPdfJs(){
+ if(window.pdfjsLib)return window.pdfjsLib;
+ if(!pdfScriptPromise)pdfScriptPromise=loadExternalScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','zippePdfJs');
+ await pdfScriptPromise;
+ if(!window.pdfjsLib)throw new Error('Leitor de PDF indisponível.');
+ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ return window.pdfjsLib;
+}
+function normalizeOcrText(value){
+ return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+}
+function ocrContainsDriverName(text,name){
+ const wanted=normalizeOcrText(name),found=normalizeOcrText(text);
+ if(!wanted||!found)return false;
+ if(found.includes(wanted))return true;
+ const tokens=wanted.split(' ').filter(x=>x.length>=3);
+ if(tokens.length<2)return false;
+ const hits=tokens.filter(token=>found.includes(token)).length;
+ return hits/tokens.length>=0.8;
+}
+async function recognizePayoutReceipt(receipt){
+ const worker=await getPayoutOcrWorker();
+ let text='',confidence=0;
+ if(receipt.mimeType==='application/pdf'){
+  const pdfjs=await getPayoutPdfJs(),binary=atob(String(receipt.fileData||'').replace(/\\s/g,''));
+  const bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
+  const pdf=await pdfjs.getDocument({data:bytes}).promise;
+  const pages=Math.min(pdf.numPages||1,2),parts=[];
+  for(let pageNo=1;pageNo<=pages;pageNo++){
+   const page=await pdf.getPage(pageNo),viewport=page.getViewport({scale:1.8}),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+   canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+   await page.render({canvasContext:ctx,viewport}).promise;
+   const result=await worker.recognize(canvas);parts.push(result.data.text||'');confidence=Math.max(confidence,Number(result.data.confidence)||0);
+  }
+  text=parts.join('\\n');
+ }else{
+  const result=await worker.recognize('data:'+(receipt.mimeType||'image/jpeg')+';base64,'+receipt.fileData);
+  text=result.data.text||'';confidence=Number(result.data.confidence)||0;
+ }
+ const nameFound=ocrContainsDriverName(text,receipt.driverName);
+ const amountMatch=text.match(/(?:R\\$\\s*)?([0-9]{1,3}(?:\\.[0-9]{3})*,[0-9]{2}|[0-9]+,[0-9]{2})/i);
+ const dateMatch=text.match(/\\b\\d{2}[/-]\\d{2}[/-]\\d{4}\\b/);
+ return {
+  ocrStatus:nameFound&&confidence>=45?'recognized':'review',
+  ocrNameFound:nameFound,
+  ocrConfidence:Math.round(confidence),
+  ocrAmount:amountMatch?amountMatch[1]:null,
+  ocrDate:dateMatch?dateMatch[0]:null,
+  ocrCheckedAt:new Date().toISOString()
+ };
+}
+async function recognizePendingPayoutReceipts(){
+ if(!window.ZippeFleetModule||!window.ZippeCloudSync?.ready)return;
+ const pending=receipts().filter(r=>r&&r.fileData&&!r.ocrStatus&&!ocrInProgress.has(r.id));
+ if(!pending.length)return;
+ for(const receipt of pending){
+  ocrInProgress.add(receipt.id);
+  try{
+   const result=await recognizePayoutReceipt(receipt);
+   const updated=receipts().map(r=>r.id===receipt.id?{...r,...result}:r);
+   await window.ZippeFleetModule.savePayoutSettings({payoutReceipts:updated});
+  }catch(error){
+   console.warn('Reconhecimento automático do comprovante:',error);
+   const updated=receipts().map(r=>r.id===receipt.id?{...r,ocrStatus:'error',ocrError:'Não foi possível ler automaticamente; confira o arquivo.',ocrCheckedAt:new Date().toISOString()}:r);
+   try{await window.ZippeFleetModule.savePayoutSettings({payoutReceipts:updated})}catch(saveError){console.error('Não foi possível salvar o resultado da leitura:',saveError)}
+  }finally{ocrInProgress.delete(receipt.id)}
+ }
+ window.renderPayoutAdminArea();
+}
+
 function colorClass(days){
  if(days<=0)return 'bg-blue-100 text-blue-900 border-blue-200';
  if(days===1)return 'bg-blue-300 text-blue-950 border-blue-400';
@@ -73,12 +167,13 @@ window.renderPayoutAdminArea=function(){
   const periodMonth=new Date(Number(c.period.slice(0,4)),Number(c.period.slice(5,7))-1,1),manualDate=manualEligibleAt(periodMonth,c.number);
   let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>');
   if(r)actions+=' <button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar pagamento</button>':'');
-  rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><div class="flex items-center gap-1.5"><b>'+esc(d.name)+'</b>'+(r?'<span title="Comprovante recebido — confira se o valor caiu na conta" aria-label="Comprovante recebido" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-700">✓</span>':'')+'</div><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+c.number+'º • '+esc(monthLabel(month))+'<div class="text-[10px] text-slate-500">'+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+colorClass(st.elapsed)+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
+  rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><div class="flex items-center gap-1.5"><b>'+esc(d.name)+'</b>'+(r&&r.ocrStatus==='recognized'?'<span title="Comprovante reconhecido automaticamente. Confira se o depósito caiu na conta." aria-label="Comprovante reconhecido" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-700">✓</span>':r&&(r.ocrStatus==='review'||r.ocrStatus==='error')?'<span title="Leitura automática inconclusiva. Conferência necessária." aria-label="Conferência necessária" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-100 text-[11px] font-black text-amber-700">!</span>':r?'<span title="Comprovante recebido; reconhecimento automático em andamento." aria-label="Reconhecimento em andamento" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-blue-100 text-[11px] font-black text-blue-700">…</span>':'')+'</div><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+c.number+'º • '+esc(monthLabel(month))+'<div class="text-[10px] text-slate-500">'+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+colorClass(st.elapsed)+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
  list.className='max-h-[30vh] overflow-y-auto overflow-x-auto';
  list.innerHTML=rows.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Repasse programado</th><th class="px-3 py-2">Situação</th><th class="px-3 py-2 text-right">Ações</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum motorista ativo cadastrado.</p>';
  const confirmed=all.filter(r=>r.status==='confirmed').sort((a,b)=>String(b.reviewedAt||'').localeCompare(String(a.reviewedAt||'')));
  history.innerHTML=confirmed.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Período</th><th class="px-3 py-2">Confirmado em</th><th class="px-3 py-2">Comprovante</th></tr></thead><tbody>'+confirmed.map(r=>'<tr class="border-t border-slate-100"><td class="px-3 py-2">'+esc(r.driverName)+'</td><td class="px-3 py-2">'+esc(r.period)+'</td><td class="px-3 py-2">'+(r.reviewedAt?brDate(r.reviewedAt):'—')+'</td><td class="px-3 py-2"><button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="text-[#0066CC] font-bold underline">Visualizar</button></td></tr>').join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum comprovante confirmado ainda.</p>';
+ setTimeout(recognizePendingPayoutReceipts,0);
 };
 window.savePayoutSettingsFromAdmin=async function(){
  try{
