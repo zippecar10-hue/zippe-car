@@ -259,9 +259,10 @@ window.renderPayoutAdminArea=function(){
  const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
  if(calendarInput&&!calendarInput.value)calendarInput.value=monthKey(month);
  active.forEach(d=>cycles.forEach(c=>{
-  const r=all.find(x=>x.driverId===d.id&&x.period===c.period),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]),st=statusFor(r,c.at,cfg,manual);
+  const r=all.find(x=>x.driverId===d.id&&x.period===c.period),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]),preview=!!(cfg.previewReleases&&cfg.previewReleases[manualKey]),st=statusFor(r,c.at,cfg,manual);
   const periodMonth=new Date(Number(c.period.slice(0,4)),Number(c.period.slice(5,7))-1,1),manualDate=manualEligibleAt(periodMonth,c.number);
   let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span> <button type="button" onclick="revokeManualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">Revogar liberação</button>':(st.key==='overdue'?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Liberar bloqueio</button>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>'));
+  if(c.number===2)actions+=' '+(preview?'<span class="text-[10px] font-black text-blue-700">Conferência liberada</span> <button type="button" onclick="revokePayoutPreview(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Revogar conferência</button>':'<button type="button" onclick="releasePayoutPreview(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-blue-700 px-2 py-1 text-[10px] font-bold text-white">Liberar para conferência</button>');
   if(r)actions+=' <button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar pagamento</button>':'');
   rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><div class="flex items-center gap-1.5"><b>'+esc(d.name)+'</b>'+(r&&r.ocrStatus==='recognized'?'<span title="Comprovante reconhecido automaticamente. Confira se o depósito caiu na conta." aria-label="Comprovante reconhecido" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-700">✓</span>':r&&(r.ocrStatus==='review'||r.ocrStatus==='error')?'<span title="Leitura automática inconclusiva. Conferência necessária." aria-label="Conferência necessária" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-100 text-[11px] font-black text-amber-700">!</span>':r?'<span title="Comprovante recebido; reconhecimento automático em andamento." aria-label="Reconhecimento em andamento" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-blue-100 text-[11px] font-black text-blue-700">…</span>':'')+'</div><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+esc(c.label)+'<div class="text-[10px] text-slate-500">Liberação: '+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+(st.key==='approved'?'bg-emerald-100 text-emerald-800 border-emerald-200 payout-approved-pulse':colorClass(st.elapsed))+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
@@ -305,6 +306,30 @@ window.revokeManualReleasePayout=async function(driverId,period){
   alert('Liberação manual revogada. O status voltou a seguir o prazo normal do repasse.');
  }catch(e){alert(e.message||'Não foi possível revogar a liberação manual.')}
 };
+window.releasePayoutPreview=async function(driverId,period){
+ if(!/^\\d{4}-\\d{2}-P2$/.test(String(period||''))){alert('A liberação de conferência está disponível somente para o segundo repasse.');return}
+ if(!confirm('Liberar o 2º repasse apenas para você visualizar e gerar o PDF de conferência? Isso não confirma pagamento nem remove bloqueios por atraso.'))return;
+ try{
+  const cfg=settings(),previewReleases={...(cfg.previewReleases||{}),[driverId+'|'+period]:true};
+  await window.ZippeFleetModule.savePayoutSettings({previewReleases});
+  await window.ZippeFleetModule.refreshPayoutState();
+  window.renderPayoutAdminArea();
+  alert('Segundo repasse liberado para conferência. Entre na área do motorista e gere o PDF.');
+ }catch(e){alert(e.message||'Não foi possível liberar a conferência.')}
+};
+window.revokePayoutPreview=async function(driverId,period){
+ if(!confirm('Revogar a liberação de conferência deste segundo repasse?'))return;
+ try{
+  const cfg=settings(),previewReleases={...(cfg.previewReleases||{})};
+  delete previewReleases[driverId+'|'+period];
+  await window.ZippeFleetModule.savePayoutSettings({previewReleases});
+  await window.ZippeFleetModule.refreshPayoutState();
+  window.renderPayoutAdminArea();
+  const token=drivers().find(d=>d.id===driverId)?.token;
+  if(token&&currentToken()===token)await window.renderPayoutDriverArea(token);
+  alert('Liberação de conferência revogada.');
+ }catch(e){alert(e.message||'Não foi possível revogar a conferência.')}
+};
 window.openPayoutReceipt=function(id){
  const r=receipts().find(x=>x.id===id);if(!r||!r.fileData){alert('Arquivo do comprovante indisponível. Atualize o painel e tente novamente.');return}
  const w=window.open('','_blank');if(!w){alert('Permita a abertura de janelas para visualizar o comprovante.');return}
@@ -323,9 +348,9 @@ window.renderPayoutDriverArea=async function(token){
  const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],driver=window.ZippeFleetModule.getDriverByToken(token);
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
-  const r=list.find(x=>x.period===c.period),manualReleased=!!(cfg.manualReleases&&cfg.manualReleases[driver?.id+'|'+c.period]),st=statusFor(r,c.at,cfg,manualReleased),released=now>=c.at||manualReleased;
-  const buttons=released?'<button type="button" onclick="downloadPayoutPdf(\''+esc(token)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white">Gerar PDF</button>':'<span class="text-[11px] font-bold text-slate-500">Liberação em '+brDate(c.at)+'</span>';
-  return '<div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-3 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-sm text-[#002366]">'+c.number+'º repasse</b><span class="rounded-full border px-2 py-1 text-[10px] font-black '+(st.key==='approved'?'bg-emerald-100 text-emerald-800 border-emerald-200 payout-approved-pulse':colorClass(st.elapsed))+'">'+esc(st.label)+'</span></div><p class="text-[11px] text-slate-500">'+esc(monthLabel(month))+' • '+brDate(c.at)+'</p><div class="flex flex-wrap gap-2">'+buttons+'</div>'+(r?'<p class="text-[11px] font-bold '+(r.status==='confirmed'?'text-emerald-700':'text-amber-700')+'">'+(r.status==='confirmed'?'Pagamento confirmado':'Comprovante enviado • aguardando conferência')+'</p>':'')+'</div>';
+  const r=list.find(x=>x.period===c.period),manualReleased=!!(cfg.manualReleases&&cfg.manualReleases[driver?.id+'|'+c.period]),previewReleased=c.number===2&&!!(cfg.previewReleases&&cfg.previewReleases[driver?.id+'|'+c.period]),st=statusFor(r,c.at,cfg,manualReleased),released=now>=c.at||manualReleased||previewReleased,shownStatus=previewReleased?'Liberado para conferência':st.label;
+  const buttons=released?'<button type="button" onclick="downloadPayoutPdf(\''+esc(token)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white">'+(previewReleased?'Gerar PDF para conferência':'Gerar PDF')+'</button>':'<span class="text-[11px] font-bold text-slate-500">Liberação em '+brDate(c.at)+'</span>';
+  return '<div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-3 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-sm text-[#002366]">'+c.number+'º repasse</b><span class="rounded-full border px-2 py-1 text-[10px] font-black '+(previewReleased?'bg-blue-100 text-blue-800 border-blue-200':st.key==='approved'?'bg-emerald-100 text-emerald-800 border-emerald-200 payout-approved-pulse':colorClass(st.elapsed))+'">'+esc(shownStatus)+'</span></div><p class="text-[11px] text-slate-500">'+esc(monthLabel(month))+' • '+brDate(c.at)+'</p><div class="flex flex-wrap gap-2">'+buttons+'</div>'+(r?'<p class="text-[11px] font-bold '+(r.status==='confirmed'?'text-emerald-700':'text-amber-700')+'">'+(r.status==='confirmed'?'Pagamento confirmado':'Comprovante enviado • aguardando conferência')+'</p>':'')+'</div>';
  }).join('');
  history.innerHTML=list.length?list.sort((a,b)=>String(b.submittedAt||'').localeCompare(String(a.submittedAt||''))).map(r=>'<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs"><div><b class="text-[#002366]">'+esc(r.period)+'</b><p class="text-slate-500">'+(r.submittedAt?brDate(r.submittedAt):'Data não informada')+'</p></div><span class="rounded-full px-2 py-1 font-black '+(r.status==='confirmed'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800')+'">'+(r.status==='confirmed'?'Confirmado':'Pendente de confirmação')+'</span></div>').join(''):'<p class="text-xs text-slate-400">Nenhum comprovante enviado.</p>';
 };
