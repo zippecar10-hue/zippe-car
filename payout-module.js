@@ -206,7 +206,7 @@ window.openPayoutReceipt=function(id){
 };
 window.confirmPayoutReceipt=async function(id){
  if(!confirm('Confirma que este pagamento foi realizado e que o comprovante está correto?'))return;
- try{await window.ZippeCloudSync.confirmDriverPayoutReceipt(id);await window.ZippeFleetModule.refreshPayoutState();window.renderPayoutAdminArea();alert('Pagamento confirmado. O status será atualizado na área do motorista.')}
+ try{await window.ZippeCloudSync.confirmDriverPayoutReceipt(id);await window.ZippeFleetModule.refreshPayoutState();window.renderPayoutAdminArea();const receipt=receipts().find(x=>x.id===id),token=drivers().find(d=>d.id===receipt?.driverId)?.token;if(token&&currentToken()===token)await window.renderPayoutDriverArea(token);alert('Pagamento confirmado. O status será atualizado na área do motorista.')}
  catch(e){alert(e.message||'Não foi possível confirmar o pagamento.')}
 };
 window.renderPayoutDriverArea=async function(token){
