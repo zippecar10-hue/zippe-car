@@ -1,33 +1,11 @@
 {
-  "run_id": "51851501491",
-  "updated_at": "2026-12-25T18:37:38.437138-03:00",
+  "run_id": "51855383760",
+  "updated_at": "2026-12-25T19:10:24.729399-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 11,
-    "stage": "Execução com falha",
-    "message": "Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 30,
-      "status": "failed",
-      "message": "Falha: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
-    }
-  ]
+  "files": []
 }
