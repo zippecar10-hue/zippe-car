@@ -69,7 +69,7 @@ async function getPayoutPdfJs(){
  return window.pdfjsLib;
 }
 function normalizeOcrText(value){
- return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
 function ocrContainsDriverName(text,name){
  const wanted=normalizeOcrText(name),found=normalizeOcrText(text);
@@ -84,7 +84,7 @@ async function recognizePayoutReceipt(receipt){
  const worker=await getPayoutOcrWorker();
  let text='',confidence=0;
  if(receipt.mimeType==='application/pdf'){
-  const pdfjs=await getPayoutPdfJs(),binary=atob(String(receipt.fileData||'').replace(/\\s/g,''));
+  const pdfjs=await getPayoutPdfJs(),binary=atob(String(receipt.fileData||'').replace(/\s/g,''));
   const bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
   const pdf=await pdfjs.getDocument({data:bytes}).promise;
   const pages=Math.min(pdf.numPages||1,2),parts=[];
@@ -94,14 +94,14 @@ async function recognizePayoutReceipt(receipt){
    await page.render({canvasContext:ctx,viewport}).promise;
    const result=await worker.recognize(canvas);parts.push(result.data.text||'');confidence=Math.max(confidence,Number(result.data.confidence)||0);
   }
-  text=parts.join('\\n');
+  text=parts.join('\n');
  }else{
   const result=await worker.recognize('data:'+(receipt.mimeType||'image/jpeg')+';base64,'+receipt.fileData);
   text=result.data.text||'';confidence=Number(result.data.confidence)||0;
  }
  const nameFound=ocrContainsDriverName(text,receipt.driverName);
- const amountMatch=text.match(/(?:R\\$\\s*)?([0-9]{1,3}(?:\\.[0-9]{3})*,[0-9]{2}|[0-9]+,[0-9]{2})/i);
- const dateMatch=text.match(/\\b\\d{2}[/-]\\d{2}[/-]\\d{4}\\b/);
+ const amountMatch=text.match(/(?:R\$\s*)?([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2}|[0-9]+,[0-9]{2})/i);
+ const dateMatch=text.match(/\b\d{2}[/-]\d{2}[/-]\d{4}\b/);
  return {
   ocrStatus:nameFound&&confidence>=45?'recognized':'review',
   ocrNameFound:nameFound,
