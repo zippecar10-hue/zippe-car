@@ -854,6 +854,7 @@
               <label class="flex-1 text-[11px] font-bold text-slate-600">Prazo para pagamento (dias)<input id="payoutDeadlineDays" type="number" min="1" max="15" value="3" class="mt-1 w-full rounded-lg border border-blue-200 p-2 text-sm"></label>
               <button type="button" onclick="savePayoutSettingsFromAdmin()" class="rounded-xl bg-[#0066CC] px-5 py-3 text-xs font-extrabold text-white hover:bg-[#002366]">Salvar programação</button>
             </div>
+            <div class="rounded-xl border border-blue-100 bg-[#F0F5FF] p-3"><label for="payoutCalendarMonth" class="block text-xs font-extrabold text-[#002366]">Calendário de repasses — selecione o mês</label><input id="payoutCalendarMonth" type="month" class="mt-2 w-full rounded-lg border border-blue-200 bg-white p-2 text-sm text-slate-700" onchange="renderPayoutAdminArea()"><p class="mt-2 text-[11px] text-slate-600">O sistema separa automaticamente o 1º período (dias 01 a 15) e o 2º período (dia 16 até o último dia do mês).</p></div>
             <div class="rounded-xl border border-slate-200 overflow-hidden">
               <div class="bg-slate-50 p-3"><h4 class="text-sm font-extrabold text-[#002366]">Situação dos pagamentos por motorista</h4><p class="text-[11px] text-slate-500">O prazo começa na data e horário programados. O comprovante enviado pode ser conferido e confirmado individualmente.</p></div>
               <div id="payoutAdminList" class="overflow-x-auto"><p class="p-4 text-xs text-slate-400">Carregando pagamentos…</p></div>
