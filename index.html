@@ -3412,6 +3412,12 @@
         const { data, error } = await client.rpc('zippe_admin_confirm_driver_receipt', { p_receipt_id: String(receiptId || '') });
         if (error) throw error; return data;
       }
+      async function loadPayoutReceipts() {
+        if (!ready || !client) throw new Error('Acesso administrativo não conectado.');
+        const { data, error } = await client.rpc('zippe_admin_load_state', { p_module: 'fleet' });
+        if (error) throw error;
+        return Array.isArray(data?.payoutReceipts) ? data.payoutReceipts : [];
+      }
       async function submitDriverPayout(token, campaignId, pixKey) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
         const { data, error } = await client.rpc('zippe_public_driver_submit_payout', {
@@ -3462,7 +3468,7 @@
         if (data !== true) throw new Error('O Supabase não confirmou a limpeza do cadastro de passageiros.');
         return true;
       }
-      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, submitDriverReceipt, confirmDriverReceipt, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, submitDriverReceipt, confirmDriverReceipt, loadPayoutReceipts, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -3984,6 +3990,12 @@
         const updated = await ZippeCloudSync.confirmDriverReceipt(receiptId);
         fleetState.payoutReceipts = getPayoutReceipts().map((r) => r.id === receiptId ? { ...r, ...updated } : r);
         renderKPIs(); renderAdminTable(); return updated;
+      }
+      async function refreshPayoutReceipts() {
+        const latest = await ZippeCloudSync.loadPayoutReceipts();
+        fleetState.payoutReceipts = latest;
+        memoryState = fleetState;
+        return latest;
       }
       async function refreshPublicPayoutDriver(token) {
         const remote = await ZippeCloudSync.lookupDriver(token);
@@ -5452,6 +5464,7 @@
         savePayoutSettings,
         submitPayoutReceipt,
         confirmPayoutReceipt,
+        refreshPayoutReceipts,
         refreshPublicPayoutDriver
       };
     })();
@@ -5467,6 +5480,7 @@
       saveSettings: (settings) => ZippeFleetModule.savePayoutSettings(settings),
       submitReceipt: (token, name, mime, data) => ZippeFleetModule.submitPayoutReceipt(token, name, mime, data),
       confirmReceipt: (id) => ZippeFleetModule.confirmPayoutReceipt(id),
+      refreshReceipts: () => ZippeFleetModule.refreshPayoutReceipts(),
       refreshPublicDriver: (token) => ZippeFleetModule.refreshPublicPayoutDriver(token)
     };
     window.deleteCsvImportHistoryEntry = (index) => ZippeFleetModule.deleteCsvImportHistoryEntry(index);
