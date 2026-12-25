@@ -360,6 +360,14 @@
               <p class="text-xs sm:text-sm text-slate-500">
                 Importe os relatórios do Sistema de Mobilidade Urbana para comparar meses e calcular o repasse líquido de cada motorista ativo.
               </p>
+              <div id="zippeSupabaseConnectionStatus" class="mt-2 flex flex-wrap items-center gap-2" role="status" aria-live="polite">
+                <span class="text-[11px] font-semibold text-slate-500">Banco de dados:</span>
+                <span id="zippeSupabaseConnectionBadge" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-extrabold text-slate-600">
+                  <span id="zippeSupabaseConnectionDot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+                  Verificando conexão...
+                </span>
+                <span id="zippeSupabaseConnectionChecked" class="text-[10px] text-slate-400">A verificação é automática a cada 30 segundos.</span>
+              </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
@@ -13278,5 +13286,49 @@ return {
     }
   </script>
 <script src="./payout-module.js?v=20261225-21"></script>
+
+<script>
+/* Indicador independente de conexão: somente leitura, sem recarregar a página. */
+(function setupZippeSupabaseConnectionIndicator() {
+  const runCheck = async () => {
+    const badge = document.getElementById('zippeSupabaseConnectionBadge');
+    const dot = document.getElementById('zippeSupabaseConnectionDot');
+    const checked = document.getElementById('zippeSupabaseConnectionChecked');
+    if (!badge || !dot || !checked || document.hidden) return;
+    const paint = (connected, label) => {
+      badge.className = connected
+        ? 'inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700'
+        : 'inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-700';
+      dot.className = connected ? 'h-2 w-2 rounded-full bg-emerald-500' : 'h-2 w-2 rounded-full bg-rose-500';
+      badge.lastChild.textContent = label;
+    };
+    try {
+      const cloud = window.ZippeCloudSync;
+      if (!cloud || !cloud.ready || typeof cloud.loadFleetState !== 'function') {
+        paint(false, 'Não conectado');
+        checked.textContent = 'Última verificação: ' + new Date().toLocaleTimeString('pt-BR');
+        return;
+      }
+      await cloud.loadFleetState();
+      paint(true, 'Conectado ao Supabase');
+    } catch (error) {
+      console.warn('Verificação de conexão Supabase:', error);
+      paint(false, 'Não conectado');
+    }
+    checked.textContent = 'Última verificação: ' + new Date().toLocaleTimeString('pt-BR');
+  };
+  const start = () => {
+    if (window.zippeSupabaseStatusTimer) window.clearInterval(window.zippeSupabaseStatusTimer);
+    window.setTimeout(runCheck, 1500);
+    window.zippeSupabaseStatusTimer = window.setInterval(runCheck, 30000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) runCheck();
+  });
+})();
+</script>
+
 </body>
 </html>
