@@ -3210,7 +3210,6 @@
   <!-- ===================================================================== -->
   <!-- JAVASCRIPT MODULAR ISOLADO — CADA DOMÍNIO POSSUI SEU PRÓPRIO ESCOPO  -->
   <!-- ===================================================================== -->
-  <script src="./payout-center.js"></script>
   <script>
     // Ponte segura com Supabase: somente chave publicável no navegador.
     const ZippeCloudSync = (() => {
@@ -3355,12 +3354,7 @@
           }
           return item;
         };
-        const persistedData = canonical(loaded.data);
-        const expectedData = canonical(value);
-        // O campo payoutReceipts é preservado atomicamente pelo banco para impedir
-        // que uma gravação antiga da frota apague comprovantes enviados depois.
-        if (moduleName === 'fleet') { delete persistedData.payoutReceipts; delete expectedData.payoutReceipts; }
-        if (JSON.stringify(persistedData) !== JSON.stringify(expectedData)) {
+        if (JSON.stringify(canonical(loaded.data)) !== JSON.stringify(canonical(value))) {
           throw new Error('A nuvem não confirmou a gravação integral dos dados importados.');
         }
         return true;
@@ -3398,29 +3392,7 @@
       }
       async function lookupDriver(token) {
         if (!client) return null;
-        const { data, error } = await client.rpc('zippe_public_driver_lookup_with_payout', { p_token: token });
-        if (error) throw error;
-        return data;
-      }
-      async function submitDriverReceipt(token, fileName, mimeType, fileData) {
-        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
-        const { data, error } = await client.rpc('zippe_public_driver_submit_receipt', { p_token: String(token || '').trim().toUpperCase(), p_file_name: String(fileName || '').slice(0,180), p_mime_type: String(mimeType || ''), p_file_data: String(fileData || '') });
-        if (error) throw error; return data;
-      }
-      async function confirmDriverReceipt(receiptId) {
-        if (!ready || !client) throw new Error('Acesso administrativo não conectado.');
-        const { data, error } = await client.rpc('zippe_admin_confirm_driver_receipt', { p_receipt_id: String(receiptId || '') });
-        if (error) throw error; return data;
-      }
-      async function loadPayoutReceipts() {
-        if (!ready || !client) throw new Error('Acesso administrativo não conectado.');
-        const { data, error } = await client.rpc('zippe_admin_load_payout_receipts');
-        if (error) throw error;
-        return Array.isArray(data) ? data : [];
-      }
-      async function loadPayoutReceiptFile(receiptId) {
-        if (!ready || !client) throw new Error('Acesso administrativo não conectado.');
-        const { data, error } = await client.rpc('zippe_admin_get_payout_receipt_file', { p_receipt_id: String(receiptId || '') });
+        const { data, error } = await client.rpc('zippe_public_driver_lookup', { p_token: token });
         if (error) throw error;
         return data;
       }
@@ -3474,7 +3446,7 @@
         if (data !== true) throw new Error('O Supabase não confirmou a limpeza do cadastro de passageiros.');
         return true;
       }
-      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, submitDriverReceipt, confirmDriverReceipt, loadPayoutReceipts, loadPayoutReceiptFile, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
     })();
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
@@ -3928,8 +3900,6 @@
           meta13Percent: 30,
           maxDropTolerancePercent: 25,
           officialPortalUrl: '',
-          payoutSettings: { releaseDay1: 15, releaseTime1: '08:00', releaseDay2: 30, releaseTime2: '08:00', deadlineDays: 3, deadlineStart: 'release', pixKey: '64.600.972/0001-08', beneficiary: 'Zippê Car' },
-          payoutReceipts: [],
           drivers: [],
           importHistory: []
         };
@@ -3942,7 +3912,6 @@
       }
 
       let fleetState = loadFleetState();
-      let publicDriverPayoutReceipts = [];
       let currentImportFileMeta = null;
 
       function saveState(target = fleetState) {
@@ -3955,8 +3924,6 @@
         fleetState = {
           ...createDefaultFleetState(),
           ...data,
-          payoutSettings: { ...createDefaultFleetState().payoutSettings, ...(data.payoutSettings || {}) },
-          payoutReceipts: Array.isArray(data.payoutReceipts) ? data.payoutReceipts : [],
           drivers: Array.isArray(data.drivers) ? data.drivers : [],
           importHistory: Array.isArray(data.importHistory) ? data.importHistory : []
         };
@@ -3975,44 +3942,6 @@
 
       function getActiveDriverToken() {
         return activeDriverToken;
-      }
-      function getPayoutSettings() { return { ...createDefaultFleetState().payoutSettings, ...(fleetState.payoutSettings || {}) }; }
-      function getPayoutReceipts() { return Array.isArray(fleetState.payoutReceipts) ? fleetState.payoutReceipts : []; }
-      function getDriverPayoutSnapshot(token) {
-        const key = normalizeTokenQuery(token || activeDriverToken || '');
-        const driver = fleetState.drivers.find((d) => d.active && normalizeTokenQuery(d.token) === key);
-        if (!driver) return null;
-        return { driver, settings: getPayoutSettings(), financials: evaluateDriverCommission(driver), receipts: publicDriverPayoutReceipts.filter((r) => r.driverId === driver.id) };
-      }
-      async function savePayoutSettings(settings) {
-        if (!ZippeCloudSync.ready) throw new Error('Acesso administrativo à nuvem não conectado.');
-        fleetState.payoutSettings = { ...getPayoutSettings(), ...(settings || {}) };
-        memoryState = fleetState;
-        await ZippeCloudSync.saveNow('fleet', fleetState);
-        renderKPIs();
-      }
-      async function submitPayoutReceipt(token, fileName, mimeType, fileData) { return ZippeCloudSync.submitDriverReceipt(token, fileName, mimeType, fileData); }
-      async function confirmPayoutReceipt(receiptId) {
-        const updated = await ZippeCloudSync.confirmDriverReceipt(receiptId);
-        fleetState.payoutReceipts = getPayoutReceipts().map((r) => r.id === receiptId ? { ...r, ...updated } : r);
-        renderKPIs(); renderAdminTable(); return updated;
-      }
-      async function refreshPayoutReceipts() {
-        const latest = await ZippeCloudSync.loadPayoutReceipts();
-        fleetState.payoutReceipts = latest;
-        memoryState = fleetState;
-        return latest;
-      }
-      async function getPayoutReceiptFile(receiptId) { return ZippeCloudSync.loadPayoutReceiptFile(receiptId); }
-      async function refreshPublicPayoutDriver(token) {
-        const remote = await ZippeCloudSync.lookupDriver(token);
-        if (!remote || !remote.driver) throw new Error('Não foi possível atualizar os dados do motorista.');
-        publicDriverPayoutReceipts = Array.isArray(remote.payoutReceipts) ? remote.payoutReceipts : [];
-        const currentDrivers = Array.isArray(fleetState.drivers) ? fleetState.drivers : [];
-        const merged = currentDrivers.filter((d) => normalizeTokenQuery(d.token) !== normalizeTokenQuery(token));
-        merged.push(remote.driver);
-        hydrateRemoteState({ ...(remote.fleetSettings || {}), payoutSettings: remote.payoutSettings || getPayoutSettings(), drivers: merged, payoutReceipts: fleetState.payoutReceipts || [] });
-        renderDriverByTokenLocal(token); return remote;
       }
 
       function getOfficialPortalUrl() {
@@ -5369,7 +5298,6 @@
         ZippeAnnualAnalyticsModule.renderDriverDemandNotification();
 
         if (resultCard) resultCard.classList.remove('hidden');
-        if (window.ZippePayoutCenter) window.ZippePayoutCenter.renderDriver();
       }
 
       let driverLookupSequence = 0;
@@ -5385,10 +5313,7 @@
           const remote = await ZippeCloudSync.lookupDriver(token);
           if (sequence !== driverLookupSequence) return;
           if (remote && remote.driver) {
-            publicDriverPayoutReceipts = Array.isArray(remote.payoutReceipts) ? remote.payoutReceipts : [];
             const settings = remote.fleetSettings || {};
-            // Mantém a programação de repasse sincronizada no link público.
-            settings.payoutSettings = remote.payoutSettings || settings.payoutSettings || getPayoutSettings();
             // Mantém os demais motoristas já carregados no painel administrativo.
             // No link público, sem lista prévia, carrega somente o motorista do token.
             const currentDrivers = Array.isArray(fleetState.drivers) ? fleetState.drivers : [];
@@ -5463,35 +5388,10 @@
         logoutDriverSession,
         copyDriverStatementSummary,
         handleDriverLogin,
-        lookupDriverByToken,
-        getPayoutSettings,
-        getPayoutReceipts,
-        getDriverFinancials: (driver) => evaluateDriverCommission(driver),
-        getDriverPayoutSnapshot,
-        savePayoutSettings,
-        submitPayoutReceipt,
-        confirmPayoutReceipt,
-        refreshPayoutReceipts,
-        getPayoutReceiptFile,
-        refreshPublicPayoutDriver
+        lookupDriverByToken
       };
     })();
     zippeFleetModuleReady = true;
-    window.ZippeFleetPayoutAPI = {
-      isAdminReady: () => ZippeCloudSync.ready,
-      getSettings: () => ZippeFleetModule.getPayoutSettings(),
-      getReceipts: () => ZippeFleetModule.getPayoutReceipts(),
-      getDrivers: () => ZippeFleetModule.getDrivers(),
-      getDriverFinancials: (driver) => ZippeFleetModule.getDriverFinancials(driver),
-      getActiveToken: () => ZippeFleetModule.getActiveDriverToken(),
-      getDriverPayoutSnapshot: (token) => ZippeFleetModule.getDriverPayoutSnapshot(token),
-      saveSettings: (settings) => ZippeFleetModule.savePayoutSettings(settings),
-      submitReceipt: (token, name, mime, data) => ZippeFleetModule.submitPayoutReceipt(token, name, mime, data),
-      confirmReceipt: (id) => ZippeFleetModule.confirmPayoutReceipt(id),
-      refreshReceipts: () => ZippeFleetModule.refreshPayoutReceipts(),
-      getReceiptFile: (id) => ZippeFleetModule.getPayoutReceiptFile(id),
-      refreshPublicDriver: (token) => ZippeFleetModule.refreshPublicPayoutDriver(token)
-    };
     window.deleteCsvImportHistoryEntry = (index) => ZippeFleetModule.deleteCsvImportHistoryEntry(index);
     window.deleteAllCsvImportHistory = () => ZippeFleetModule.deleteAllCsvImportHistory();
 
@@ -13209,7 +13109,6 @@ return {
       if (isAdminSessionUnlocked()) {
         ZippeFleetModule.renderKPIs();
         ZippeFleetModule.renderAdminTable();
-        if (window.ZippePayoutCenter) window.ZippePayoutCenter.renderAdmin();
         ZippeDriverBonusModule.renderBonusAdminSection();
         ZippePassengerLoyaltyModule.renderPassengerAdminSection();
         ZippeAnnualAnalyticsModule.renderAnnualAdminSection();
@@ -13217,7 +13116,6 @@ return {
       const activeToken = ZippeFleetModule.getActiveDriverToken();
       if (activeToken) {
         ZippeFleetModule.lookupDriverByToken(activeToken);
-        if (window.ZippePayoutCenter) window.ZippePayoutCenter.renderDriver();
       }
       ZippePassengerLoyaltyModule.renderPassengerPublicView();
     }
