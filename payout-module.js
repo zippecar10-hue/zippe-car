@@ -162,14 +162,15 @@ async function pdfDownload(token,period){
   const periodKey=year+'-'+String(month).padStart(2,'0');
   const payoutCfg=settings();
   let base=null,grossPeriod=0,repassePeriod=0,rate=Number(e.rate)||0,periodLabel='';
+  const savedBases=payoutCfg.payoutBases||{};
+  base=(savedBases[d.id]||{})[periodKey]||null;
   if(number===1){
-   base=(payoutCfg.driverPayoutBase||{})[periodKey]||null;
+   if(!base&&new Date().getFullYear()===year&&new Date().getMonth()+1===month&&new Date().getDate()>15)throw new Error('A base da primeira quinzena não foi registrada no fechamento do dia 15. Não vou gerar um PDF com o faturamento do mês inteiro como se fosse da primeira quinzena.');
    grossPeriod=base?Number(base.gross)||0:Number(e.curr)||0;
    repassePeriod=base?Number(base.repasse)||0:Number(e.repasse)||0;
    rate=base?Number(base.rate)||0:rate;
    periodLabel='1ª quinzena — dias 01 a 15';
   }else{
-   base=(payoutCfg.driverPayoutBase||{})[periodKey]||null;
    if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
    grossPeriod=(Number(e.curr)||0)-(Number(base.gross)||0);
    if(grossPeriod<0)throw new Error('O faturamento acumulado está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
@@ -198,8 +199,33 @@ window.copyPayoutPix=async function(){
   if(status)status.textContent='Não foi possível copiar. Selecione e copie a chave PIX acima.';
  }
 };
+let payoutBaseCaptureRunning=false;
+async function captureFirstHalfBaseAtRollover(){
+ if(payoutBaseCaptureRunning||!window.ZippeFleetModule||!window.ZippeCloudSync?.ready)return;
+ const now=new Date();
+ if(now.getDate()!==16)return;
+ payoutBaseCaptureRunning=true;
+ try{
+  const key=monthKey(now),cfg=settings(),payoutBases={...(cfg.payoutBases||{})};
+  let changed=false;
+  drivers().filter(d=>d&&d.active!==false).forEach(d=>{
+   payoutBases[d.id]={...(payoutBases[d.id]||{})};
+   if(!payoutBases[d.id][key]){
+    const ev=window.ZippeFleetModule.evaluateDriverCommission(d);
+    payoutBases[d.id][key]={gross:Number(ev.curr)||0,repasse:Number(ev.repasse)||0,rate:Number(ev.rate)||0,capturedAt:now.toISOString(),source:'automatic-central-rollover'};
+    changed=true;
+   }
+  });
+  if(changed){
+   await window.ZippeFleetModule.savePayoutSettings({payoutBases});
+   await window.ZippeFleetModule.refreshPayoutState();
+  }
+ }catch(error){console.error('Fechamento automático da primeira quinzena:',error)}
+ finally{payoutBaseCaptureRunning=false}
+}
 window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
+ captureFirstHalfBaseAtRollover();
  const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutReleaseDay2:cfg.releaseDay2,payoutReleaseTime2:cfg.releaseTime2,payoutDeadlineDays:cfg.deadlineDays};
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
  const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
@@ -208,12 +234,6 @@ window.renderPayoutAdminArea=function(){
   const r=all.find(x=>x.driverId===d.id&&x.period===c.period),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]),st=statusFor(r,c.at,cfg,manual);
   const periodMonth=new Date(Number(c.period.slice(0,4)),Number(c.period.slice(5,7))-1,1),manualDate=manualEligibleAt(periodMonth,c.number);
   let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span> <button type="button" onclick="revokeManualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">Revogar liberação</button>':(st.key==='overdue'?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Liberar bloqueio</button>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>'));
-  const baseCaptureDay=new Date(periodMonth.getFullYear(),periodMonth.getMonth(),16,0,0,0,0);
-  const canCaptureBase=now.getFullYear()===baseCaptureDay.getFullYear()&&now.getMonth()===baseCaptureDay.getMonth()&&now.getDate()===16;
-  if(c.number===1&&canCaptureBase){
-   const savedBase=cfg.payoutBases&&cfg.payoutBases[d.id]&&cfg.payoutBases[d.id][selectedMonth];
-   actions+=' <button type="button" onclick="registerPayoutFirstHalfBase(\''+esc(d.id)+'\',\''+esc(selectedMonth)+'\')" class="rounded-lg '+(savedBase?'border border-emerald-300 bg-emerald-50 text-emerald-800':'bg-[#002366] text-white')+' px-2 py-1 text-[10px] font-bold">'+(savedBase?'Base P1 registrada':'Registrar base da 1ª quinzena')+'</button>';
-  }
   if(r)actions+=' <button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar pagamento</button>':'');
   rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><div class="flex items-center gap-1.5"><b>'+esc(d.name)+'</b>'+(r&&r.ocrStatus==='recognized'?'<span title="Comprovante reconhecido automaticamente. Confira se o depósito caiu na conta." aria-label="Comprovante reconhecido" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-700">✓</span>':r&&(r.ocrStatus==='review'||r.ocrStatus==='error')?'<span title="Leitura automática inconclusiva. Conferência necessária." aria-label="Conferência necessária" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-100 text-[11px] font-black text-amber-700">!</span>':r?'<span title="Comprovante recebido; reconhecimento automático em andamento." aria-label="Reconhecimento em andamento" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-blue-100 text-[11px] font-black text-blue-700">…</span>':'')+'</div><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+esc(c.label)+'<div class="text-[10px] text-slate-500">Liberação: '+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+(st.key==='approved'?'bg-emerald-100 text-emerald-800 border-emerald-200 payout-approved-pulse':colorClass(st.elapsed))+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
@@ -231,25 +251,6 @@ window.savePayoutSettingsFromAdmin=async function(){
   await window.ZippeFleetModule.savePayoutSettings({releaseDay1:d1,releaseTime1:t1,releaseDay2:d2,releaseTime2:t2,deadlineDays:days});
   window.renderPayoutAdminArea();alert('Programação de repasses salva e confirmada na nuvem.');
  }catch(e){alert(e.message||'Não foi possível salvar a programação.')}
-};
-window.registerPayoutFirstHalfBase=async function(driverId,periodMonth){
- try{
-  const driver=drivers().find(d=>String(d.id)===String(driverId));
-  if(!driver)throw new Error('Motorista não encontrado.');
-  const monthDate=new Date(Number(periodMonth.slice(0,4)),Number(periodMonth.slice(5,7))-1,1);
-  const now=new Date();
-  if(now.getFullYear()!==monthDate.getFullYear()||now.getMonth()!==monthDate.getMonth()||now.getDate()!==16)throw new Error('A base deve ser registrada no dia 16, antes das corridas da segunda quinzena, para não misturar os períodos.');
-  const ev=window.ZippeFleetModule.evaluateDriverCommission(driver);
-  if(!Number.isFinite(Number(ev.curr))||!Number.isFinite(Number(ev.repasse)))throw new Error('O painel não retornou os valores acumulados para este motorista.');
-  const cfg=settings(),payoutBases={...(cfg.payoutBases||{})};
-  payoutBases[driverId]={...(payoutBases[driverId]||{})};
-  if(payoutBases[driverId][periodMonth]&&!confirm('Já existe uma base registrada. Deseja substituir pelos valores atuais?'))return;
-  payoutBases[driverId][periodMonth]={gross:Number(ev.curr)||0,repasse:Number(ev.repasse)||0,rate:Number(ev.rate)||0,capturedAt:new Date().toISOString()};
-  await window.ZippeFleetModule.savePayoutSettings({payoutBases});
-  await window.ZippeFleetModule.refreshPayoutState();
-  window.renderPayoutAdminArea();
-  alert('Base da primeira quinzena registrada na nuvem para '+driver.name+'. O PDF da segunda quinzena já poderá descontar esses valores.');
- }catch(e){alert(e.message||'Não foi possível registrar a base da primeira quinzena.')}
 };
 window.manualReleasePayout=async function(driverId,period){
  if(!confirm('Liberar imediatamente CSV e PDF deste repasse para este motorista?'))return;
