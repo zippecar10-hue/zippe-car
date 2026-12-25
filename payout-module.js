@@ -16,6 +16,16 @@ function releaseAt(monthDate,day,time){
  const safeDay=Math.min(Math.max(1,Number(day)||1),maxDay),parts=String(time||'08:00').split(':').map(Number);
  return new Date(y,m,safeDay,parts[0]||0,parts[1]||0,0,0);
 }
+function manualEligibleAt(monthDate,n){
+ const y=monthDate.getFullYear(),m=monthDate.getMonth(),day=n===1?15:new Date(y,m+1,0).getDate();
+ return new Date(y,m,day,0,0,0,0);
+}
+function manualPeriodEligible(period,now=new Date()){
+ const match=/^(\d{4})-(\d{2})-P([12])$/.exec(String(period||''));
+ if(!match)return false;
+ const monthDate=new Date(Number(match[1]),Number(match[2])-1,1);
+ return !Number.isNaN(monthDate.getTime())&&now>=manualEligibleAt(monthDate,Number(match[3]));
+}
 function cycleInfo(monthDate,n,cfg){
  return {period:monthKey(monthDate)+'-P'+n,label:n+'º repasse • '+monthLabel(monthDate),at:releaseAt(monthDate,n===1?cfg.releaseDay1:cfg.releaseDay2,n===1?cfg.releaseTime1:cfg.releaseTime2),number:n};
 }
@@ -60,7 +70,8 @@ window.renderPayoutAdminArea=function(){
  const now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previous=new Date(now.getFullYear(),now.getMonth()-1,1),cycles=[cycleInfo(previous,2,cfg),cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
  active.forEach(d=>cycles.forEach(c=>{
   const r=all.find(x=>x.driverId===d.id&&x.period===c.period),st=statusFor(r,c.at,cfg),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]);
-  let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span>':(new Date()>=c.at?'<span class="text-[10px] font-black text-blue-700">Liberação automática</span>':'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>');
+  const periodMonth=new Date(Number(c.period.slice(0,4)),Number(c.period.slice(5,7))-1,1),manualDate=manualEligibleAt(periodMonth,c.number);
+  let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span>':(now>=c.at?'<span class="text-[10px] font-black text-blue-700">Liberação automática</span>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>'));
   if(r)actions+=' <button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar pagamento</button>':'');
   rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><b>'+esc(d.name)+'</b><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+c.number+'º • '+esc(monthLabel(month))+'<div class="text-[10px] text-slate-500">'+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+colorClass(st.elapsed)+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
@@ -79,6 +90,7 @@ window.savePayoutSettingsFromAdmin=async function(){
  }catch(e){alert(e.message||'Não foi possível salvar a programação.')}
 };
 window.manualReleasePayout=async function(driverId,period){
+ if(!manualPeriodEligible(period)){alert('Este período ainda não está liberado para antecipação manual. O 1º repasse pode ser liberado a partir do dia 15; o 2º, somente no último dia do mês.');return}
  if(!confirm('Liberar imediatamente CSV e PDF deste repasse para este motorista?'))return;
  try{
   const cfg=settings(),manualReleases={...(cfg.manualReleases||{}),[driverId+'|'+period]:true};
