@@ -208,7 +208,9 @@ window.renderPayoutAdminArea=function(){
   const r=all.find(x=>x.driverId===d.id&&x.period===c.period),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]),st=statusFor(r,c.at,cfg,manual);
   const periodMonth=new Date(Number(c.period.slice(0,4)),Number(c.period.slice(5,7))-1,1),manualDate=manualEligibleAt(periodMonth,c.number);
   let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span> <button type="button" onclick="revokeManualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">Revogar liberação</button>':(st.key==='overdue'?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Liberar bloqueio</button>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>'));
-  if(c.number===1&&now>=manualDate){
+  const baseCaptureDay=new Date(periodMonth.getFullYear(),periodMonth.getMonth(),16,0,0,0,0);
+  const canCaptureBase=now.getFullYear()===baseCaptureDay.getFullYear()&&now.getMonth()===baseCaptureDay.getMonth()&&now.getDate()===16;
+  if(c.number===1&&canCaptureBase){
    const savedBase=cfg.payoutBases&&cfg.payoutBases[d.id]&&cfg.payoutBases[d.id][selectedMonth];
    actions+=' <button type="button" onclick="registerPayoutFirstHalfBase(\''+esc(d.id)+'\',\''+esc(selectedMonth)+'\')" class="rounded-lg '+(savedBase?'border border-emerald-300 bg-emerald-50 text-emerald-800':'bg-[#002366] text-white')+' px-2 py-1 text-[10px] font-bold">'+(savedBase?'Base P1 registrada':'Registrar base da 1ª quinzena')+'</button>';
   }
@@ -235,7 +237,8 @@ window.registerPayoutFirstHalfBase=async function(driverId,periodMonth){
   const driver=drivers().find(d=>String(d.id)===String(driverId));
   if(!driver)throw new Error('Motorista não encontrado.');
   const monthDate=new Date(Number(periodMonth.slice(0,4)),Number(periodMonth.slice(5,7))-1,1);
-  if(new Date()<manualEligibleAt(monthDate,1))throw new Error('A base só pode ser registrada após o fechamento da primeira quinzena.');
+  const now=new Date();
+  if(now.getFullYear()!==monthDate.getFullYear()||now.getMonth()!==monthDate.getMonth()||now.getDate()!==16)throw new Error('A base deve ser registrada no dia 16, antes das corridas da segunda quinzena, para não misturar os períodos.');
   const ev=window.ZippeFleetModule.evaluateDriverCommission(driver);
   if(!Number.isFinite(Number(ev.curr))||!Number.isFinite(Number(ev.repasse)))throw new Error('O painel não retornou os valores acumulados para este motorista.');
   const cfg=settings(),payoutBases={...(cfg.payoutBases||{})};
