@@ -149,14 +149,44 @@ function csvDownload(token,period){
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
  a.href=url;a.download='Zippe-Car-Repasse-'+String(d.name||'motorista').replace(/[^a-z0-9]+/gi,'-')+'-'+period+'.csv';a.click();URL.revokeObjectURL(url);
 }
-function pdfDownload(token,period){
- const x=reportData(token,period),d=x.driver,e=x.ev,w=window.open('','_blank');
+async function pdfDownload(token,period){
+ const w=window.open('','_blank');
  if(!w)throw new Error('Permita a abertura de janelas para gerar o PDF.');
- let html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Relatório de Repasse Zippê Car</title><style>body{font:14px Arial;color:#172554;padding:28px}h1{color:#002366}table{width:100%;border-collapse:collapse;margin-top:18px}td{padding:10px;border-bottom:1px solid #dbeafe}td:first-child{font-weight:bold}.note{margin-top:24px;color:#64748b;font-size:11px}</style>';
- html+='<h1>Zippê Car — Relatório de Repasse</h1><p><b>Motorista:</b> '+esc(d.name)+'<br><b>Token:</b> '+esc(d.token)+'<br><b>Período:</b> '+esc(period)+'</p><table>';
- html+='<tr><td>Faturamento mês anterior</td><td>'+money(e.prev)+'</td></tr><tr><td>Faturamento mês atual</td><td>'+money(e.curr)+'</td></tr><tr><td>Taxa aplicada</td><td>'+e.rate+'%</td></tr><tr><td>Repasse à Zippê Car</td><td><b>'+money(e.repasse)+'</b></td></tr><tr><td>Líquido estimado do motorista</td><td><b>'+money(e.curr-e.repasse)+'</b></td></tr></table>';
- html+='<p class="note">Resumo gerado com os dados atualmente registrados no painel. Para salvar, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=function(){window.print()}<\/script></html>';
- w.document.open();w.document.write(html);w.document.close();
+ try{
+  if(window.ZippeFleetModule.refreshPayoutState)await window.ZippeFleetModule.refreshPayoutState();
+  const x=reportData(token,period),d=x.driver,e=x.ev;
+  const match=/^(\\d{4})-(\\d{2})-P([12])$/.exec(String(period||''));
+  if(!match)throw new Error('Período de repasse inválido.');
+  const year=Number(match[1]),month=Number(match[2]),number=Number(match[3]);
+  const periodKey=year+'-'+String(month).padStart(2,'0');
+  const baseKey=periodKey+'|'+String(d.id||d.token);
+  const cfg=settings(),bases={...(cfg.quinzenaBases||{})};
+  let grossPeriod=0,repassePeriod=0,rate=Number(e.rate)||0,periodLabel='';
+  if(number===1){
+   let base=bases[baseKey];
+   if(!base){
+    base={gross:Number(e.curr)||0,repasse:Number(e.repasse)||0,rate:rate,capturedAt:new Date().toISOString()};
+    bases[baseKey]=base;
+    await window.ZippeFleetModule.savePayoutSettings({quinzenaBases:bases});
+   }
+   grossPeriod=Number(base.gross)||0;
+   repassePeriod=Number(base.repasse)||0;
+   rate=Number(base.rate)||0;
+   periodLabel='1ª quinzena — dias 01 a 15';
+  }else{
+   const base=bases[baseKey];
+   if(!base)throw new Error('A base da primeira quinzena ainda não foi registrada. Gere primeiro o PDF do 1º repasse deste mês.');
+   grossPeriod=(Number(e.curr)||0)-(Number(base.gross)||0);
+   repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   periodLabel='2ª quinzena — dia 16 até o último dia do mês';
+  }
+  const netPeriod=grossPeriod-repassePeriod;
+  let html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Relatório de Repasse Zippê Car</title><style>body{font:14px Arial;color:#172554;padding:28px}h1{color:#002366}table{width:100%;border-collapse:collapse;margin-top:18px}td{padding:10px;border-bottom:1px solid #dbeafe}td:first-child{font-weight:bold}.note{margin-top:24px;color:#64748b;font-size:11px}</style>';
+  html+='<h1>Zippê Car — Relatório de Repasse</h1><p><b>Motorista:</b> '+esc(d.name)+'<br><b>Token:</b> '+esc(d.token)+'<br><b>Competência:</b> '+esc(periodKey)+'<br><b>Período:</b> '+esc(periodLabel)+'</p><table>';
+  html+='<tr><td>Faturamento deste período</td><td>'+money(grossPeriod)+'</td></tr><tr><td>Taxa aplicada pelo painel</td><td>'+rate+'%</td></tr><tr><td>Repasse à Zippê Car</td><td><b>'+money(repassePeriod)+'</b></td></tr><tr><td>Líquido estimado do motorista</td><td><b>'+money(netPeriod)+'</b></td></tr></table>';
+  html+='<p class="note">Comprovante calculado com a base e a taxa vigente do respectivo período, conforme os dados registrados na Gestão da Frota. Para salvar, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=function(){window.print()}<\\/script></html>';
+  w.document.open();w.document.write(html);w.document.close();
+ }catch(error){w.close();throw error}
 }
 window.copyPayoutPix=async function(){
  const pix='64.600.972/0001-08',status=$('payoutPixCopyStatus');
@@ -249,7 +279,7 @@ window.renderPayoutDriverArea=async function(token){
  history.innerHTML=list.length?list.sort((a,b)=>String(b.submittedAt||'').localeCompare(String(a.submittedAt||''))).map(r=>'<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs"><div><b class="text-[#002366]">'+esc(r.period)+'</b><p class="text-slate-500">'+(r.submittedAt?brDate(r.submittedAt):'Data não informada')+'</p></div><span class="rounded-full px-2 py-1 font-black '+(r.status==='confirmed'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800')+'">'+(r.status==='confirmed'?'Confirmado':'Pendente de confirmação')+'</span></div>').join(''):'<p class="text-xs text-slate-400">Nenhum comprovante enviado.</p>';
 };
 window.downloadPayoutCsv=(token,period)=>{try{csvDownload(token,period)}catch(e){alert(e.message)}};
-window.downloadPayoutPdf=(token,period)=>{try{pdfDownload(token,period)}catch(e){alert(e.message)}};
+window.downloadPayoutPdf=async (token,period)=>{try{await pdfDownload(token,period)}catch(e){alert(e.message)}};
 window.submitDriverPayoutProof=async function(){
  const token=currentToken(),input=$('payoutDriverReceiptFile'),status=$('payoutDriverUploadStatus'),file=input&&input.files&&input.files[0];
  if(!token||!file){if(status)status.textContent='Selecione um comprovante antes de enviar.';return}
