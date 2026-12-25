@@ -3440,9 +3440,12 @@
       }
       async function lookupDriver(token) {
         if (!client) return null;
-        const { data, error } = await client.rpc('zippe_public_driver_lookup_with_payout', { p_token: token });
+        const { data, error } = await client.rpc('zippe_public_driver_lookup', { p_token: token });
         if (error) throw error;
-        return data;
+        if (!data) return data;
+        const payout = await client.rpc('zippe_public_driver_lookup_with_payout', { p_token: token });
+        if (payout.error) throw payout.error;
+        return { ...data, payoutSettings: payout.data?.payoutSettings || {}, payoutReceipts: payout.data?.payoutReceipts || [] };
       }
       async function submitDriverPayoutReceipt(token, fileName, mimeType, fileData) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou.');
