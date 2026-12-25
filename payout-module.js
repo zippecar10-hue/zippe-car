@@ -34,7 +34,7 @@ function statusFor(receipt,at,cfg){
  if(receipt&&receipt.status==='confirmed')return {key:'confirmed',label:'Confirmado',elapsed:elapsed};
  if(now<at)return {key:'scheduled',label:'Aguardando liberação',elapsed:0};
  if(now.getTime()>at.getTime()+deadline*DAY)return {key:'overdue',label:'Atrasado',elapsed:elapsed};
- return {key:'pending',label:receipt?'Comprovante pendente':'Pagamento pendente',elapsed:elapsed};
+ return {key:'pending',label:receipt?'Comprovante recebido • conferir depósito':'Pagamento pendente',elapsed:elapsed};
 }
 function colorClass(days){
  if(days<=0)return 'bg-blue-100 text-blue-900 border-blue-200';
@@ -73,7 +73,7 @@ window.renderPayoutAdminArea=function(){
   const periodMonth=new Date(Number(c.period.slice(0,4)),Number(c.period.slice(5,7))-1,1),manualDate=manualEligibleAt(periodMonth,c.number);
   let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>');
   if(r)actions+=' <button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar pagamento</button>':'');
-  rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><b>'+esc(d.name)+'</b><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+c.number+'º • '+esc(monthLabel(month))+'<div class="text-[10px] text-slate-500">'+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+colorClass(st.elapsed)+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
+  rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><div class="flex items-center gap-1.5"><b>'+esc(d.name)+'</b>'+(r?'<span title="Comprovante recebido — confira se o valor caiu na conta" aria-label="Comprovante recebido" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-700">✓</span>':'')+'</div><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+c.number+'º • '+esc(monthLabel(month))+'<div class="text-[10px] text-slate-500">'+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+colorClass(st.elapsed)+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
  list.className='max-h-[30vh] overflow-y-auto overflow-x-auto';
  list.innerHTML=rows.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Repasse programado</th><th class="px-3 py-2">Situação</th><th class="px-3 py-2 text-right">Ações</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum motorista ativo cadastrado.</p>';
