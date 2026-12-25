@@ -307,7 +307,7 @@ window.revokeManualReleasePayout=async function(driverId,period){
  }catch(e){alert(e.message||'Não foi possível revogar a liberação manual.')}
 };
 window.releasePayoutPreview=async function(driverId,period){
- if(!/^\\d{4}-\\d{2}-P2$/.test(String(period||''))){alert('A liberação de conferência está disponível somente para o segundo repasse.');return}
+ if(!/^\d{4}-\d{2}-P2$/.test(String(period||''))){alert('A liberação de conferência está disponível somente para o segundo repasse.');return}
  if(!confirm('Liberar o 2º repasse apenas para você visualizar e gerar o PDF de conferência? Isso não confirma pagamento nem remove bloqueios por atraso.'))return;
  try{
   const cfg=settings(),previewReleases={...(cfg.previewReleases||{}),[driverId+'|'+period]:true};
