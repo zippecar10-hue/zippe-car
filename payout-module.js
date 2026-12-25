@@ -174,7 +174,7 @@ async function ensureDecember2026P1ReportBase(driver){
   all[driver.id]=byDriver;
   await window.ZippeFleetModule.savePayoutSettings({payoutBases:all});
  }
- return byDriver[key]||null;
+ return (all[driver.id]||{})[key]||null;
 }
 async function pdfDownload(token,period){
  const w=window.open('','_blank');
