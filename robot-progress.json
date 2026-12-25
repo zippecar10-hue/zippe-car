@@ -1,11 +1,11 @@
 {
   "run_id": "51829474279",
-  "updated_at": "2026-12-25T15:31:26.757673-03:00",
+  "updated_at": "2026-12-25T15:31:28.277268-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 11,
-    "stage": "Coleta dos relatórios",
-    "message": "Não iniciado: a execução foi interrompida. Causa: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
+    "stage": "Execução com falha",
+    "message": "Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
   },
   "files": [
     {
