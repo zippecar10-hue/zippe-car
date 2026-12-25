@@ -3414,9 +3414,9 @@
       }
       async function loadPayoutReceipts() {
         if (!ready || !client) throw new Error('Acesso administrativo não conectado.');
-        const { data, error } = await client.rpc('zippe_admin_load_state', { p_module: 'fleet' });
+        const { data, error } = await client.rpc('zippe_admin_load_payout_receipts');
         if (error) throw error;
-        return Array.isArray(data?.payoutReceipts) ? data.payoutReceipts : [];
+        return Array.isArray(data) ? data : [];
       }
       async function submitDriverPayout(token, campaignId, pixKey) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
