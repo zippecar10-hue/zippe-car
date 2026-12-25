@@ -207,7 +207,7 @@ window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
  const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutReleaseDay2:cfg.releaseDay2,payoutReleaseTime2:cfg.releaseTime2,payoutDeadlineDays:cfg.deadlineDays};
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
- const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\\d{4})-(\\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
+ const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
  if(calendarInput&&!calendarInput.value)calendarInput.value=monthKey(month);
  active.forEach(d=>cycles.forEach(c=>{
   const r=all.find(x=>x.driverId===d.id&&x.period===c.period),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]),st=statusFor(r,c.at,cfg,manual);
