@@ -831,6 +831,39 @@
             </div>
           </div>
 
+
+          <!-- NOVO MÓDULO ADITIVO: CENTRAL DE REPASSES -->
+          <section id="payoutAdminModule" class="rounded-2xl border-2 border-blue-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><span class="text-[10px] font-black uppercase tracking-wider text-[#0066CC]">Novo módulo • somente administração</span><h3 class="text-lg font-black text-[#002366]">Central de Repasses e Comprovantes</h3><p class="text-xs text-slate-500">Configurações independentes. As regras atuais de faturamento e cálculo permanecem intactas.</p></div>
+              <button type="button" onclick="renderPayoutAdminArea()" class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-extrabold text-[#002366]">Atualizar lista</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="rounded-xl border border-blue-100 bg-[#F0F5FF] p-3 space-y-2">
+                <h4 class="text-sm font-extrabold text-[#002366]">1º repasse</h4>
+                <label class="block text-[11px] font-bold text-slate-600">Dia do mês<input id="payoutReleaseDay1" type="number" min="1" max="31" value="15" class="mt-1 w-full rounded-lg border border-blue-200 bg-white p-2 text-sm"></label>
+                <label class="block text-[11px] font-bold text-slate-600">Horário<input id="payoutReleaseTime1" type="time" value="08:00" class="mt-1 w-full rounded-lg border border-blue-200 bg-white p-2 text-sm"></label>
+              </div>
+              <div class="rounded-xl border border-blue-100 bg-[#F0F5FF] p-3 space-y-2">
+                <h4 class="text-sm font-extrabold text-[#002366]">2º repasse</h4>
+                <label class="block text-[11px] font-bold text-slate-600">Dia do mês<input id="payoutReleaseDay2" type="number" min="1" max="31" value="30" class="mt-1 w-full rounded-lg border border-blue-200 bg-white p-2 text-sm"></label>
+                <label class="block text-[11px] font-bold text-slate-600">Horário<input id="payoutReleaseTime2" type="time" value="08:00" class="mt-1 w-full rounded-lg border border-blue-200 bg-white p-2 text-sm"></label>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+              <label class="flex-1 text-[11px] font-bold text-slate-600">Prazo para pagamento (dias)<input id="payoutDeadlineDays" type="number" min="1" max="15" value="3" class="mt-1 w-full rounded-lg border border-blue-200 p-2 text-sm"></label>
+              <button type="button" onclick="savePayoutSettingsFromAdmin()" class="rounded-xl bg-[#0066CC] px-5 py-3 text-xs font-extrabold text-white hover:bg-[#002366]">Salvar programação</button>
+            </div>
+            <div class="rounded-xl border border-slate-200 overflow-hidden">
+              <div class="bg-slate-50 p-3"><h4 class="text-sm font-extrabold text-[#002366]">Situação dos pagamentos por motorista</h4><p class="text-[11px] text-slate-500">O prazo começa na data e horário programados. O comprovante enviado pode ser conferido e confirmado individualmente.</p></div>
+              <div id="payoutAdminList" class="overflow-x-auto"><p class="p-4 text-xs text-slate-400">Carregando pagamentos…</p></div>
+            </div>
+            <div class="rounded-xl border border-slate-200 overflow-hidden">
+              <div class="bg-slate-50 p-3"><h4 class="text-sm font-extrabold text-[#002366]">Histórico de comprovantes confirmados</h4></div>
+              <div id="payoutConfirmedHistory" class="overflow-x-auto"><p class="p-4 text-xs text-slate-400">Nenhum comprovante confirmado.</p></div>
+            </div>
+          </section>
+
         </div> <!-- Fim de #adminFleetSubPanel -->
 
         <!-- SUB-ABA 2: SISTEMA DE BONIFICAÇÃO DE MOTORISTAS -->
@@ -2430,6 +2463,21 @@
             </div>
           </div>
 
+
+          <!-- NOVO MÓDULO ADITIVO: ÁREA DE REPASSE DO MOTORISTA -->
+          <section id="payoutDriverModule" class="rounded-3xl border-2 border-blue-200 bg-white p-5 shadow-sm space-y-4">
+            <div><span class="text-[10px] font-black uppercase tracking-wider text-[#0066CC]">Área exclusiva de repasse</span><h3 class="text-lg font-black text-[#002366]">Meus Repasses e Comprovantes</h3><p class="text-xs text-slate-500">Consulte os relatórios liberados conforme a programação da Zippê Car e acompanhe seus pagamentos.</p></div>
+            <div id="payoutDriverSchedule" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2">
+              <h4 class="text-sm font-extrabold text-[#002366]">Enviar comprovante de pagamento</h4>
+              <p class="text-xs text-slate-600">Aceita PDF, JPG, PNG ou WEBP. O comprovante ficará pendente até a conferência da administração.</p>
+              <input id="payoutDriverReceiptFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="block w-full text-xs text-slate-600">
+              <button type="button" onclick="submitDriverPayoutProof()" class="rounded-xl bg-[#0066CC] px-4 py-2.5 text-xs font-extrabold text-white">Enviar comprovante</button>
+              <p id="payoutDriverUploadStatus" class="text-xs text-slate-500" aria-live="polite"></p>
+            </div>
+            <div><h4 class="mb-2 text-sm font-extrabold text-[#002366]">Histórico dos meus comprovantes</h4><div id="payoutDriverHistory" class="space-y-2"><p class="text-xs text-slate-400">Carregando histórico…</p></div></div>
+          </section>
+
           <!-- Gráfico Visual de Progresso até a Próxima Taxa (15% -> 14% -> 13%) -->
           <div id="drvProgressSection" class="rounded-3xl bg-[#F0F5FF] border border-blue-200 p-5 sm:p-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -3392,9 +3440,27 @@
       }
       async function lookupDriver(token) {
         if (!client) return null;
-        const { data, error } = await client.rpc('zippe_public_driver_lookup', { p_token: token });
+        const { data, error } = await client.rpc('zippe_public_driver_lookup_with_payout', { p_token: token });
         if (error) throw error;
         return data;
+      }
+      async function submitDriverPayoutReceipt(token, fileName, mimeType, fileData) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.rpc('zippe_public_driver_submit_receipt', { p_token: token, p_file_name: fileName, p_mime_type: mimeType, p_file_data: fileData });
+        if (error) throw error;
+        return data;
+      }
+      async function confirmDriverPayoutReceipt(receiptId) {
+        if (!ready || !client) throw new Error('Entre na conta administrativa para confirmar pagamentos.');
+        const { data, error } = await client.rpc('zippe_admin_confirm_driver_receipt', { p_receipt_id: receiptId });
+        if (error) throw error;
+        return data;
+      }
+      async function loadFleetState() {
+        if (!ready || !client) throw new Error('Painel administrativo não conectado à nuvem.');
+        const { data, error } = await client.rpc('zippe_admin_load_state', { p_module: 'fleet' });
+        if (error) throw error;
+        return data || {};
       }
       async function submitDriverPayout(token, campaignId, pixKey) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou. Verifique a conexão.');
@@ -3446,8 +3512,9 @@
         if (data !== true) throw new Error('O Supabase não confirmou a limpeza do cadastro de passageiros.');
         return true;
       }
-      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, submitDriverPayoutReceipt, confirmDriverPayoutReceipt, loadFleetState, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
     })();
+    window.ZippeCloudSync = ZippeCloudSync;
 
     window.onerror = function (msg, url, lineNo, columnNo, error) {
       console.error('Erro capturado:', msg, lineNo, error);
@@ -3900,6 +3967,8 @@
           meta13Percent: 30,
           maxDropTolerancePercent: 25,
           officialPortalUrl: '',
+          payoutSettings: { releaseDay1: 15, releaseTime1: '08:00', releaseDay2: 30, releaseTime2: '08:00', deadlineDays: 3 },
+          payoutReceipts: [],
           drivers: [],
           importHistory: []
         };
@@ -3925,7 +3994,9 @@
           ...createDefaultFleetState(),
           ...data,
           drivers: Array.isArray(data.drivers) ? data.drivers : [],
-          importHistory: Array.isArray(data.importHistory) ? data.importHistory : []
+          importHistory: Array.isArray(data.importHistory) ? data.importHistory : [],
+          payoutSettings: { releaseDay1: 15, releaseTime1: '08:00', releaseDay2: 30, releaseTime2: '08:00', deadlineDays: 3, ...(data.payoutSettings || {}) },
+          payoutReceipts: Array.isArray(data.payoutReceipts) ? data.payoutReceipts : []
         };
         memoryState = fleetState;
       }
@@ -5330,6 +5401,7 @@
               bonusHistory: ZippeDriverBonusModule.getBonusHistory()
             });
             renderDriverByTokenLocal(token);
+            if (window.renderPayoutDriverArea) window.renderPayoutDriverArea(token);
             return;
           }
 
@@ -5353,6 +5425,12 @@
 
       return {
         hydrateRemoteState,
+        getPayoutSettings: () => ({ releaseDay1: 15, releaseTime1: '08:00', releaseDay2: 30, releaseTime2: '08:00', deadlineDays: 3, ...(fleetState.payoutSettings || {}) }),
+        getPayoutReceipts: () => Array.isArray(fleetState.payoutReceipts) ? fleetState.payoutReceipts.slice() : [],
+        getDriverByToken: (token) => fleetState.drivers.find((d) => normalizeTokenQuery(d.token) === normalizeTokenQuery(token)) || null,
+        evaluateDriverCommission,
+        savePayoutSettings: async (settings) => { fleetState.payoutSettings = { ...fleetState.payoutSettings, ...settings }; await ZippeCloudSync.saveNow('fleet', fleetState); return true; },
+        refreshPayoutState: async () => { const data = await ZippeCloudSync.loadFleetState(); hydrateRemoteState(data); return data; },
         getDrivers,
         getImportHistory,
         deleteCsvImportHistoryEntry,
@@ -5391,6 +5469,7 @@
         lookupDriverByToken
       };
     })();
+    window.ZippeFleetModule = ZippeFleetModule;
     zippeFleetModuleReady = true;
     window.deleteCsvImportHistoryEntry = (index) => ZippeFleetModule.deleteCsvImportHistoryEntry(index);
     window.deleteAllCsvImportHistory = () => ZippeFleetModule.deleteAllCsvImportHistory();
@@ -13109,6 +13188,7 @@ return {
       if (isAdminSessionUnlocked()) {
         ZippeFleetModule.renderKPIs();
         ZippeFleetModule.renderAdminTable();
+        if (window.renderPayoutAdminArea) window.renderPayoutAdminArea();
         ZippeDriverBonusModule.renderBonusAdminSection();
         ZippePassengerLoyaltyModule.renderPassengerAdminSection();
         ZippeAnnualAnalyticsModule.renderAnnualAdminSection();
@@ -13192,5 +13272,6 @@ return {
       bootstrapZippeApp();
     }
   </script>
+<script src="./payout-module.js?v=20261224-1"></script>
 </body>
 </html>
