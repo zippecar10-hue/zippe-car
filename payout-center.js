@@ -117,7 +117,7 @@
   }
   function viewReceipt(id) {
     const r=(api().getReceipts()||[]).find(x=>x.id===id);if(!r||!r.fileData){notify('Comprovante não encontrado.','error');return;}
-    const bytes=Uint8Array.from(atob(r.fileData),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:r.mimeType||'application/octet-stream'})),w=window.open(url,'_blank','noopener');if(!w)notify('Permita pop-ups para abrir o comprovante.','error');setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const bytes=Uint8Array.from(atob(r.fileData),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:r.mimeType||'application/octet-stream'})),w=window.open(url,'_blank');if(!w)notify('Permita pop-ups para abrir o comprovante.','error');setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
   async function confirmReceipt(id) { if(!confirm('Confirma que recebeu o pagamento deste motorista?'))return;try{await api().confirmReceipt(id);notify('Pagamento confirmado.');renderAdmin();}catch(e){notify(e.message||'Não foi possível confirmar.','error');} }
   window.ZippePayoutCenter={renderAdmin:renderAdmin,renderDriver:renderDriver,saveSettings:saveSettings,downloadPdf:downloadPdf,uploadProof:uploadProof,viewReceipt:viewReceipt,confirmReceipt:confirmReceipt,getPeriod:getPeriod};
