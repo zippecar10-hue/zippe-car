@@ -831,6 +831,15 @@
             </div>
           </div>
 
+          <section class="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm space-y-3">
+            <div><h3 class="text-base font-extrabold text-[#002366]">Acesso ao PDF de Repasse dos Motoristas</h3><p class="text-xs text-slate-500">Configure o dia da liberação automática ou libere o acesso manualmente para toda a frota. Esta opção não altera cálculos nem valores.</p></div>
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div class="w-full sm:max-w-xs"><label for="payoutPdfReleaseDayInput" class="mb-1 block text-xs font-bold text-slate-700">Liberar automaticamente a partir do dia</label><input id="payoutPdfReleaseDayInput" type="number" min="1" max="28" value="15" class="w-full rounded-xl border border-blue-200 px-3 py-2.5 text-sm font-bold text-[#002366]" /></div>
+              <button type="button" onclick="savePayoutPdfAccessSettings()" class="rounded-xl bg-[#0066CC] px-4 py-2.5 text-xs font-extrabold text-white">Salvar configuração</button>
+              <button id="payoutPdfManualReleaseButton" type="button" onclick="setPayoutPdfManualRelease(true)" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white">Liberar agora para todos</button>
+              <button id="payoutPdfManualBlockButton" type="button" onclick="setPayoutPdfManualRelease(false)" class="hidden rounded-xl bg-amber-100 px-4 py-2.5 text-xs font-extrabold text-amber-800">Voltar à liberação automática</button>
+            </div><p id="payoutPdfAdminStatus" class="text-xs font-semibold text-slate-600">Liberação automática configurada para o dia 15 de cada mês.</p>
+          </section>
         </div> <!-- Fim de #adminFleetSubPanel -->
 
         <!-- SUB-ABA 2: SISTEMA DE BONIFICAÇÃO DE MOTORISTAS -->
@@ -2430,6 +2439,11 @@
             </div>
           </div>
 
+          <section id="driverPdfAccessPanel" class="hidden rounded-2xl border border-blue-200 bg-white p-5 shadow-sm space-y-3">
+            <div><h3 class="text-base font-extrabold text-[#002366]">Meu PDF de Repasse</h3><p id="driverPdfAccessStatus" class="mt-1 text-xs text-slate-600">Verificando disponibilidade do seu relatório...</p></div>
+            <button id="driverPdfDownloadButton" type="button" onclick="downloadMyPayoutPdf()" class="rounded-xl bg-[#0066CC] px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Consultar / Gerar PDF de Repasse</button>
+            <p class="text-[11px] text-slate-400">Ao gerar, use a opção “Salvar como PDF” na tela de impressão.</p>
+          </section>
           <!-- Gráfico Visual de Progresso até a Próxima Taxa (15% -> 14% -> 13%) -->
           <div id="drvProgressSection" class="rounded-3xl bg-[#F0F5FF] border border-blue-200 p-5 sm:p-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -3392,7 +3406,7 @@
       }
       async function lookupDriver(token) {
         if (!client) return null;
-        const { data, error } = await client.rpc('zippe_public_driver_lookup', { p_token: token });
+        const { data, error } = await client.rpc('zippe_public_driver_lookup_with_payout', { p_token: token });
         if (error) throw error;
         return data;
       }
@@ -3900,6 +3914,7 @@
           meta13Percent: 30,
           maxDropTolerancePercent: 25,
           officialPortalUrl: '',
+          payoutSettings: { releaseDay: 15, manualReleasedAt: null },
           drivers: [],
           importHistory: []
         };
@@ -3925,7 +3940,8 @@
           ...createDefaultFleetState(),
           ...data,
           drivers: Array.isArray(data.drivers) ? data.drivers : [],
-          importHistory: Array.isArray(data.importHistory) ? data.importHistory : []
+          importHistory: Array.isArray(data.importHistory) ? data.importHistory : [],
+          payoutSettings: { releaseDay: Math.min(28, Math.max(1, Number(data.payoutSettings?.releaseDay) || 15)), manualReleasedAt: data.payoutSettings?.manualReleasedAt || null }
         };
         memoryState = fleetState;
       }
@@ -4906,6 +4922,7 @@
       }
 
       function renderAdminTable() {
+        renderPayoutAccessSettings();
         const tbody = getElementSafe('adminDriversTableBody');
         if (!tbody) return;
 
@@ -5294,6 +5311,7 @@
         }
 
         renderDriverProgressCharts(ev);
+        renderDriverPdfAccess();
         ZippeDriverBonusModule.renderDriverBonusCard(driver);
         ZippeAnnualAnalyticsModule.renderDriverDemandNotification();
 
@@ -5301,6 +5319,48 @@
       }
 
       let driverLookupSequence = 0;
+      let activeDriverPayoutSettings = { releaseDay: 15, manualReleasedAt: null };
+      function isDriverPdfReleased(settings = activeDriverPayoutSettings) {
+        if (settings?.manualReleasedAt) return true;
+        const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', day: '2-digit' }).formatToParts(new Date());
+        const day = Number(parts.find((part) => part.type === 'day')?.value || 1);
+        return day >= Math.min(28, Math.max(1, Number(settings?.releaseDay) || 15));
+      }
+      function renderDriverPdfAccess() {
+        const panel = getElementSafe('driverPdfAccessPanel'), button = getElementSafe('driverPdfDownloadButton'), status = getElementSafe('driverPdfAccessStatus');
+        if (!panel || !button || !status) return;
+        const released = isDriverPdfReleased(); panel.classList.remove('hidden'); button.disabled = !released;
+        status.textContent = released ? 'Seu PDF de repasse está liberado para consulta.' : `O PDF será liberado automaticamente a partir do dia ${activeDriverPayoutSettings.releaseDay || 15} de cada mês.`;
+      }
+      function downloadDriverPayoutPdf() {
+        if (!isDriverPdfReleased()) { renderDriverPdfAccess(); return; }
+        const name = getElementSafe('drvResName')?.textContent || 'Motorista', token = getElementSafe('drvResToken')?.textContent || '';
+        const previous = getElementSafe('drvResPrevGross')?.textContent || '—', gross = getElementSafe('drvResGross')?.textContent || '—';
+        const rate = getElementSafe('drvResRateBadge')?.textContent || '—', repasse = getElementSafe('drvResRepasse')?.textContent || '—';
+        const net = getElementSafe('drvResNetDriverNote')?.textContent || '—', popup = window.open('', '_blank');
+        if (!popup) { alert('Permita a abertura de janelas para gerar seu PDF.'); return; }
+        const safe = (v) => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de Repasse - Zippê Car</title><style>body{font:14px Arial,sans-serif;color:#172554;padding:32px}h1{color:#002366}table{width:100%;border-collapse:collapse;margin-top:24px}td{padding:12px;border-bottom:1px solid #dbeafe}td:first-child{font-weight:bold;width:55%}.note{margin-top:28px;color:#64748b;font-size:11px}@media print{button{display:none}}</style></head><body><h1>Zippê Car — Relatório de Repasse</h1><p>${safe(name)}<br>${safe(token)}</p><table><tr><td>Faturamento mês anterior (base)</td><td>${safe(previous)}</td></tr><tr><td>Faturamento mês atual</td><td>${safe(gross)}</td></tr><tr><td>Taxa vigente</td><td>${safe(rate)}</td></tr><tr><td>Repasse à Zippê Car</td><td>${safe(repasse)}</td></tr><tr><td>Valor líquido estimado do motorista</td><td>${safe(net)}</td></tr></table><p class="note">Documento gerado pelo portal Zippê Car com os dados atualmente disponíveis no painel. Para salvar em PDF, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=()=>window.print()<\\/script></body></html>`);
+        popup.document.close();
+      }
+      function savePayoutAccessSettings() {
+        const day = Number(getElementSafe('payoutPdfReleaseDayInput')?.value);
+        if (!Number.isInteger(day) || day < 1 || day > 28) { alert('Informe um dia entre 1 e 28.'); return; }
+        fleetState.payoutSettings = { ...(fleetState.payoutSettings || {}), releaseDay: day, manualReleasedAt: fleetState.payoutSettings?.manualReleasedAt || null };
+        saveState(); renderPayoutAccessSettings(); alert('Prazo de liberação do PDF salvo.');
+      }
+      function setManualPayoutPdfRelease(released) {
+        fleetState.payoutSettings = { ...(fleetState.payoutSettings || {}), releaseDay: Number(fleetState.payoutSettings?.releaseDay) || 15, manualReleasedAt: released ? new Date().toISOString() : null };
+        saveState(); renderPayoutAccessSettings(); alert(released ? 'PDF liberado manualmente para todos os motoristas.' : 'Liberação manual encerrada. Vale novamente a data configurada.');
+      }
+      function renderPayoutAccessSettings() {
+        const settings = fleetState.payoutSettings || { releaseDay: 15, manualReleasedAt: null }, input = getElementSafe('payoutPdfReleaseDayInput');
+        if (input && document.activeElement !== input) input.value = String(settings.releaseDay || 15);
+        const state = getElementSafe('payoutPdfAdminStatus');
+        if (state) state.textContent = settings.manualReleasedAt ? 'Liberação manual ativa para todos os motoristas.' : `Liberação automática configurada para o dia ${settings.releaseDay || 15} de cada mês.`;
+        getElementSafe('payoutPdfManualReleaseButton')?.classList.toggle('hidden', Boolean(settings.manualReleasedAt));
+        getElementSafe('payoutPdfManualBlockButton')?.classList.toggle('hidden', !settings.manualReleasedAt);
+      }
       async function lookupDriverByToken(tokenOverride) {
         const token = normalizeTokenQuery(tokenOverride || getElementSafe('driverTokenInput')?.value || '');
         const sequence = ++driverLookupSequence;
@@ -5313,6 +5373,7 @@
           const remote = await ZippeCloudSync.lookupDriver(token);
           if (sequence !== driverLookupSequence) return;
           if (remote && remote.driver) {
+            activeDriverPayoutSettings = remote.payoutSettings || { releaseDay: 15, manualReleasedAt: null };
             const settings = remote.fleetSettings || {};
             // Mantém os demais motoristas já carregados no painel administrativo.
             // No link público, sem lista prévia, carrega somente o motorista do token.
@@ -5388,10 +5449,17 @@
         logoutDriverSession,
         copyDriverStatementSummary,
         handleDriverLogin,
-        lookupDriverByToken
+        lookupDriverByToken,
+        renderPayoutAccessSettings,
+        savePayoutAccessSettings,
+        setManualPayoutPdfRelease,
+        downloadDriverPayoutPdf
       };
     })();
     zippeFleetModuleReady = true;
+    window.savePayoutPdfAccessSettings = () => ZippeFleetModule.savePayoutAccessSettings();
+    window.setPayoutPdfManualRelease = (released) => ZippeFleetModule.setManualPayoutPdfRelease(Boolean(released));
+    window.downloadMyPayoutPdf = () => ZippeFleetModule.downloadDriverPayoutPdf();
     window.deleteCsvImportHistoryEntry = (index) => ZippeFleetModule.deleteCsvImportHistoryEntry(index);
     window.deleteAllCsvImportHistory = () => ZippeFleetModule.deleteAllCsvImportHistory();
 
