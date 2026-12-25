@@ -57,7 +57,7 @@ window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
  const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutReleaseDay2:cfg.releaseDay2,payoutReleaseTime2:cfg.releaseTime2,payoutDeadlineDays:cfg.deadlineDays};
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
- const now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
+ const now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previous=new Date(now.getFullYear(),now.getMonth()-1,1),cycles=[cycleInfo(previous,2,cfg),cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
  active.forEach(d=>cycles.forEach(c=>{
   const r=all.find(x=>x.driverId===d.id&&x.period===c.period),st=statusFor(r,c.at,cfg);
   let actions='—';
@@ -91,7 +91,7 @@ window.confirmPayoutReceipt=async function(id){
 };
 window.renderPayoutDriverArea=function(token){
  const schedule=$('payoutDriverSchedule'),history=$('payoutDriverHistory');if(!schedule||!window.ZippeFleetModule)return;
- const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],driver=window.ZippeFleetModule.getDriverByToken(token);
+ const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previous=new Date(now.getFullYear(),now.getMonth()-1,1),cycles=[cycleInfo(previous,2,cfg),cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],driver=window.ZippeFleetModule.getDriverByToken(token);
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
   const r=list.find(x=>x.period===c.period),st=statusFor(r,c.at,cfg),released=now>=c.at;
