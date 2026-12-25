@@ -156,7 +156,7 @@ async function pdfDownload(token,period){
  if(!w)throw new Error('Permita a abertura de janelas para gerar o PDF.');
  try{
   const x=reportData(token,period),d=x.driver,e=x.ev;
-  const match=/^(\\d{4})-(\\d{2})-P([12])$/.exec(String(period||''));
+  const match=/^(\d{4})-(\d{2})-P([12])$/.exec(String(period||''));
   if(!match)throw new Error('Período de repasse inválido.');
   const year=Number(match[1]),month=Number(match[2]),number=Number(match[3]);
   const periodKey=year+'-'+String(month).padStart(2,'0');
