@@ -3355,7 +3355,12 @@
           }
           return item;
         };
-        if (JSON.stringify(canonical(loaded.data)) !== JSON.stringify(canonical(value))) {
+        const persistedData = canonical(loaded.data);
+        const expectedData = canonical(value);
+        // O campo payoutReceipts é preservado atomicamente pelo banco para impedir
+        // que uma gravação antiga da frota apague comprovantes enviados depois.
+        if (moduleName === 'fleet') { delete persistedData.payoutReceipts; delete expectedData.payoutReceipts; }
+        if (JSON.stringify(persistedData) !== JSON.stringify(expectedData)) {
           throw new Error('A nuvem não confirmou a gravação integral dos dados importados.');
         }
         return true;
@@ -3987,7 +3992,7 @@
         const currentDrivers = Array.isArray(fleetState.drivers) ? fleetState.drivers : [];
         const merged = currentDrivers.filter((d) => normalizeTokenQuery(d.token) !== normalizeTokenQuery(token));
         merged.push(remote.driver);
-        hydrateRemoteState({ ...(remote.fleetSettings || {}), payoutSettings: getPayoutSettings(), drivers: merged, payoutReceipts: fleetState.payoutReceipts || [] });
+        hydrateRemoteState({ ...(remote.fleetSettings || {}), payoutSettings: remote.payoutSettings || getPayoutSettings(), drivers: merged, payoutReceipts: fleetState.payoutReceipts || [] });
         renderDriverByTokenLocal(token); return remote;
       }
 
@@ -5363,6 +5368,8 @@
           if (remote && remote.driver) {
             publicDriverPayoutReceipts = Array.isArray(remote.payoutReceipts) ? remote.payoutReceipts : [];
             const settings = remote.fleetSettings || {};
+            // Mantém a programação de repasse sincronizada no link público.
+            settings.payoutSettings = remote.payoutSettings || settings.payoutSettings || getPayoutSettings();
             // Mantém os demais motoristas já carregados no painel administrativo.
             // No link público, sem lista prévia, carrega somente o motorista do token.
             const currentDrivers = Array.isArray(fleetState.drivers) ? fleetState.drivers : [];
