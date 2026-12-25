@@ -1,11 +1,11 @@
 {
   "run_id": "51851501491",
-  "updated_at": "2026-12-25T18:37:33.057732-03:00",
+  "updated_at": "2026-12-25T18:37:34.914171-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 11,
     "stage": "Coleta dos relatórios",
-    "message": "Falha: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
+    "message": "Não iniciado: a execução foi interrompida. Causa: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
   },
   "files": [
     {
@@ -19,8 +19,8 @@
       "key": "passengers_current",
       "label": "Passageiros — mês atual",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
     },
     {
       "key": "annual_partners",
