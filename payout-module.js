@@ -166,7 +166,7 @@ window.renderPayoutAdminArea=function(){
  active.forEach(d=>cycles.forEach(c=>{
   const r=all.find(x=>x.driverId===d.id&&x.period===c.period),st=statusFor(r,c.at,cfg),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]);
   const periodMonth=new Date(Number(c.period.slice(0,4)),Number(c.period.slice(5,7))-1,1),manualDate=manualEligibleAt(periodMonth,c.number);
-  let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>');
+  let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span> <button type="button" onclick="revokeManualReleasePayout(\\''+esc(d.id)+'\\',\\''+esc(c.period)+'\\')" class="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">Revogar liberação</button>':(now>=manualDate?'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>':'<span class="text-[10px] text-slate-500">Liberação manual a partir de '+brDate(manualDate)+'</span>');
   if(r)actions+=' <button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar pagamento</button>':'');
   rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><div class="flex items-center gap-1.5"><b>'+esc(d.name)+'</b>'+(r&&r.ocrStatus==='recognized'?'<span title="Comprovante reconhecido automaticamente. Confira se o depósito caiu na conta." aria-label="Comprovante reconhecido" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-700">✓</span>':r&&(r.ocrStatus==='review'||r.ocrStatus==='error')?'<span title="Leitura automática inconclusiva. Conferência necessária." aria-label="Conferência necessária" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-100 text-[11px] font-black text-amber-700">!</span>':r?'<span title="Comprovante recebido; reconhecimento automático em andamento." aria-label="Reconhecimento em andamento" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-blue-100 text-[11px] font-black text-blue-700">…</span>':'')+'</div><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+c.number+'º • '+esc(monthLabel(month))+'<div class="text-[10px] text-slate-500">'+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+(st.key==='manual'?'bg-emerald-100 text-emerald-800 border-emerald-200':colorClass(st.elapsed))+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
@@ -197,6 +197,19 @@ window.manualReleasePayout=async function(driverId,period){
   if(token&&currentToken()===token)window.renderPayoutDriverArea(token);
   alert('Repasse liberado manualmente para este motorista.');
  }catch(e){alert(e.message||'Não foi possível salvar a liberação manual.')}
+};
+window.revokeManualReleasePayout=async function(driverId,period){
+ if(!confirm('Revogar a liberação manual deste repasse? Se o prazo já venceu, ele voltará a aparecer como atrasado para o motorista.'))return;
+ try{
+  const cfg=settings(),manualReleases={...(cfg.manualReleases||{})};
+  delete manualReleases[driverId+'|'+period];
+  await window.ZippeFleetModule.savePayoutSettings({manualReleases});
+  await window.ZippeFleetModule.refreshPayoutState();
+  window.renderPayoutAdminArea();
+  const token=drivers().find(d=>d.id===driverId)?.token;
+  if(token&&currentToken()===token)await window.renderPayoutDriverArea(token);
+  alert('Liberação manual revogada. O status voltou a seguir o prazo normal do repasse.');
+ }catch(e){alert(e.message||'Não foi possível revogar a liberação manual.')}
 };
 window.openPayoutReceipt=function(id){
  const r=receipts().find(x=>x.id===id);if(!r||!r.fileData){alert('Arquivo do comprovante indisponível. Atualize o painel e tente novamente.');return}
