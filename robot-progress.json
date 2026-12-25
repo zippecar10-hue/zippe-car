@@ -1,19 +1,19 @@
 {
   "run_id": "51829474279",
-  "updated_at": "2026-12-25T15:31:22.471487-03:00",
+  "updated_at": "2026-12-25T15:31:23.885772-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 11,
     "stage": "Coleta dos relatórios",
-    "message": "Preenchendo e conferindo as datas reais"
+    "message": "Falha: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
   },
   "files": [
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
       "percent": 30,
-      "status": "in_progress",
-      "message": "Preenchendo e conferindo as datas reais"
+      "status": "failed",
+      "message": "Falha: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
     },
     {
       "key": "passengers_current",
