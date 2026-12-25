@@ -1,19 +1,19 @@
 {
   "run_id": "51857520260",
-  "updated_at": "2026-12-25T19:29:38.504934-03:00",
+  "updated_at": "2026-12-25T19:29:44.409693-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 7,
-    "stage": "Acessando sistema",
-    "message": "Abrindo relatório de motoristas — tentativa 1/5"
+    "percent": 10,
+    "stage": "Coleta dos relatórios",
+    "message": "Preenchendo e conferindo as datas reais"
   },
   "files": [
     {
       "key": "drivers_previous",
       "label": "Motoristas — mês anterior (base)",
-      "percent": 10,
+      "percent": 30,
       "status": "in_progress",
-      "message": "Abrindo relatório no SVRBR"
+      "message": "Preenchendo e conferindo as datas reais"
     },
     {
       "key": "drivers_current",
