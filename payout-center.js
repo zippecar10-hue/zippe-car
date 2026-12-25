@@ -89,10 +89,31 @@
     const w=window.open('','_blank');if(!w){notify('Permita pop-ups para gerar o PDF.','error');return;}w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),300);
   }
   async function uploadProof(file) {
-    if(!file)return;if(file.size>260*1024){notify('Arquivo acima do limite de 260 KB.','error');return;}if(['application/pdf','image/jpeg','image/png','image/webp'].indexOf(file.type)<0){notify('Formato não permitido.','error');return;}
+    if(!file)return;
+    if(['application/pdf','image/jpeg','image/png','image/webp'].indexOf(file.type)<0){notify('Formato não permitido.','error');return;}
     const a=api(),token=a&&a.getActiveToken?a.getActiveToken():null;
-    try{const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||'').split(',')[1]||'');r.onerror=()=>no(new Error('Não foi possível ler o arquivo.'));r.readAsDataURL(file);});await a.submitReceipt(token,file.name,file.type,data);notify('Comprovante enviado. Aguarde a conferência.');if(a.refreshPublicDriver)await a.refreshPublicDriver(token);renderDriver();}
-    catch(e){notify(e.message||'Falha ao enviar comprovante.','error');}finally{const i=document.getElementById('zpcProofInput');if(i)i.value='';}
+    try{
+      let uploadFile=file,uploadName=file.name,uploadType=file.type;
+      if(file.type.indexOf('image/')===0 && file.size>260*1024){
+        if(typeof window.createImageBitmap!=='function')throw new Error('A imagem é grande. Reduza o tamanho para até 260 KB e tente novamente.');
+        const bitmap=await window.createImageBitmap(file),canvas=document.createElement('canvas');
+        const scale=Math.min(1,1400/Math.max(bitmap.width,bitmap.height));
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+        let compressed=null;
+        for(const quality of [0.82,0.72,0.62,0.52,0.42]){
+          compressed=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+          if(compressed&&compressed.size<=260*1024)break;
+        }
+        if(!compressed||compressed.size>260*1024)throw new Error('Não foi possível reduzir a imagem para o limite de 260 KB.');
+        uploadFile=compressed;uploadType='image/jpeg';uploadName=file.name.replace(/\.[^.]+$/,'')+'.jpg';
+      }
+      if(uploadFile.size>260*1024)throw new Error('PDF acima de 260 KB. Comprima o arquivo PDF e envie novamente.');
+      const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||'').split(',')[1]||'');r.onerror=()=>no(new Error('Não foi possível ler o arquivo.'));r.readAsDataURL(uploadFile);});
+      await a.submitReceipt(token,uploadName,uploadType,data);notify('Comprovante enviado. Aguarde a conferência.');
+      if(a.refreshPublicDriver)await a.refreshPublicDriver(token);renderDriver();
+    }catch(e){notify(e.message||'Falha ao enviar comprovante.','error');}
+    finally{const i=document.getElementById('zpcProofInput');if(i)i.value='';}
   }
   function viewReceipt(id) {
     const r=(api().getReceipts()||[]).find(x=>x.id===id);if(!r||!r.fileData){notify('Comprovante não encontrado.','error');return;}
