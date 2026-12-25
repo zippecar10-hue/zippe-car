@@ -1,11 +1,11 @@
 {
   "run_id": "51857520260",
-  "updated_at": "2026-12-25T19:30:11.236734-03:00",
+  "updated_at": "2026-12-25T19:30:12.594144-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 33,
+    "percent": 37,
     "stage": "Coleta dos relatórios",
-    "message": "CSV disponível; iniciando download"
+    "message": "CSV original baixado e conferido (1259 bytes)"
   },
   "files": [
     {
@@ -18,9 +18,9 @@
     {
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
-      "percent": 75,
-      "status": "in_progress",
-      "message": "CSV disponível; iniciando download"
+      "percent": 100,
+      "status": "completed",
+      "message": "CSV original baixado e conferido (1259 bytes)"
     },
     {
       "key": "passengers_current",
