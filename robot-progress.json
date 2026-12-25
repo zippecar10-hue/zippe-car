@@ -1,6 +1,6 @@
 {
   "run_id": "51829474279",
-  "updated_at": "2026-12-25T15:31:25.382172-03:00",
+  "updated_at": "2026-12-25T15:31:26.757673-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 11,
@@ -26,8 +26,8 @@
       "key": "annual_partners",
       "label": "Desempenho Anual (Sócios)",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: Nenhum botão submit visível com texto exato Gerar. Consulte os botões registrados no log."
     }
   ]
 }
