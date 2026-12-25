@@ -34,7 +34,7 @@
     '<label class="text-xs font-bold">PIX / CNPJ<input id="zpcPix" class="mt-1 w-full rounded-lg border p-2"></label>'+
     '<label class="text-xs font-bold">Beneficiário<input id="zpcBeneficiary" class="mt-1 w-full rounded-lg border p-2"></label></div>'+
     '<div class="flex flex-wrap items-center gap-2"><button onclick="ZippePayoutCenter.saveSettings()" class="rounded-xl bg-[#0066CC] px-4 py-2 text-xs font-extrabold text-white">Salvar programação</button><span id="zpcInfo" class="text-xs text-slate-500"></span></div>'+
-    '<div class="border-t pt-4"><h4 class="text-sm font-extrabold text-[#002366]">Controle dos pagamentos</h4><p class="text-[11px] text-slate-500">Abra o comprovante e confirme somente após conferir o recebimento.</p><div id="zpcAdminList" class="mt-3 overflow-x-auto rounded-xl border"></div><h4 class="mt-4 text-sm font-extrabold text-[#002366]">Histórico de comprovantes</h4><div id="zpcReceiptHistory" class="mt-2 overflow-x-auto rounded-xl border"></div></div>';
+    '<div class="border-t pt-4"><h4 class="text-sm font-extrabold text-[#002366]">Controle dos pagamentos</h4><p class="text-[11px] text-slate-500">Abra o comprovante e confirme somente após conferir o recebimento.</p><button onclick="ZippePayoutCenter.refreshAdmin()" class="mt-2 rounded-lg border px-3 py-2 text-[11px] font-bold">Atualizar lista</button><div id="zpcAdminList" class="mt-3 overflow-x-auto rounded-xl border"></div><h4 class="mt-4 text-sm font-extrabold text-[#002366]">Histórico de comprovantes</h4><div id="zpcReceiptHistory" class="mt-2 overflow-x-auto rounded-xl border"></div></div>';
     const history=document.getElementById('fleetCsvImportHistory');if(history&&history.parentElement)host.insertBefore(el,history.parentElement);else host.insertBefore(el,host.children[1]||null);
     return el;
   }
@@ -60,6 +60,10 @@
       }).join('');
       historyBox.innerHTML=historyRows?'<table class="w-full min-w-[780px] text-left text-xs"><thead class="bg-slate-50"><tr><th class="p-2">Motorista</th><th class="p-2">Período</th><th class="p-2">Arquivo</th><th class="p-2">Enviado em</th><th class="p-2">Situação</th><th class="p-2">Ações</th></tr></thead><tbody>'+historyRows+'</tbody></table>':'<p class="p-3 text-xs text-slate-500">Nenhum comprovante recebido até agora.</p>';
     }
+  }
+  async function refreshAdmin() {
+    const a=api();if(!a||!a.isAdminReady||!a.isAdminReady())return;
+    try{await a.refreshReceipts();renderAdmin();}catch(e){notify(e.message||'Não foi possível atualizar os comprovantes.','error');}
   }
   async function saveSettings() {
     const a=api(),s={releaseDay1:Math.max(1,Math.min(31,+document.getElementById('zpcDay1').value||15)),releaseTime1:document.getElementById('zpcTime1').value||'08:00',releaseDay2:Math.max(1,Math.min(31,+document.getElementById('zpcDay2').value||30)),releaseTime2:document.getElementById('zpcTime2').value||'08:00',deadlineDays:Math.max(1,Math.min(15,+document.getElementById('zpcDays').value||3)),deadlineStart:document.getElementById('zpcStart').value==='next_day'?'next_day':'release',pixKey:document.getElementById('zpcPix').value.trim(),beneficiary:document.getElementById('zpcBeneficiary').value.trim()};
@@ -120,6 +124,6 @@
     const bytes=Uint8Array.from(atob(r.fileData),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:r.mimeType||'application/octet-stream'})),w=window.open(url,'_blank');if(!w)notify('Permita pop-ups para abrir o comprovante.','error');setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
   async function confirmReceipt(id) { if(!confirm('Confirma que recebeu o pagamento deste motorista?'))return;try{await api().confirmReceipt(id);notify('Pagamento confirmado.');renderAdmin();}catch(e){notify(e.message||'Não foi possível confirmar.','error');} }
-  window.ZippePayoutCenter={renderAdmin:renderAdmin,renderDriver:renderDriver,saveSettings:saveSettings,downloadPdf:downloadPdf,uploadProof:uploadProof,viewReceipt:viewReceipt,confirmReceipt:confirmReceipt,getPeriod:getPeriod};
-  document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{if(new URLSearchParams(location.search).has('token'))renderDriver();else renderAdmin();},900));
+  window.ZippePayoutCenter={renderAdmin:renderAdmin,refreshAdmin:refreshAdmin,renderDriver:renderDriver,saveSettings:saveSettings,downloadPdf:downloadPdf,uploadProof:uploadProof,viewReceipt:viewReceipt,confirmReceipt:confirmReceipt,getPeriod:getPeriod};
+  document.addEventListener('DOMContentLoaded',()=>{setTimeout(()=>{if(new URLSearchParams(location.search).has('token'))renderDriver();else renderAdmin();},900);setInterval(()=>{if(!new URLSearchParams(location.search).has('token')&&document.visibilityState!=='hidden'&&api()?.isAdminReady?.())refreshAdmin();},60000);});
 })();
