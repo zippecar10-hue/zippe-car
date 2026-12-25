@@ -158,6 +158,19 @@ function pdfDownload(token,period){
  html+='<p class="note">Resumo gerado com os dados atualmente registrados no painel. Para salvar, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=function(){window.print()}<\/script></html>';
  w.document.open();w.document.write(html);w.document.close();
 }
+window.copyPayoutPix=async function(){
+ const pix='64.600.972/0001-08',status=$('payoutPixCopyStatus');
+ try{
+  if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(pix);
+  else{
+   const field=document.createElement('textarea');field.value=pix;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();
+   const copied=document.execCommand('copy');field.remove();if(!copied)throw new Error('Não foi possível copiar automaticamente.');
+  }
+  if(status)status.textContent='Chave PIX copiada!';
+ }catch(error){
+  if(status)status.textContent='Não foi possível copiar. Selecione e copie a chave PIX acima.';
+ }
+};
 window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
  const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutReleaseDay2:cfg.releaseDay2,payoutReleaseTime2:cfg.releaseTime2,payoutDeadlineDays:cfg.deadlineDays};
