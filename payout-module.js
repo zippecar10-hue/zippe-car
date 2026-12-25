@@ -172,16 +172,16 @@ async function pdfDownload(token,period){
    base=(payoutCfg.driverPayoutBase||{})[periodKey]||null;
    if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
    grossPeriod=(Number(e.curr)||0)-(Number(base.gross)||0);
-   repassePeriod=Math.round(((Number(e.repasse)||0)-(Number(base.repasse)||0)+Number.EPSILON)*100)/100;
-   if(grossPeriod<0||repassePeriod<0)throw new Error('Os valores acumulados estão menores que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
-   rate=grossPeriod>0?Math.round((repassePeriod/grossPeriod*100+Number.EPSILON)*100)/100:0;
+   if(grossPeriod<0)throw new Error('O faturamento acumulado está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
+   rate=Number(e.rate)||0;
+   repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
    periodLabel='2ª quinzena — dia 16 até o último dia do mês';
   }
   const netPeriod=grossPeriod-repassePeriod;
   let html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Relatório de Repasse Zippê Car</title><style>body{font:14px Arial;color:#172554;padding:28px}h1{color:#002366}table{width:100%;border-collapse:collapse;margin-top:18px}td{padding:10px;border-bottom:1px solid #dbeafe}td:first-child{font-weight:bold}.note{margin-top:24px;color:#64748b;font-size:11px}</style>';
   html+='<h1>Zippê Car — Relatório de Repasse</h1><p><b>Motorista:</b> '+esc(d.name)+'<br><b>Token:</b> '+esc(d.token)+'<br><b>Competência:</b> '+esc(periodKey)+'<br><b>Período:</b> '+esc(periodLabel)+'</p><table>';
   html+='<tr><td>Faturamento deste período</td><td>'+money(grossPeriod)+'</td></tr><tr><td>Taxa efetiva do período</td><td>'+rate+'%</td></tr><tr><td>Repasse à Zippê Car</td><td><b>'+money(repassePeriod)+'</b></td></tr><tr><td>Líquido estimado do motorista</td><td><b>'+money(netPeriod)+'</b></td></tr></table>';
-  html+='<p class="note">Relatório de consulta. Os valores de repasse são obtidos da Gestão da Frota; na segunda quinzena é descontado o repasse já considerado na primeira. Para salvar, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=function(){window.print()}<\\/script></html>';
+  html+='<p class="note">Relatório de consulta. A taxa progressiva é obtida da Gestão da Frota; na segunda quinzena é descontado do faturamento o valor já registrado até o dia 15, aplicando a taxa vigente ao faturamento restante. Para salvar, escolha “Salvar como PDF” na janela de impressão.</p><script>window.onload=function(){window.print()}<\\/script></html>';
   w.document.open();w.document.write(html);w.document.close();
  }catch(error){w.close();throw error}
 }
