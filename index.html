@@ -1701,7 +1701,7 @@
               <div id="adminPassengerRewardsList" class="space-y-2 max-h-72 overflow-y-auto"></div>
             </div>
 
-            <div class="lg:col-span-8 bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden">
+            <div class="lg:col-span-8 bg-white rounded-2xl border border-blue-100 shadow-sm overflow-hidden flex flex-col h-full min-h-0">
               <div class="p-5 border-b border-blue-100 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1741,7 +1741,7 @@
               </div>
 
               <!-- Sub-Painel 1: Lista de Passageiros Cadastrados -->
-              <div id="paxBaseListSubPanel">
+              <div id="paxBaseListSubPanel" class="flex flex-col flex-1 min-h-0">
                 <div class="p-4 pb-2">
                   <input
                     id="adminPassengerSearchInput"
@@ -1752,7 +1752,7 @@
                   />
                 </div>
 
-                <div class="max-h-[30vh] overflow-x-auto overflow-y-auto overscroll-contain">
+                <div class="flex-1 min-h-[30vh] max-h-none overflow-x-auto overflow-y-auto overscroll-contain">
                   <table class="w-full text-left border-collapse">
                     <thead>
                       <tr class="bg-[#F0F5FF] text-[#002366] text-[11px] font-extrabold uppercase tracking-wider border-b border-blue-100">
