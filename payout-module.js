@@ -151,6 +151,31 @@ function csvDownload(token,period){
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
  a.href=url;a.download='Zippe-Car-Repasse-'+String(d.name||'motorista').replace(/[^a-z0-9]+/gi,'-')+'-'+period+'.csv';a.click();URL.revokeObjectURL(url);
 }
+const DEC_2026_P1_REPORT={
+ 'caique lima':{gross:5238.70,repasse:680.80},
+ 'henrique cesar gomes de oliveira':{gross:2201.50,repasse:286.08},
+ 'marcos vinicius lopes pereira':{gross:2060.40,repasse:267.73},
+ 'camilla tomas felix da silva':{gross:1390.48,repasse:180.68},
+ 'israel pelegrini rambra':{gross:410.75,repasse:53.32},
+ 'ruan vagner souza nogueira':{gross:356.77,repasse:46.35},
+ 'ana julia salatini':{gross:57.01,repasse:7.41},
+ 'carlos eduardo garcia de oliveira':{gross:0,repasse:0}
+};
+function normalizePayoutDriverName(value){
+ return String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+}
+async function ensureDecember2026P1ReportBase(driver){
+ const cfg=settings(),all={...(cfg.payoutBases||{})},byDriver={...(all[driver.id]||{})};
+ const report=DEC_2026_P1_REPORT[normalizePayoutDriverName(driver.name)];
+ if(!report)return null;
+ const key='2026-12';
+ if(!byDriver[key]){
+  byDriver[key]={gross:report.gross,repasse:report.repasse,rate:13,capturedAt:'2026-12-15T23:59:59-03:00',source:'relatorio-original-01-a-15-informado-pelo-administrador'};
+  all[driver.id]=byDriver;
+  await window.ZippeFleetModule.savePayoutSettings({payoutBases:all});
+ }
+ return byDriver[key]||null;
+}
 async function pdfDownload(token,period){
  const w=window.open('','_blank');
  if(!w)throw new Error('Permita a abertura de janelas para gerar o PDF.');
@@ -164,6 +189,9 @@ async function pdfDownload(token,period){
   let base=null,grossPeriod=0,repassePeriod=0,rate=Number(e.rate)||0,periodLabel='';
   const savedBases=payoutCfg.payoutBases||{};
   base=(savedBases[d.id]||{})[periodKey]||null;
+  if(year===2026&&month===12&&!base){
+   base=await ensureDecember2026P1ReportBase(d);
+  }
   if(number===1){
    if(!base&&new Date().getFullYear()===year&&new Date().getMonth()+1===month&&new Date().getDate()>15)throw new Error('A base da primeira quinzena não foi registrada no fechamento do dia 15. Não vou gerar um PDF com o faturamento do mês inteiro como se fosse da primeira quinzena.');
    grossPeriod=base?Number(base.gross)||0:Number(e.curr)||0;
