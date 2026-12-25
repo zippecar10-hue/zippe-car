@@ -34,7 +34,7 @@
     '<label class="text-xs font-bold">PIX / CNPJ<input id="zpcPix" class="mt-1 w-full rounded-lg border p-2"></label>'+
     '<label class="text-xs font-bold">Beneficiário<input id="zpcBeneficiary" class="mt-1 w-full rounded-lg border p-2"></label></div>'+
     '<div class="flex flex-wrap items-center gap-2"><button onclick="ZippePayoutCenter.saveSettings()" class="rounded-xl bg-[#0066CC] px-4 py-2 text-xs font-extrabold text-white">Salvar programação</button><span id="zpcInfo" class="text-xs text-slate-500"></span></div>'+
-    '<div class="border-t pt-4"><h4 class="text-sm font-extrabold text-[#002366]">Controle dos pagamentos</h4><p class="text-[11px] text-slate-500">Abra o comprovante e confirme somente após conferir o recebimento.</p><div id="zpcAdminList" class="mt-3 overflow-x-auto rounded-xl border"></div></div>';
+    '<div class="border-t pt-4"><h4 class="text-sm font-extrabold text-[#002366]">Controle dos pagamentos</h4><p class="text-[11px] text-slate-500">Abra o comprovante e confirme somente após conferir o recebimento.</p><div id="zpcAdminList" class="mt-3 overflow-x-auto rounded-xl border"></div><h4 class="mt-4 text-sm font-extrabold text-[#002366]">Histórico de comprovantes</h4><div id="zpcReceiptHistory" class="mt-2 overflow-x-auto rounded-xl border"></div></div>';
     const history=document.getElementById('fleetCsvImportHistory');if(history&&history.parentElement)host.insertBefore(el,history.parentElement);else host.insertBefore(el,host.children[1]||null);
     return el;
   }
@@ -50,6 +50,16 @@
     return '<tr class="border-t"><td class="p-3 font-bold">'+esc(d.name)+'</td><td class="p-3">'+p.label+'</td><td class="p-3 font-extrabold">'+money(f.repasse)+'</td><td class="p-3"><span class="rounded-full px-2 py-1 text-[10px] font-bold '+b+'">'+esc(st.label)+'</span></td><td class="p-3 whitespace-nowrap">'+actions+'</td></tr>';
     }).join('')+'</tbody></table>';
     const info=document.getElementById('zpcInfo');if(info)info.textContent='Período: '+p.label+' • Liberação: '+p.releaseAt.toLocaleString('pt-BR');
+    const historyBox=document.getElementById('zpcReceiptHistory');
+    if(historyBox){
+      const historyRows=receipts.slice().sort((x,y)=>new Date(y.submittedAt||0)-new Date(x.submittedAt||0)).map(r=>{
+        const when=r.submittedAt?new Date(r.submittedAt).toLocaleString('pt-BR'):'—';
+        const paid=r.status==='confirmed';
+        const actions='<button onclick="ZippePayoutCenter.viewReceipt(\\''+esc(r.id)+'\\')" class="rounded-lg border bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700">Abrir</button> '+(paid?'':'<button onclick="ZippePayoutCenter.confirmReceipt(\\''+esc(r.id)+'\\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white">Confirmar</button>');
+        return '<tr class="border-t"><td class="p-2">'+esc(r.driverName||'Motorista')+'</td><td class="p-2">'+esc(r.period||'—')+'</td><td class="p-2">'+esc(r.fileName||'Comprovante')+'</td><td class="p-2">'+when+'</td><td class="p-2 font-bold '+(paid?'text-emerald-700':'text-amber-700')+'">'+(paid?'Confirmado':'Pendente de conferência')+'</td><td class="p-2 whitespace-nowrap">'+actions+'</td></tr>';
+      }).join('');
+      historyBox.innerHTML=historyRows?'<table class="w-full min-w-[780px] text-left text-xs"><thead class="bg-slate-50"><tr><th class="p-2">Motorista</th><th class="p-2">Período</th><th class="p-2">Arquivo</th><th class="p-2">Enviado em</th><th class="p-2">Situação</th><th class="p-2">Ações</th></tr></thead><tbody>'+historyRows+'</tbody></table>':'<p class="p-3 text-xs text-slate-500">Nenhum comprovante recebido até agora.</p>';
+    }
   }
   async function saveSettings() {
     const a=api(),s={releaseDay1:Math.max(1,Math.min(31,+document.getElementById('zpcDay1').value||15)),releaseTime1:document.getElementById('zpcTime1').value||'08:00',releaseDay2:Math.max(1,Math.min(31,+document.getElementById('zpcDay2').value||30)),releaseTime2:document.getElementById('zpcTime2').value||'08:00',deadlineDays:Math.max(1,Math.min(15,+document.getElementById('zpcDays').value||3)),deadlineStart:document.getElementById('zpcStart').value==='next_day'?'next_day':'release',pixKey:document.getElementById('zpcPix').value.trim(),beneficiary:document.getElementById('zpcBeneficiary').value.trim()};
