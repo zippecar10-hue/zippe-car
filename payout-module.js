@@ -59,11 +59,12 @@ window.renderPayoutAdminArea=function(){
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
  const now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previous=new Date(now.getFullYear(),now.getMonth()-1,1),cycles=[cycleInfo(previous,2,cfg),cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
  active.forEach(d=>cycles.forEach(c=>{
-  const r=all.find(x=>x.driverId===d.id&&x.period===c.period),st=statusFor(r,c.at,cfg);
-  let actions='—';
-  if(r)actions='<button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar</button>':'');
+  const r=all.find(x=>x.driverId===d.id&&x.period===c.period),st=statusFor(r,c.at,cfg),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]);
+  let actions=manual?'<span class="text-[10px] font-black text-emerald-700">Liberado manualmente</span>':'<button type="button" onclick="manualReleasePayout(\''+esc(d.id)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-2 py-1 text-[10px] font-bold text-white">Liberar agora</button>';
+  if(r)actions+=' <button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-[#002366]">Ver comprovante</button>'+(r.status!=='confirmed'?' <button type="button" onclick="confirmPayoutReceipt(\''+esc(r.id)+'\')" class="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white">Confirmar pagamento</button>':'');
   rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><b>'+esc(d.name)+'</b><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+c.number+'º • '+esc(monthLabel(month))+'<div class="text-[10px] text-slate-500">'+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+colorClass(st.elapsed)+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
+ list.className='max-h-[30vh] overflow-y-auto overflow-x-auto';
  list.innerHTML=rows.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Repasse programado</th><th class="px-3 py-2">Situação</th><th class="px-3 py-2 text-right">Ações</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum motorista ativo cadastrado.</p>';
  const confirmed=all.filter(r=>r.status==='confirmed').sort((a,b)=>String(b.reviewedAt||'').localeCompare(String(a.reviewedAt||'')));
  history.innerHTML=confirmed.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Período</th><th class="px-3 py-2">Confirmado em</th><th class="px-3 py-2">Comprovante</th></tr></thead><tbody>'+confirmed.map(r=>'<tr class="border-t border-slate-100"><td class="px-3 py-2">'+esc(r.driverName)+'</td><td class="px-3 py-2">'+esc(r.period)+'</td><td class="px-3 py-2">'+(r.reviewedAt?brDate(r.reviewedAt):'—')+'</td><td class="px-3 py-2"><button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="text-[#0066CC] font-bold underline">Visualizar</button></td></tr>').join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum comprovante confirmado ainda.</p>';
@@ -76,6 +77,18 @@ window.savePayoutSettingsFromAdmin=async function(){
   await window.ZippeFleetModule.savePayoutSettings({releaseDay1:d1,releaseTime1:t1,releaseDay2:d2,releaseTime2:t2,deadlineDays:days});
   window.renderPayoutAdminArea();alert('Programação de repasses salva e confirmada na nuvem.');
  }catch(e){alert(e.message||'Não foi possível salvar a programação.')}
+};
+window.manualReleasePayout=async function(driverId,period){
+ if(!confirm('Liberar imediatamente CSV e PDF deste repasse para este motorista?'))return;
+ try{
+  const cfg=settings(),manualReleases={...(cfg.manualReleases||{}),[driverId+'|'+period]:true};
+  await window.ZippeFleetModule.savePayoutSettings({manualReleases});
+  await window.ZippeFleetModule.refreshPayoutState();
+  window.renderPayoutAdminArea();
+  const token=drivers().find(d=>d.id===driverId)?.token;
+  if(token&&currentToken()===token)window.renderPayoutDriverArea(token);
+  alert('Repasse liberado manualmente para este motorista.');
+ }catch(e){alert(e.message||'Não foi possível salvar a liberação manual.')}
 };
 window.openPayoutReceipt=function(id){
  const r=receipts().find(x=>x.id===id);if(!r||!r.fileData){alert('Arquivo do comprovante indisponível. Atualize o painel e tente novamente.');return}
@@ -94,7 +107,7 @@ window.renderPayoutDriverArea=function(token){
  const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previous=new Date(now.getFullYear(),now.getMonth()-1,1),cycles=[cycleInfo(previous,2,cfg),cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],driver=window.ZippeFleetModule.getDriverByToken(token);
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
-  const r=list.find(x=>x.period===c.period),st=statusFor(r,c.at,cfg),released=now>=c.at;
+  const r=list.find(x=>x.period===c.period),st=statusFor(r,c.at,cfg),released=now>=c.at||!!(cfg.manualReleases&&cfg.manualReleases[driver?.id+'|'+c.period]);
   const buttons=released?'<button type="button" onclick="downloadPayoutCsv(\''+esc(token)+'\',\''+esc(c.period)+'\')" class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-[11px] font-extrabold text-[#002366]">Baixar CSV</button><button type="button" onclick="downloadPayoutPdf(\''+esc(token)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white">Gerar PDF</button>':'<span class="text-[11px] font-bold text-slate-500">Liberação em '+brDate(c.at)+'</span>';
   return '<div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-3 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-sm text-[#002366]">'+c.number+'º repasse</b><span class="rounded-full border px-2 py-1 text-[10px] font-black '+colorClass(st.elapsed)+'">'+esc(st.label)+'</span></div><p class="text-[11px] text-slate-500">'+esc(monthLabel(month))+' • '+brDate(c.at)+'</p><div class="flex flex-wrap gap-2">'+buttons+'</div>'+(r?'<p class="text-[11px] font-bold '+(r.status==='confirmed'?'text-emerald-700':'text-amber-700')+'">'+(r.status==='confirmed'?'Pagamento confirmado':'Comprovante enviado • aguardando conferência')+'</p>':'')+'</div>';
  }).join('');
