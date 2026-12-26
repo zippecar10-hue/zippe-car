@@ -2546,7 +2546,8 @@
           <section id="payoutDriverModule" class="rounded-3xl border-2 border-blue-200 bg-white p-5 shadow-sm space-y-4">
             <div><span class="text-[10px] font-black uppercase tracking-wider text-[#0066CC]">Área exclusiva de repasse</span><h3 class="text-lg font-black text-[#002366]">Meus Repasses e Comprovantes</h3><p class="text-xs text-slate-500">Consulte os relatórios liberados conforme a programação da Zippê Car e acompanhe seus pagamentos.</p></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2"><div><h4 class="text-sm font-extrabold text-[#002366]">PIX da Zippê Car</h4><p class="text-xs text-slate-600">CNPJ: <strong class="select-all text-[#002366]">64.600.972/0001-08</strong></p></div><button type="button" onclick="copyPayoutPix()" class="rounded-xl bg-[#0066CC] px-4 py-2.5 text-xs font-extrabold text-white">📋 Copiar PIX da empresa</button>
-              <button type="button" onclick="openDriverFinanceManager()" class="rounded-xl border border-[#0066CC] bg-white px-4 py-2.5 text-xs font-extrabold text-[#002366] hover:bg-[#F0F5FF]">📊 Gerenciamento Financeiro</button><p id="payoutPixCopyStatus" class="text-xs text-slate-500" aria-live="polite"></p><p class="text-[11px] text-slate-500">Favorecido: Zippê Car</p></div>
+              <button type="button" onclick="openDriverFinanceManager()" class="rounded-xl border border-[#0066CC] bg-white px-4 py-2.5 text-xs font-extrabold text-[#002366] hover:bg-[#F0F5FF]">📊 Gerenciamento Financeiro</button>
+              <button type="button" onclick="openDriverContractPage()" class="rounded-xl border border-[#0066CC] bg-white px-4 py-2.5 text-xs font-extrabold text-[#002366] hover:bg-[#F0F5FF]">📄 Contrato Zippê</button><p id="payoutPixCopyStatus" class="text-xs text-slate-500" aria-live="polite"></p><p class="text-[11px] text-slate-500">Favorecido: Zippê Car</p></div>
             <div id="payoutDriverSchedule" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2">
               <h4 class="text-sm font-extrabold text-[#002366]">Enviar comprovante de pagamento</h4>
@@ -2556,6 +2557,13 @@
               <p id="payoutDriverUploadStatus" class="text-xs text-slate-500" aria-live="polite"></p>
             </div>
             <div><h4 class="mb-2 text-sm font-extrabold text-[#002366]">Histórico dos meus comprovantes</h4><div id="payoutDriverHistory" class="space-y-2"><p class="text-xs text-slate-400">Carregando histórico…</p></div></div>
+          </section>
+
+          <!-- TELA INICIAL EM BRANCO: CONTRATO ZIPPE (CONTEUDO SERA ADICIONADO DEPOIS) -->
+          <section id="driverContractBlankPage" class="hidden fixed inset-0 z-[130] overflow-y-auto bg-white" aria-label="Contrato Zippê">
+            <div class="flex items-center justify-start border-b border-slate-100 p-4">
+              <button type="button" onclick="closeDriverContractPage()" class="rounded-xl bg-[#002366] px-4 py-2.5 text-xs font-extrabold text-white">← Voltar</button>
+            </div>
           </section>
 
           <!-- TELA ADITIVA: GERENCIAMENTO FINANCEIRO INDIVIDUAL DO MOTORISTA -->
@@ -12424,6 +12432,14 @@ return {
       try{await dfmQueueCloudSave();}
       catch(e){dfmExpenseRows=previous;dfmRenderExpenses();alert('Não foi possível excluir online. Tente novamente.');}
     });
+    window.openDriverContractPage = function () {
+      const page = document.getElementById('driverContractBlankPage');
+      if (page) page.classList.remove('hidden');
+    };
+    window.closeDriverContractPage = function () {
+      const page = document.getElementById('driverContractBlankPage');
+      if (page) page.classList.add('hidden');
+    };
     window.openDriverFinanceManager = async function () {
       const token = ZippeFleetModule.getActiveDriverToken();
       const driver = ZippeFleetModule.getDriverByToken(token);
