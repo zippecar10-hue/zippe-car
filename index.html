@@ -121,6 +121,31 @@
       #mainViewTabs button { min-width: 0; line-height: 1.35; }
     }
     @media print {
+      body.driver-repasse-print > *:not(#driverRepassePrintSheet) { display: none !important; }
+      body.driver-repasse-print #driverRepassePrintSheet {
+        display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%;
+        box-sizing: border-box; padding: 24px 28px; background: #fff; color: #172554;
+        font-family: Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      }
+      body.driver-repasse-print #driverRepassePrintSheet::before {
+        content: "Zippê Car"; position: fixed; left: 50%; top: 48%; transform: translate(-50%, -50%) rotate(-28deg);
+        font-size: 76px; line-height: 1; font-weight: 900; letter-spacing: 2px; white-space: nowrap;
+        color: rgba(0, 102, 204, .055); z-index: 0; pointer-events: none;
+      }
+      body.driver-repasse-print .driver-repasse-print-header { display:flex; align-items:center; gap:14px; padding-bottom:14px; margin-bottom:22px; border-bottom:3px solid #0066CC; position:relative; z-index:1; }
+      body.driver-repasse-print .driver-repasse-print-header svg { width:54px; height:64px; flex:0 0 auto; }
+      body.driver-repasse-print .driver-repasse-print-header .brand-name { font-size:24px; line-height:1.1; font-weight:900; color:#002366; }
+      body.driver-repasse-print .driver-repasse-print-header .brand-name span { color:#0066CC; }
+      body.driver-repasse-print .driver-repasse-print-header .brand-tagline { margin-top:4px; font-size:10px; font-weight:700; letter-spacing:1.8px; color:#64748b; text-transform:uppercase; }
+      body.driver-repasse-print .driver-repasse-print-header .report-title { margin-top:8px; font-size:11px; font-weight:800; letter-spacing:1px; color:#0066CC; }
+      body.driver-repasse-print .driver-repasse-print-meta { display:grid; grid-template-columns:2fr 1fr; gap:12px; margin:20px 0; position:relative; z-index:1; }
+      body.driver-repasse-print .driver-repasse-print-meta > div, body.driver-repasse-print .driver-repasse-print-grid > div { border:1px solid #dbeafe; border-radius:12px; padding:14px; background:#f8fbff; break-inside:avoid; }
+      body.driver-repasse-print small { display:block; color:#64748b; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px; }
+      body.driver-repasse-print strong { display:block; color:#002366; font-size:16px; font-weight:900; }
+      body.driver-repasse-print .driver-repasse-print-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; position:relative; z-index:1; }
+      body.driver-repasse-print .driver-repasse-print-grid .featured { background:#eff6ff; border:2px solid #0066CC; }
+      body.driver-repasse-print .driver-repasse-print-grid .featured strong { color:#0066CC; font-size:21px; }
+      body.driver-repasse-print .driver-repasse-print-footer { margin-top:28px; padding-top:12px; border-top:1px solid #dbeafe; color:#64748b; font-size:10px; position:relative; z-index:1; }
       body.partner-finance-print * { visibility: hidden !important; }
       body.partner-finance-print #partnerFinancialReport,
       body.partner-finance-print #partnerFinancialReport * { visibility: visible !important; }
@@ -2476,6 +2501,13 @@
                   class="px-3 py-2 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white text-xs font-extrabold transition-colors cursor-pointer"
                 >
                   Copiar Resumo
+                </button>
+                <button
+                  type="button"
+                  onclick="window.printDriverRepasseReport()"
+                  class="px-3 py-2 rounded-xl bg-white text-[#002366] hover:bg-blue-50 text-xs font-extrabold transition-colors cursor-pointer"
+                >
+                  Imprimir / Salvar PDF
                 </button>
                 <button
                   type="button"
@@ -5221,6 +5253,38 @@
         copyTextToClipboard(lines.join('\n'), 'Resumo financeiro copiado com sucesso!');
       }
 
+      function printDriverRepasseReport() {
+        if (!activeDriverToken) return;
+        const driver = fleetState.drivers.find((d) => String(d.token).toUpperCase() === activeDriverToken);
+        if (!driver) return;
+        const ev = evaluateDriverCommission(driver);
+        const netDriver = round2(Math.max(0, ev.curr - ev.repasse));
+        const now = new Date();
+        const period = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        const sheet = document.createElement('section');
+        sheet.id = 'driverRepassePrintSheet';
+        sheet.innerHTML = `
+          <div class="driver-repasse-print-header">
+            <svg viewBox="0 0 64 78" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M32 2C15.9837 2 3 14.9837 3 31C3 49.4 26.2 71.1 30.6 75.1C31.39 75.82 32.61 75.82 33.4 75.1C37.8 71.1 61 49.4 61 31C61 14.9837 48.0163 2 32 2Z" fill="#0066CC"/><circle cx="32" cy="30" r="18" fill="#FFFFFF"/><path d="M34.5 18L24.5 31.5H31.8L29.5 42L39.5 28.5H32.2L34.5 18Z" fill="#0066CC"/></svg>
+            <div><div class="brand-name">Zippê <span>Car</span></div><div class="brand-tagline">Vai que é rápido</div><div class="report-title">RELATÓRIO INDIVIDUAL DE REPASSE</div></div>
+          </div>
+          <div class="driver-repasse-print-meta"><div><small>Motorista</small><strong>${String(driver.name || 'Motorista').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}</strong></div><div><small>Período</small><strong>${period}</strong></div></div>
+          <div class="driver-repasse-print-grid">
+            <div><small>Faturamento mês anterior</small><strong>${formatBRL(ev.prev)}</strong></div>
+            <div><small>Faturamento mês atual</small><strong>${formatBRL(ev.curr)}</strong></div>
+            <div><small>Taxa vigente de repasse</small><strong>${ev.rate}%</strong></div>
+            <div class="featured"><small>Repasse à Zippê Car</small><strong>${formatBRL(ev.repasse)}</strong></div>
+            <div><small>Líquido do motorista</small><strong>${formatBRL(netDriver)}</strong></div>
+            ${ev.savings > 0 ? `<div><small>Economia gerada pela meta</small><strong>${formatBRL(ev.savings)}</strong></div>` : ''}
+          </div>
+          <p class="driver-repasse-print-footer">Documento emitido pelo Portal do Motorista Zippê Car.</p>`;
+        document.body.appendChild(sheet);
+        document.body.classList.add('driver-repasse-print');
+        const cleanup = () => { document.body.classList.remove('driver-repasse-print'); sheet.remove(); };
+        window.addEventListener('afterprint', cleanup, { once: true });
+        window.print();
+      }
+
       function handleDriverLogin(event) {
         event.preventDefault();
         const rawToken = getElementSafe('driverTokenInput')?.value || '';
@@ -5514,6 +5578,7 @@
         debouncedRenderAdminTable,
         logoutDriverSession,
         copyDriverStatementSummary,
+        printDriverRepasseReport,
         handleDriverLogin,
         lookupDriverByToken
       };
