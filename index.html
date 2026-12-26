@@ -11337,6 +11337,7 @@ return {
         req.status = 'rejected';
         req.resolvedAt = resolvedStr;
         req.resolvedAtISO = now.toISOString();
+        window.setTimeout(() => { renderPassengerAdminSection(); renderPassengerPublicView(); }, 24 * 60 * 60 * 1000);
 
         const pax = passengerState.passengers.find((p) => p.id === req.passengerId);
         if (pax) {
