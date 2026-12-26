@@ -11271,7 +11271,7 @@ return {
           const isoTime = new Date(item.resolvedAtISO).getTime();
           if (Number.isFinite(isoTime)) return isoTime;
         }
-        const match = String(item.resolvedAt || '').match(/(\\d{2})\\/(\\d{2})\\/(\\d{4})\\s+às\\s+(\\d{2}):(\\d{2})/);
+        const match = String(item.resolvedAt || '').match(/(\d{2})\/(\d{2})\/(\d{4})\s+às\s+(\d{2}):(\d{2})/);
         if (!match) return 0;
         return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]), Number(match[4]), Number(match[5])).getTime();
       }
@@ -11304,6 +11304,7 @@ return {
         req.status = 'approved';
         req.resolvedAt = resolvedStr;
         req.resolvedAtISO = now.toISOString();
+        window.setTimeout(() => { renderPassengerAdminSection(); renderPassengerPublicView(); }, 24 * 60 * 60 * 1000);
 
         const pax = passengerState.passengers.find((p) => p.id === req.passengerId);
         if (pax) {
