@@ -3595,6 +3595,23 @@
         if (payout.error) throw payout.error;
         return { ...data, payoutSettings: payout.data?.payoutSettings || {}, payoutReceipts: payout.data?.payoutReceipts || [] };
       }
+      async function loadDriverFinanceExpenses(token) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.rpc('zippe_public_driver_finance_load', { p_token: String(token || '').trim().toUpperCase() });
+        if (error) throw error;
+        if (data === null) throw new Error('Não foi possível validar o acesso do motorista.');
+        return Array.isArray(data) ? data : [];
+      }
+      async function saveDriverFinanceExpenses(token, expenses) {
+        if (!client) throw new Error('Biblioteca do Supabase não carregou.');
+        const { data, error } = await client.rpc('zippe_public_driver_finance_save', {
+          p_token: String(token || '').trim().toUpperCase(),
+          p_expenses: Array.isArray(expenses) ? expenses : []
+        });
+        if (error) throw error;
+        if (data !== true) throw new Error('O Supabase não confirmou o salvamento das despesas.');
+        return true;
+      }
       async function submitDriverPayoutReceipt(token, fileName, mimeType, fileData) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou.');
         const { data, error } = await client.rpc('zippe_public_driver_submit_receipt', { p_token: token, p_file_name: fileName, p_mime_type: mimeType, p_file_data: fileData });
@@ -3663,7 +3680,7 @@
         if (data !== true) throw new Error('O Supabase não confirmou a limpeza do cadastro de passageiros.');
         return true;
       }
-      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, submitDriverPayout, submitDriverPayoutReceipt, confirmDriverPayoutReceipt, loadFleetState, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
+      return { initializeAdmin, save, saveNow, loadPublicAd, publishPublicAd, uploadPublicAdImage, lookupDriver, loadDriverFinanceExpenses, saveDriverFinanceExpenses, submitDriverPayout, submitDriverPayoutReceipt, confirmDriverPayoutReceipt, loadFleetState, lookupPassenger, registerPassenger, redeemPassenger, deletePassenger, clearPassengerRegistry, getControlSession: ensureSession, get ready() { return ready; } };
     })();
     window.ZippeCloudSync = ZippeCloudSync;
 
@@ -12326,17 +12343,39 @@ return {
     // Tela financeira independente: somente leitura, sem alterar os cálculos existentes.
     const DFM_EXPENSE_PREFIX = 'zippe_driver_expenses_v1_';
     let dfmCurrentIncome = 0;
+    let dfmExpenseRows = [];
+    let dfmExpenseLoaded = false;
+    let dfmExpenseSaving = Promise.resolve();
     function dfmExpenseKey() {
       const token = String(ZippeFleetModule.getActiveDriverToken() || '');
       const driver = ZippeFleetModule.getDriverByToken(token);
       return DFM_EXPENSE_PREFIX + String(driver?.id || token || 'unknown').replace(/[^a-zA-Z0-9_-]/g, '_');
     }
-    function dfmReadExpenses() {
+    function dfmReadLegacyExpenses() {
       try { const value = JSON.parse(window.localStorage.getItem(dfmExpenseKey()) || '[]'); return Array.isArray(value) ? value : []; }
       catch (e) { return []; }
     }
+    async function dfmLoadCloudExpenses() {
+      const token = ZippeFleetModule.getActiveDriverToken();
+      const remoteRows = await ZippeCloudSync.loadDriverFinanceExpenses(token);
+      const legacyRows = dfmReadLegacyExpenses();
+      const merged = new Map(remoteRows.map(x => [String(x.id), x]));
+      legacyRows.forEach(x => { if (x && x.id && !merged.has(String(x.id))) merged.set(String(x.id), x); });
+      dfmExpenseRows = Array.from(merged.values());
+      if (legacyRows.length) {
+        await ZippeCloudSync.saveDriverFinanceExpenses(token, dfmExpenseRows);
+        try { window.localStorage.removeItem(dfmExpenseKey()); } catch (e) {}
+      }
+      dfmExpenseLoaded = true;
+    }
+    function dfmQueueCloudSave() {
+      const token = ZippeFleetModule.getActiveDriverToken();
+      const snapshot = dfmExpenseRows.map(x => ({...x}));
+      dfmExpenseSaving = dfmExpenseSaving.then(() => ZippeCloudSync.saveDriverFinanceExpenses(token, snapshot));
+      return dfmExpenseSaving;
+    }
     function dfmRenderExpenses() {
-      const rows = dfmReadExpenses();
+      const rows = dfmExpenseRows;
       const month = new Date().toISOString().slice(0, 7);
       const expenses = rows.filter(x => String(x.date || '').slice(0, 7) === month);
       const money = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
@@ -12352,28 +12391,35 @@ return {
       if(chart){
         const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=d.toISOString().slice(0,10);const out=rows.filter(x=>x.date===key).reduce((a,x)=>a+Number(x.amount||0),0);return {key,label:d.toLocaleDateString('pt-BR',{weekday:'short'}),out};});
         const paid=ZippeDriverBonusModule.getPaidPayouts((ZippeFleetModule.getDriverByToken(ZippeFleetModule.getActiveDriverToken())||{}).id);
-        const incoming=days.map(d=>{const bonus=paid.filter(x=>String(x.updatedAt||x.requestedAt||'').slice(0,10)===d.key).reduce((a,x)=>a+Number(x.amount||0),0);return bonus;});
+        const incoming=days.map(d=>paid.filter(x=>String(x.updatedAt||x.requestedAt||'').slice(0,10)===d.key).reduce((a,x)=>a+Number(x.amount||0),0));
         const max=Math.max(1,...days.map((d,i)=>Math.max(d.out,incoming[i])));
         chart.innerHTML=days.map((d,i)=>'<div class="flex min-w-0 flex-col items-center gap-1"><div class="flex h-24 w-full items-end justify-center gap-1 border-b border-slate-200 pb-1"><div title="Bônus pago: '+money(incoming[i])+'" class="w-2/5 rounded-t bg-[#1685D5]" style="height:'+Math.max(3,incoming[i]/max*88)+'%"></div><div title="Despesas: '+money(d.out)+'" class="w-2/5 rounded-t bg-rose-500" style="height:'+Math.max(3,d.out/max*88)+'%"></div></div><span class="text-[9px] text-slate-500">'+d.label+'</span></div>').join('');
       }
     }
     function dfmEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-    document.addEventListener('submit',function(event){
+    document.addEventListener('submit',async function(event){
       if(event.target?.id!=='dfmExpenseForm')return;
       event.preventDefault();
+      if(!dfmExpenseLoaded){alert('Aguarde o carregamento do histórico online.');return;}
       const amount=Number(document.getElementById('dfmExpenseAmount')?.value||0);
       const date=document.getElementById('dfmExpenseDate')?.value||'';
       if(!(amount>0)||!date)return;
-      const rows=dfmReadExpenses(); rows.push({id:String(Date.now()),category:document.getElementById('dfmExpenseCategory').value,amount,date,note:document.getElementById('dfmExpenseNote').value.trim()});
-      try{window.localStorage.setItem(dfmExpenseKey(),JSON.stringify(rows));event.target.reset();document.getElementById('dfmExpenseDate').value=new Date().toISOString().slice(0,10);dfmRenderExpenses();}
-      catch(e){alert('Não foi possível salvar a despesa neste dispositivo.');}
+      const row={id:'exp-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),category:document.getElementById('dfmExpenseCategory').value,amount,date,note:document.getElementById('dfmExpenseNote').value.trim()};
+      dfmExpenseRows.push(row);
+      try{await dfmQueueCloudSave();event.target.reset();document.getElementById('dfmExpenseDate').value=new Date().toISOString().slice(0,10);dfmRenderExpenses();}
+      catch(e){dfmExpenseRows=dfmExpenseRows.filter(x=>x.id!==row.id);dfmRenderExpenses();alert('Não foi possível salvar online. Confira sua conexão e tente novamente.');}
     });
-    document.addEventListener('click',function(event){
+    document.addEventListener('click',async function(event){
       const button=event.target?.closest?.('[data-dfm-delete]');if(!button)return;
+      if(!dfmExpenseLoaded){alert('Aguarde o carregamento do histórico online.');return;}
       const id=button.getAttribute('data-dfm-delete');
-      try{window.localStorage.setItem(dfmExpenseKey(),JSON.stringify(dfmReadExpenses().filter(x=>x.id!==id)));dfmRenderExpenses();}catch(e){}
+      const previous=dfmExpenseRows.slice();
+      dfmExpenseRows=dfmExpenseRows.filter(x=>String(x.id)!==String(id));
+      dfmRenderExpenses();
+      try{await dfmQueueCloudSave();}
+      catch(e){dfmExpenseRows=previous;dfmRenderExpenses();alert('Não foi possível excluir online. Tente novamente.');}
     });
-    window.openDriverFinanceManager = function () {
+    window.openDriverFinanceManager = async function () {
       const token = ZippeFleetModule.getActiveDriverToken();
       const driver = ZippeFleetModule.getDriverByToken(token);
       const modal = document.getElementById('driverFinanceManagerModal');
@@ -12410,7 +12456,10 @@ return {
         }).join('') : '<p class="rounded-xl bg-[#F0F5FF] p-3 text-xs text-slate-500">Nenhum bônus marcado como pago neste mês.</p>';
       }
       const expenseDate=document.getElementById('dfmExpenseDate'); if(expenseDate)expenseDate.value=new Date().toISOString().slice(0,10);
-      dfmRenderExpenses();
+      dfmExpenseLoaded = false;
+      const list=document.getElementById('dfmExpenseList'); if(list)list.innerHTML='<p class="rounded-xl bg-[#F5F8FC] p-3 text-xs text-slate-500">Carregando histórico online...</p>';
+      try { await dfmLoadCloudExpenses(); dfmRenderExpenses(); }
+      catch (error) { if(list)list.innerHTML='<p class="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">Não foi possível carregar o histórico online. Verifique a conexão e tente novamente.</p>'; alert('Não foi possível acessar o histórico financeiro online. Nenhuma despesa foi salva localmente.'); return; }
       modal.classList.remove('hidden');
       document.body.classList.add('overflow-hidden');
     };
