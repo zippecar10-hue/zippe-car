@@ -170,9 +170,16 @@ async function ensureDecember2026P1ReportBase(driver){
  if(!report)return null;
  const key='2026-12';
  if(!byDriver[key]){
-  byDriver[key]={gross:report.gross,repasse:report.repasse,rate:13,capturedAt:'2026-12-15T23:59:59-03:00',source:'relatorio-original-01-a-15-informado-pelo-administrador'};
-  all[driver.id]=byDriver;
-  await window.ZippeFleetModule.savePayoutSettings({payoutBases:all});
+  const historicalBase={gross:report.gross,repasse:report.repasse,rate:13,capturedAt:'2026-12-15T23:59:59-03:00',source:'relatorio-original-01-a-15-informado-pelo-administrador'};
+  if(window.ZippeCloudSync?.ready){
+   byDriver[key]=historicalBase;
+   all[driver.id]=byDriver;
+   await window.ZippeFleetModule.savePayoutSettings({payoutBases:all});
+  }else{
+   // No portal público, usa a base histórica somente para gerar o PDF.
+   // A gravação permanece restrita à sessão administrativa.
+   return historicalBase;
+  }
  }
  return (all[driver.id]||{})[key]||null;
 }
@@ -345,7 +352,7 @@ window.confirmPayoutReceipt=async function(id){
 };
 window.renderPayoutDriverArea=async function(token){
  const schedule=$('payoutDriverSchedule'),history=$('payoutDriverHistory');if(!schedule||!window.ZippeFleetModule)return;
- try{await window.ZippeFleetModule.refreshPayoutState()}catch(e){console.warn('Não foi possível atualizar as liberações de repasse:',e)}
+ if(window.ZippeCloudSync?.ready){try{await window.ZippeFleetModule.refreshPayoutState()}catch(e){console.warn('Não foi possível atualizar as liberações de repasse:',e)}}
  const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],driver=window.ZippeFleetModule.getDriverByToken(token);
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
