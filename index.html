@@ -1317,6 +1317,10 @@
               <div id="zippeContractAdminHistory" class="mt-2 space-y-2"><p class="text-xs text-slate-400">Nenhuma versão carregada.</p></div>
             </div>
             <p class="text-[11px] leading-relaxed text-slate-500">Os arquivos são armazenados online. Cada envio cria uma nova versão; os arquivos anteriores são preservados. Somente a conta administrativa autorizada pode publicar alterações.</p>
+            <div class="rounded-xl border border-blue-100 p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-xs font-extrabold uppercase tracking-wide text-[#002366]">Controle de aceite dos motoristas</h4><button type="button" onclick="loadZippeContractAcceptancesAdmin()" class="rounded-lg border border-blue-200 bg-[#F0F5FF] px-3 py-1.5 text-[11px] font-bold text-[#0066CC]">↻ Atualizar aceites</button></div>
+              <div id="zippeContractAdminAcceptances" class="mt-3 space-y-2"><p class="text-xs text-slate-400">Carregue a lista para consultar os aceites.</p></div>
+            </div>
           </section>
         </div> <!-- Fim de #adminBonusSubPanel -->
 
@@ -12514,6 +12518,7 @@ return {
             '</span><span class="text-slate-500">' + zippeContractDate(item.uploaded_at) + '</span></div>'
           ).join('') : '<p class="text-xs text-slate-400">Nenhuma versão publicada ainda.</p>';
         }
+        await window.loadZippeContractAcceptancesAdmin();
         return result;
       } catch (error) {
         if (history) history.innerHTML = '<p class="text-xs text-rose-600">' + zippeContractEscape(error.message) + '</p>';
@@ -12564,24 +12569,93 @@ return {
         if (button) { button.disabled = false; button.textContent = key === 'via1' ? 'Enviar / substituir 1ª via' : 'Enviar / substituir 2ª via'; }
       }
     };
+    window.loadZippeContractAcceptancesAdmin = async function () {
+      const container = document.getElementById('zippeContractAdminAcceptances');
+      if (!container) return;
+      container.innerHTML = '<p class="text-xs text-slate-400">Consultando os aceites registrados...</p>';
+      try {
+        const session = await window.ZippeCloudSync.getControlSession();
+        if (!session?.access_token) throw new Error('Entre na conta administrativa autorizada para consultar os aceites.');
+        const result = await zippeContractRequest('get_acceptances_admin', {}, session.access_token);
+        const drivers = result.drivers || [];
+        const countAccepted = (key) => drivers.filter((driver) => driver[key]?.accepted).length;
+        const countPending = (key) => drivers.filter((driver) => driver[key]?.currentVersion && !driver[key]?.accepted).length;
+        const summary = '<div class="grid grid-cols-1 gap-2 sm:grid-cols-2"><div class="rounded-lg bg-[#F0F5FF] p-3"><p class="text-[10px] font-bold text-slate-500">1ª via — aceitos / pendentes</p><p class="mt-1 text-sm font-black text-[#002366]">' + countAccepted('via1') + ' aceitos • ' + countPending('via1') + ' pendentes</p></div><div class="rounded-lg bg-[#F0F5FF] p-3"><p class="text-[10px] font-bold text-slate-500">2ª via — aceitos / pendentes</p><p class="mt-1 text-sm font-black text-[#002366]">' + countAccepted('via2') + ' aceitos • ' + countPending('via2') + ' pendentes</p></div></div>';
+        const rows = drivers.length ? drivers.map((driver) => {
+          const cell = (key) => {
+            const item = driver[key] || {};
+            if (!item.currentVersion) return '<span class="text-slate-400">Não publicado</span>';
+            if (item.accepted) return '<span class="font-bold text-emerald-700">✓ Aceito v' + item.currentVersion + '</span><br><span class="text-[10px] text-slate-500">' + zippeContractEscape(zippeContractDate(item.acceptedAt)) + '</span>';
+            return '<span class="font-bold text-amber-700">Pendente v' + item.currentVersion + '</span>' + (item.acceptedVersion ? '<br><span class="text-[10px] text-slate-500">Aceitou v' + item.acceptedVersion + ' anteriormente</span>' : '');
+          };
+          return '<tr class="border-b border-slate-100"><td class="px-3 py-2 font-bold text-[#002366]">' + zippeContractEscape(driver.name) + '</td><td class="px-3 py-2 text-xs">' + cell('via1') + '</td><td class="px-3 py-2 text-xs">' + cell('via2') + '</td></tr>';
+        }).join('') : '<tr><td colspan="3" class="px-3 py-6 text-center text-xs text-slate-400">Nenhum motorista ativo encontrado.</td></tr>';
+        container.innerHTML = summary + '<div class="mt-3 overflow-x-auto"><table class="w-full min-w-[560px] text-left text-xs"><thead><tr class="border-b border-blue-100 bg-[#F0F5FF] text-[#002366]"><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">1ª via</th><th class="px-3 py-2">2ª via</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      } catch (error) {
+        container.innerHTML = '<p class="text-xs text-rose-600">' + zippeContractEscape(error.message) + '</p>';
+      }
+    };
     async function loadDriverContracts() {
       const container = document.getElementById('driverContractDocuments');
       if (!container) return;
       container.innerHTML = '<p class="rounded-xl border border-blue-100 bg-white p-4 text-sm text-slate-500">Carregando os contratos publicados...</p>';
       try {
-        const result = await zippeContractRequest('get_contracts');
+        const token = window.ZippeFleetModule?.getActiveDriverToken?.() || '';
+        if (!token) throw new Error('Sua sessão do motorista não foi identificada. Saia do portal e entre novamente com seu código.');
+        const [result, acceptanceResult] = await Promise.all([
+          zippeContractRequest('get_contracts'),
+          zippeContractRequest('get_acceptances', { driverToken: token })
+        ]);
         const byKey = Object.fromEntries((result.contracts || []).map((item) => [item.key, item]));
+        const acceptedByKey = {};
+        (acceptanceResult.acceptances || []).forEach((item) => {
+          const key = item.contract_key;
+          if (!acceptedByKey[key] || Number(item.contract_version) > Number(acceptedByKey[key].contract_version)) acceptedByKey[key] = item;
+        });
         container.innerHTML = ['via1', 'via2'].map((key) => {
           const item = byKey[key];
           const label = key === 'via1' ? '1ª via do contrato' : '2ª via do contrato';
           if (!item) return '<section class="rounded-2xl border border-blue-100 bg-white p-4"><h3 class="font-extrabold text-[#002366]">' + label + '</h3><p class="mt-2 text-xs text-slate-500">A administração ainda não publicou este arquivo.</p></section>';
+          const version = Number(item.version);
+          const prior = acceptedByKey[key];
+          const accepted = prior && Number(prior.contract_version) === version;
           const url = zippeContractEscape(item.url);
-          return '<section class="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-50 p-4"><div><h3 class="font-extrabold text-[#002366]">' + label + '</h3><p class="mt-1 text-[11px] text-slate-500">Versão ' + Number(item.version) + ' • Atualizado em ' + zippeContractDate(item.updated_at) + '</p></div><a href="' + url + '" target="_blank" rel="noopener" class="rounded-xl bg-[#0066CC] px-3 py-2 text-xs font-extrabold text-white">Abrir / baixar PDF</a></div><iframe title="' + label + '" src="' + url + '#toolbar=1&navpanes=0" class="h-[65vh] min-h-[420px] w-full bg-slate-100" loading="lazy"></iframe></section>';
+          const acceptanceHtml = accepted
+            ? '<div class="border-t border-emerald-100 bg-emerald-50 p-4"><p class="text-sm font-extrabold text-emerald-800">✓ Contrato aceito</p><p class="mt-1 text-xs text-emerald-700">Aceite da versão ' + version + ' registrado em ' + zippeContractEscape(zippeContractDate(prior.accepted_at)) + '.</p></div>'
+            : '<div class="border-t border-amber-100 bg-amber-50 p-4"><p class="text-sm font-extrabold text-amber-900">Aceite pendente da versão ' + version + '</p>' +
+              (prior ? '<p class="mt-1 text-[11px] text-amber-800">Seu aceite anterior foi da versão ' + Number(prior.contract_version) + '. Esta versão é nova e precisa ser aceita.</p>' : '') +
+              '<label class="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-700"><input id="zippeContractAgree_' + key + '" type="checkbox" class="mt-0.5 h-4 w-4 accent-[#0066CC]"><span>Declaro que li o documento acima, tive acesso ao seu conteúdo e concordo com os termos desta versão do contrato.</span></label>' +
+              '<button id="zippeContractAcceptBtn_' + key + '" type="button" onclick="acceptZippeContract(\'' + key + '\',' + version + ')" disabled class="mt-3 rounded-xl bg-[#0066CC] px-4 py-2.5 text-xs font-extrabold text-white opacity-50">Confirmar aceite</button>' +
+              '<p id="zippeContractAcceptStatus_' + key + '" class="mt-2 text-[11px] text-slate-600" aria-live="polite"></p></div>';
+          return '<section class="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-50 p-4"><div><h3 class="font-extrabold text-[#002366]">' + label + '</h3><p class="mt-1 text-[11px] text-slate-500">Versão ' + version + ' • Atualizado em ' + zippeContractDate(item.updated_at) + '</p></div><a href="' + url + '" target="_blank" rel="noopener" class="rounded-xl bg-[#0066CC] px-3 py-2 text-xs font-extrabold text-white">Abrir / baixar PDF</a></div><iframe title="' + label + '" src="' + url + '#toolbar=1&navpanes=0" class="h-[65vh] min-h-[420px] w-full bg-slate-100" loading="lazy"></iframe>' + acceptanceHtml + '</section>';
         }).join('');
+        ['via1', 'via2'].forEach((key) => {
+          const checkbox = document.getElementById('zippeContractAgree_' + key);
+          const button = document.getElementById('zippeContractAcceptBtn_' + key);
+          if (checkbox && button) checkbox.addEventListener('change', () => {
+            button.disabled = !checkbox.checked;
+            button.classList.toggle('opacity-50', !checkbox.checked);
+          });
+        });
       } catch (error) {
         container.innerHTML = '<p class="rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-600">' + zippeContractEscape(error.message) + '</p><button type="button" onclick="loadDriverContracts()" class="rounded-xl bg-[#0066CC] px-4 py-2 text-xs font-bold text-white">Tentar novamente</button>';
       }
     }
+    window.acceptZippeContract = async function (key, version) {
+      const token = window.ZippeFleetModule?.getActiveDriverToken?.() || '';
+      const button = document.getElementById('zippeContractAcceptBtn_' + key);
+      const status = document.getElementById('zippeContractAcceptStatus_' + key);
+      if (!token) { if (status) status.textContent = 'Sessão do motorista não identificada. Entre novamente no portal.'; return; }
+      if (button) { button.disabled = true; button.textContent = 'Registrando aceite...'; }
+      if (status) status.textContent = 'Validando a versão e registrando sua confirmação online...';
+      try {
+        await zippeContractRequest('accept_contract', { driverToken: token, contractKey: key, contractVersion: version });
+        await loadDriverContracts();
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Não foi possível registrar o aceite. Tente novamente.';
+        if (button) { button.disabled = false; button.textContent = 'Confirmar aceite'; }
+      }
+    };
     window.openDriverContractPage = function () {
       const page = document.getElementById('driverContractBlankPage');
       if (page) { page.classList.remove('hidden'); loadDriverContracts(); }
