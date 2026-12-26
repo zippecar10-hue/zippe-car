@@ -2545,7 +2545,8 @@
           <!-- NOVO MÓDULO ADITIVO: ÁREA DE REPASSE DO MOTORISTA -->
           <section id="payoutDriverModule" class="rounded-3xl border-2 border-blue-200 bg-white p-5 shadow-sm space-y-4">
             <div><span class="text-[10px] font-black uppercase tracking-wider text-[#0066CC]">Área exclusiva de repasse</span><h3 class="text-lg font-black text-[#002366]">Meus Repasses e Comprovantes</h3><p class="text-xs text-slate-500">Consulte os relatórios liberados conforme a programação da Zippê Car e acompanhe seus pagamentos.</p></div>
-            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2"><div><h4 class="text-sm font-extrabold text-[#002366]">PIX da Zippê Car</h4><p class="text-xs text-slate-600">CNPJ: <strong class="select-all text-[#002366]">64.600.972/0001-08</strong></p></div><button type="button" onclick="copyPayoutPix()" class="rounded-xl bg-[#0066CC] px-4 py-2.5 text-xs font-extrabold text-white">📋 Copiar PIX da empresa</button><p id="payoutPixCopyStatus" class="text-xs text-slate-500" aria-live="polite"></p><p class="text-[11px] text-slate-500">Favorecido: Zippê Car</p></div>
+            <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2"><div><h4 class="text-sm font-extrabold text-[#002366]">PIX da Zippê Car</h4><p class="text-xs text-slate-600">CNPJ: <strong class="select-all text-[#002366]">64.600.972/0001-08</strong></p></div><button type="button" onclick="copyPayoutPix()" class="rounded-xl bg-[#0066CC] px-4 py-2.5 text-xs font-extrabold text-white">📋 Copiar PIX da empresa</button>
+              <button type="button" onclick="openDriverFinanceManager()" class="rounded-xl border border-[#0066CC] bg-white px-4 py-2.5 text-xs font-extrabold text-[#002366] hover:bg-[#F0F5FF]">📊 Gerenciamento Financeiro</button><p id="payoutPixCopyStatus" class="text-xs text-slate-500" aria-live="polite"></p><p class="text-[11px] text-slate-500">Favorecido: Zippê Car</p></div>
             <div id="payoutDriverSchedule" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             <div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-4 space-y-2">
               <h4 class="text-sm font-extrabold text-[#002366]">Enviar comprovante de pagamento</h4>
@@ -2555,6 +2556,53 @@
               <p id="payoutDriverUploadStatus" class="text-xs text-slate-500" aria-live="polite"></p>
             </div>
             <div><h4 class="mb-2 text-sm font-extrabold text-[#002366]">Histórico dos meus comprovantes</h4><div id="payoutDriverHistory" class="space-y-2"><p class="text-xs text-slate-400">Carregando histórico…</p></div></div>
+          </section>
+
+          <!-- TELA ADITIVA: GERENCIAMENTO FINANCEIRO INDIVIDUAL DO MOTORISTA -->
+          <section id="driverFinanceManagerModal" class="hidden fixed inset-0 z-[120] overflow-y-auto bg-slate-950/70 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="driverFinanceManagerTitle">
+            <div class="mx-auto min-h-full max-w-6xl rounded-3xl bg-[#F5F8FC] p-4 sm:p-6 shadow-2xl">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 pb-4">
+                <div>
+                  <p class="text-[10px] font-black uppercase tracking-[0.18em] text-[#0066CC]">Zippê Car • Área individual</p>
+                  <h2 id="driverFinanceManagerTitle" class="text-xl sm:text-2xl font-black text-[#002366]">Gerenciamento Financeiro do Motorista</h2>
+                  <p id="driverFinanceManagerMonth" class="mt-1 text-xs font-semibold capitalize text-slate-500"></p>
+                </div>
+                <button type="button" onclick="closeDriverFinanceManager()" class="rounded-xl bg-[#002366] px-4 py-2.5 text-xs font-extrabold text-white">Voltar ao portal</button>
+              </div>
+              <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <article class="rounded-2xl border border-blue-200 border-b-4 border-b-[#1685D5] bg-white p-4 shadow-sm">
+                  <p class="text-xs font-bold text-slate-500">Faturamento bruto</p><p id="dfmGross" class="mt-2 text-2xl font-black text-[#002366]">R$ 0,00</p>
+                  <p class="mt-1 text-[10px] font-semibold text-[#1685D5]">Corridas do mês atual</p>
+                </article>
+                <article class="rounded-2xl border border-blue-200 border-b-4 border-b-[#17365F] bg-white p-4 shadow-sm">
+                  <p class="text-xs font-bold text-slate-500">Taxa da empresa</p><p id="dfmFee" class="mt-2 text-2xl font-black text-[#002366]">R$ 0,00</p>
+                  <p id="dfmRate" class="mt-1 text-[10px] font-semibold text-slate-500">Taxa vigente</p>
+                </article>
+                <article class="rounded-2xl border border-blue-200 border-b-4 border-b-[#1685D5] bg-white p-4 shadow-sm">
+                  <p class="text-xs font-bold text-slate-500">Bônus pagos pela empresa</p><p id="dfmBonus" class="mt-2 text-2xl font-black text-[#1685D5]">R$ 0,00</p>
+                  <p class="mt-1 text-[10px] font-semibold text-slate-500">Somente valores marcados como pagos pela administração</p>
+                </article>
+                <article class="rounded-2xl border border-blue-200 border-b-4 border-b-[#002366] bg-white p-4 shadow-sm">
+                  <p class="text-xs font-bold text-slate-500">Total estimado do motorista</p><p id="dfmNet" class="mt-2 text-2xl font-black text-[#002366]">R$ 0,00</p>
+                  <p class="mt-1 text-[10px] font-semibold text-slate-500">Líquido das corridas + bônus pagos</p>
+                </article>
+              </div>
+              <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">
+                <div class="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm lg:col-span-3">
+                  <h3 class="text-sm font-black text-[#002366]">Resumo financeiro</h3>
+                  <div class="mt-3 space-y-3 text-sm">
+                    <div class="flex justify-between gap-3"><span class="text-slate-500">Líquido das corridas</span><strong id="dfmRideNet" class="text-[#002366]">R$ 0,00</strong></div>
+                    <div class="flex justify-between gap-3"><span class="text-slate-500">Bônus pagos</span><strong id="dfmBonusLine" class="text-[#1685D5]">+ R$ 0,00</strong></div>
+                    <div class="border-t border-blue-100 pt-3 flex justify-between gap-3"><span class="font-extrabold text-[#002366]">Total estimado</span><strong id="dfmTotalLine" class="text-lg font-black text-[#002366]">R$ 0,00</strong></div>
+                  </div>
+                  <p class="mt-3 rounded-xl bg-[#F0F5FF] p-3 text-[11px] leading-relaxed text-slate-600">Este painel apenas apresenta os valores já calculados pelo Portal do Motorista e os bônus que a administração marcou como pagos. Ele não altera cálculos nem aprova pagamentos.</p>
+                </div>
+                <div class="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm lg:col-span-2">
+                  <h3 class="text-sm font-black text-[#002366]">Histórico de bônus pagos</h3>
+                  <div id="dfmBonusHistory" class="mt-3 space-y-2"><p class="text-xs text-slate-400">Carregando bônus pagos…</p></div>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- Gráfico Visual de Progresso até a Próxima Taxa (15% -> 14% -> 13%) -->
@@ -6952,6 +7000,7 @@
       return {
         hydrateRemoteState,
         getBonusHistory: () => Array.isArray(bonusState.bonusHistory) ? bonusState.bonusHistory : [],
+        getPaidPayouts: (driverId) => (Array.isArray(bonusState.payoutRequests) ? bonusState.payoutRequests : []).filter((item) => String(item.driverId) === String(driverId) && item.status === "paid").map((item) => ({ ...item })),
         syncPublicRideCounts,
         createCampaignFromAI,
         getMonthlyBudgetUsage,
@@ -12253,6 +12302,50 @@ return {
     window.closeDriverBonusPayoutPixModal = closeDriverBonusPayoutPixModal;
     window.submitDriverBonusPayout = submitDriverBonusPayout;
     window.updateDriverBonusPayoutRequest = updateDriverBonusPayoutRequest;
+
+    // Tela financeira independente: somente leitura, sem alterar os cálculos existentes.
+    window.openDriverFinanceManager = function () {
+      const token = ZippeFleetModule.getActiveDriverToken();
+      const driver = ZippeFleetModule.getDriverByToken(token);
+      const modal = document.getElementById('driverFinanceManagerModal');
+      if (!driver || !modal) return;
+      const ev = ZippeFleetModule.evaluateDriverCommission(driver);
+      const rideNet = Math.max(0, Number(ev.curr || 0) - Number(ev.repasse || 0));
+      const paid = ZippeDriverBonusModule.getPaidPayouts(driver.id);
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      const monthPaid = paid.filter((item) => {
+        const stamp = item.updatedAt || item.requestedAt || '';
+        return String(stamp).slice(0, 7) === currentMonth;
+      });
+      const bonusTotal = monthPaid.reduce((sum, item) => sum + Math.max(0, Number(item.amount || 0)), 0);
+      const total = rideNet + bonusTotal;
+      const money = (value) => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      const monthLabel = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date());
+      const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+      set('driverFinanceManagerMonth', monthLabel);
+      set('dfmGross', money(ev.curr));
+      set('dfmFee', money(ev.repasse));
+      set('dfmRate', 'Taxa vigente: ' + ev.rate + '%');
+      set('dfmBonus', money(bonusTotal));
+      set('dfmNet', money(total));
+      set('dfmRideNet', money(rideNet));
+      set('dfmBonusLine', '+ ' + money(bonusTotal));
+      set('dfmTotalLine', money(total));
+      const history = document.getElementById('dfmBonusHistory');
+      if (history) {
+        history.innerHTML = monthPaid.length ? monthPaid.map((item) => {
+          const date = item.updatedAt || item.requestedAt ? new Date(item.updatedAt || item.requestedAt).toLocaleDateString('pt-BR') : 'Data não informada';
+          return '<div class="rounded-xl border border-blue-100 bg-[#F0F5FF] p-3"><div class="flex items-center justify-between gap-2"><strong class="text-xs text-[#002366]">' + escapeBonusHtml(item.campaignTitle || 'Bônus da Zippê Car') + '</strong><span class="text-xs font-black text-[#1685D5]">+ ' + money(item.amount) + '</span></div><p class="mt-1 text-[10px] text-slate-500">Pago pela empresa • ' + date + '</p></div>';
+        }).join('') : '<p class="rounded-xl bg-[#F0F5FF] p-3 text-xs text-slate-500">Nenhum bônus marcado como pago neste mês.</p>';
+      }
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    };
+    window.closeDriverFinanceManager = function () {
+      const modal = document.getElementById('driverFinanceManagerModal');
+      if (modal) modal.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    };
 
     let zippeAdsDraft={type:'youtube',youtubeUrl:'',imageData:'',imageUrl:'',imageFile:null};
     let zippeAdsSchedule=[];
