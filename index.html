@@ -11511,6 +11511,23 @@ return {
                 `;
               })
               .join('');
+
+            // Mantém visíveis dois pedidos; a partir do terceiro, a rolagem fica dentro da lista.
+            if (allRequests.length > 2) {
+              const requestCards = Array.from(reqListEl.children).slice(0, 2);
+              const firstCardHeight = requestCards[0]?.getBoundingClientRect().height || 0;
+              const secondCardHeight = requestCards[1]?.getBoundingClientRect().height || 0;
+              const secondCardMargin = requestCards[1]
+                ? (parseFloat(window.getComputedStyle(requestCards[1]).marginTop) || 0)
+                : 0;
+              reqListEl.style.maxHeight = `${firstCardHeight + secondCardMargin + secondCardHeight}px`;
+              reqListEl.style.overflowY = 'auto';
+              reqListEl.style.overscrollBehavior = 'contain';
+            } else {
+              reqListEl.style.maxHeight = '';
+              reqListEl.style.overflowY = '';
+              reqListEl.style.overscrollBehavior = '';
+            }
           }
         }
 
