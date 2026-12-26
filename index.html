@@ -12417,6 +12417,7 @@ return {
     let dfmTrackerExpenseRows = [];
     let dfmTrackerExpenseToken = '';
     let dfmDailyEarnings = {};
+    let dfmSelectedCashflowBar = null;
     let dfmTrackingPromise = null;
     let dfmTrackingLastResult = null;
     let dfmTrackingLastAt = null;
@@ -12534,10 +12535,26 @@ return {
       const chart=document.getElementById('dfmCashflowChart');
       if(chart){
         const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=dfmLocalDateKey(d);const out=rows.filter(x=>x.date===key).reduce((a,x)=>a+Number(x.amount||0),0);return {key,label:d.toLocaleDateString('pt-BR',{weekday:'short'}),out};});
-        const paid=ZippeDriverBonusModule.getPaidPayouts((ZippeFleetModule.getDriverByToken(ZippeFleetModule.getActiveDriverToken())||{}).id);
         const incoming=days.map(d=>Number(dfmDailyEarnings[d.key] || 0));
         const max=Math.max(1,...days.map((d,i)=>Math.max(d.out,incoming[i])));
-        chart.innerHTML=days.map((d,i)=>'<div class="flex min-w-0 flex-col items-center gap-1"><div class="flex h-24 w-full items-end justify-center gap-1 border-b border-slate-200 pb-1"><div title="Lucro diário: '+money(incoming[i])+'" class="w-2/5 rounded-t bg-[#1685D5]" style="height:'+Math.max(3,incoming[i]/max*88)+'%"></div><div title="Despesas: '+money(d.out)+'" class="w-2/5 rounded-t bg-rose-500" style="height:'+Math.max(3,d.out/max*88)+'%"></div></div><span class="text-[9px] text-slate-500">'+d.label+'</span></div>').join('');
+        if(chart.dataset.dfmInteractive!=='1'){
+          chart.addEventListener('click',event=>{
+            const bar=event.target.closest('[data-dfm-day][data-dfm-kind]');
+            if(!bar||!chart.contains(bar))return;
+            const key=bar.getAttribute('data-dfm-day'),kind=bar.getAttribute('data-dfm-kind');
+            dfmSelectedCashflowBar=dfmSelectedCashflowBar&&dfmSelectedCashflowBar.key===key&&dfmSelectedCashflowBar.kind===kind?null:{key,kind};
+            dfmRenderExpenses();
+          });
+          chart.dataset.dfmInteractive='1';
+        }
+        chart.innerHTML=days.map((d,i)=>{
+          const bars=[{kind:'income',value:incoming[i],label:'Ganhos',color:'bg-[#1685D5]',tip:'bg-[#002366]'},{kind:'expense',value:d.out,label:'Gastos',color:'bg-rose-500',tip:'bg-rose-700'}];
+          return '<div class="flex min-w-0 flex-col items-center gap-1 pt-5"><div class="flex h-24 w-full items-end justify-center gap-1 border-b border-slate-200 pb-1">'+bars.map(bar=>{
+            const selected=!!dfmSelectedCashflowBar&&dfmSelectedCashflowBar.key===d.key&&dfmSelectedCashflowBar.kind===bar.kind;
+            const height=Math.max(3,bar.value/max*88);
+            return '<button type="button" data-dfm-day="'+d.key+'" data-dfm-kind="'+bar.kind+'" aria-label="'+bar.label+' em '+d.label+': '+money(bar.value)+'" aria-pressed="'+selected+'" title="Toque para ver o valor" class="relative w-2/5 rounded-t '+bar.color+' transition-all duration-200 focus:outline-none '+(selected?'z-10 ring-2 ring-[#0066CC] ring-offset-2 scale-[1.04]':'hover:brightness-110')+'" style="height:'+height+'%;min-height:3px">'+(selected?'<span class="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg '+bar.tip+' px-2 py-1 text-[9px] font-black text-white shadow-lg">'+money(bar.value)+'</span>':'')+'</button>';
+          }).join('')+'</div><span class="text-[9px] text-slate-500">'+d.label+'</span></div>';
+        }).join('');
       }
     }
     function dfmEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
