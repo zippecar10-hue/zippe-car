@@ -2969,6 +2969,7 @@
               <div class="rounded-3xl bg-emerald-50/70 border border-emerald-200 p-5 space-y-3">
                 <h4 class="text-xs font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                   <span>🎟️ Meus Prêmios Resgatados</span>
+                  <span id="paxVouchersApprovedCount" class="ml-auto rounded-full bg-emerald-600 px-2.5 py-1 text-[10px] font-black text-white">0 resgatado(s)</span>
                 </h4>
                 <div id="paxVouchersList" class="space-y-2.5 text-xs"></div>
               </div>
@@ -11264,6 +11265,36 @@ return {
         showToast(`Pedido ${voucherCode} enviado para análise! O prêmio será liberado em até 24 horas (${deadlineStr}).`, 'info');
       }
 
+      function getPassengerRedemptionResolvedAtMs(item) {
+        if (!item || item.status === 'pending') return 0;
+        if (item.resolvedAtISO) {
+          const isoTime = new Date(item.resolvedAtISO).getTime();
+          if (Number.isFinite(isoTime)) return isoTime;
+        }
+        const match = String(item.resolvedAt || '').match(/(\\d{2})\\/(\\d{2})\\/(\\d{4})\\s+às\\s+(\\d{2}):(\\d{2})/);
+        if (!match) return 0;
+        return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]), Number(match[4]), Number(match[5])).getTime();
+      }
+
+      function isPassengerRedemptionVisible(item, now = Date.now()) {
+        if (!item || item.status === 'pending') return true;
+        const resolvedAt = getPassengerRedemptionResolvedAtMs(item);
+        return !resolvedAt || now - resolvedAt < 24 * 60 * 60 * 1000;
+      }
+
+      function getPassengerApprovedRedemptionCount(pax) {
+        const approvedCodes = new Set();
+        (Array.isArray(pax && pax.vouchers) ? pax.vouchers : []).forEach((voucher) => {
+          if (voucher && voucher.status === 'approved') approvedCodes.add(String(voucher.code || voucher.requestId || (String(voucher.rewardId || '') + ':' + String(voucher.title || ''))));
+        });
+        (Array.isArray(passengerState.redemptionRequests) ? passengerState.redemptionRequests : []).forEach((request) => {
+          if (request && request.status === 'approved' && request.passengerId === (pax && pax.id)) {
+            approvedCodes.add(String(request.voucherCode || request.id || (String(request.rewardId || '') + ':' + String(request.rewardTitle || ''))));
+          }
+        });
+        return approvedCodes.size;
+      }
+
       function approvePassengerRedemption(requestId) {
         const req = (passengerState.redemptionRequests || []).find((r) => r.id === requestId);
         if (!req || req.status !== 'pending') return;
@@ -11272,6 +11303,7 @@ return {
         const resolvedStr = `${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
         req.status = 'approved';
         req.resolvedAt = resolvedStr;
+        req.resolvedAtISO = now.toISOString();
 
         const pax = passengerState.passengers.find((p) => p.id === req.passengerId);
         if (pax) {
@@ -11279,6 +11311,7 @@ return {
           if (voucher) {
             voucher.status = 'approved';
             voucher.resolvedAt = resolvedStr;
+            voucher.resolvedAtISO = now.toISOString();
           }
           pax.history = Array.isArray(pax.history) ? pax.history : [];
           pax.history.unshift({
@@ -11302,6 +11335,7 @@ return {
         const resolvedStr = `${now.toLocaleDateString('pt-BR')} às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
         req.status = 'rejected';
         req.resolvedAt = resolvedStr;
+        req.resolvedAtISO = now.toISOString();
 
         const pax = passengerState.passengers.find((p) => p.id === req.passengerId);
         if (pax) {
@@ -11310,6 +11344,7 @@ return {
           if (voucher) {
             voucher.status = 'rejected';
             voucher.resolvedAt = resolvedStr;
+            voucher.resolvedAtISO = now.toISOString();
           }
           pax.history = Array.isArray(pax.history) ? pax.history : [];
           pax.history.unshift({
@@ -11437,6 +11472,7 @@ return {
 
         const allRequests = Array.isArray(passengerState.redemptionRequests) ? passengerState.redemptionRequests : [];
         const pendingRequests = allRequests.filter((r) => r.status === 'pending');
+        const visibleRequests = allRequests.filter((r) => isPassengerRedemptionVisible(r));
 
         const tabBadge = getElementSafe('adminPendingRedemptionsTabBadge');
         if (tabBadge) {
@@ -11452,10 +11488,13 @@ return {
 
         const reqListEl = getElementSafe('adminRedemptionRequestsList');
         if (reqListEl) {
-          if (allRequests.length === 0) {
-            reqListEl.innerHTML = `<p class="text-xs text-slate-400 italic">Nenhuma solicitação de resgate pendente de análise no momento.</p>`;
+          if (visibleRequests.length === 0) {
+            reqListEl.innerHTML = '<p class="text-xs text-slate-400 italic">Nenhuma solicitação recente. Os pedidos concluídos há mais de 24 horas ficam arquivados no histórico.</p>';
+            reqListEl.style.maxHeight = '';
+            reqListEl.style.overflowY = '';
+            reqListEl.style.overscrollBehavior = '';
           } else {
-            reqListEl.innerHTML = allRequests
+            reqListEl.innerHTML = visibleRequests
               .slice(0, 25)
               .map((req) => {
                 const isPending = req.status === 'pending';
@@ -11513,7 +11552,7 @@ return {
               .join('');
 
             // Mantém visíveis dois pedidos; a partir do terceiro, a rolagem fica dentro da lista.
-            if (allRequests.length > 2) {
+            if (visibleRequests.length > 2) {
               const requestCards = Array.from(reqListEl.children).slice(0, 2);
               const firstCardHeight = requestCards[0]?.getBoundingClientRect().height || 0;
               const secondCardHeight = requestCards[1]?.getBoundingClientRect().height || 0;
@@ -11901,10 +11940,12 @@ return {
         const vouchersList = getElementSafe('paxVouchersList');
         if (vouchersList) {
           const vouchers = Array.isArray(pax.vouchers) ? pax.vouchers : [];
-          if (vouchers.length === 0) {
-            vouchersList.innerHTML = `<p class="text-slate-500 italic">Nenhum prêmio solicitado ainda.</p>`;
+          const visibleVouchers = vouchers.filter((voucher) => isPassengerRedemptionVisible(voucher));
+          setTextSafe('paxVouchersApprovedCount', getPassengerApprovedRedemptionCount(pax) + ' prêmio(s) resgatado(s)');
+          if (visibleVouchers.length === 0) {
+            vouchersList.innerHTML = '<p class="text-slate-500 italic">Nenhuma solicitação recente. Seus prêmios liberados continuam contabilizados acima.</p>';
           } else {
-            vouchersList.innerHTML = vouchers
+            vouchersList.innerHTML = visibleVouchers
               .map((v) => {
                 const stLabel =
                   v.status === 'approved'
