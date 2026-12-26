@@ -11304,7 +11304,6 @@ return {
         req.status = 'approved';
         req.resolvedAt = resolvedStr;
         req.resolvedAtISO = now.toISOString();
-        window.setTimeout(() => { renderPassengerAdminSection(); renderPassengerPublicView(); }, 24 * 60 * 60 * 1000);
 
         const pax = passengerState.passengers.find((p) => p.id === req.passengerId);
         if (pax) {
@@ -11475,6 +11474,18 @@ return {
         const allRequests = Array.isArray(passengerState.redemptionRequests) ? passengerState.redemptionRequests : [];
         const pendingRequests = allRequests.filter((r) => r.status === 'pending');
         const visibleRequests = allRequests.filter((r) => isPassengerRedemptionVisible(r));
+        if (window.zippeAdminRedemptionExpiryTimer) window.clearTimeout(window.zippeAdminRedemptionExpiryTimer);
+        const nextRequestExpiry = visibleRequests.reduce((nearest, request) => {
+          const resolvedAt = getPassengerRedemptionResolvedAtMs(request);
+          const expiry = resolvedAt ? resolvedAt + 24 * 60 * 60 * 1000 : 0;
+          return expiry > Date.now() && (!nearest || expiry < nearest) ? expiry : nearest;
+        }, 0);
+        if (nextRequestExpiry) {
+          window.zippeAdminRedemptionExpiryTimer = window.setTimeout(() => {
+            window.zippeAdminRedemptionExpiryTimer = null;
+            renderPassengerAdminSection();
+          }, Math.max(0, nextRequestExpiry - Date.now() + 50));
+        }
 
         const tabBadge = getElementSafe('adminPendingRedemptionsTabBadge');
         if (tabBadge) {
