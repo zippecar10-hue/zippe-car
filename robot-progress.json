@@ -1,11 +1,11 @@
 {
   "run_id": "51934328059",
-  "updated_at": "2026-12-26T07:26:43.983236-03:00",
+  "updated_at": "2026-12-26T07:26:45.506843-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 62,
-    "stage": "Coleta dos relatórios",
-    "message": "CSV anual original baixado e validado (3684305 bytes)"
+    "percent": 82,
+    "stage": "Validando relatórios",
+    "message": "CSVs coletados; painel autenticado e pronto"
   },
   "files": [
     {
