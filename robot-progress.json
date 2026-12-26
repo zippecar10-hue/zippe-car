@@ -1,11 +1,11 @@
 {
   "run_id": "51897745972",
-  "updated_at": "2026-12-26T01:39:31.838382-03:00",
+  "updated_at": "2026-12-26T01:39:33.476234-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 82,
-    "stage": "Validando relatórios",
-    "message": "CSVs coletados; painel autenticado e pronto"
+    "percent": 88,
+    "stage": "Importando motoristas",
+    "message": "Importando o CSV original do mês atual"
   },
   "files": [
     {
