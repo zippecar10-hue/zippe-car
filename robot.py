@@ -1189,7 +1189,11 @@ async def load_driver_csv(page, file_path, period):
     verify_original_file(file_path)
     await page.locator("#accumulateImportCheckbox").uncheck()
     await page.locator("#rawPdfTextarea").fill("")
-    await page.evaluate("() => { window.__zippeCsvImportSource = 'robot'; }")
+    await page.locator("#toastContainer").evaluate("(el) => el.replaceChildren()")
+    await page.evaluate(
+        "(fileName) => { window.__zippeCsvImportSource = 'robot'; window.__zippeCsvImportFileName = fileName; }",
+        file_path.name,
+    )
     await page.locator("#pdfFileInput").set_input_files(str(file_path))
     await page.wait_for_function(
         "() => (document.getElementById('rawPdfTextarea')?.value || '').trim().length > 0",
@@ -1227,6 +1231,16 @@ async def load_driver_csv(page, file_path, period):
     )
     await click_text(page, [button_pattern], description)
     await page.wait_for_function(
+        """({ fileName, period }) => {
+          const history = window.ZippeFleetModule?.getImportHistory?.() || [];
+          return history.some((item) =>
+            item.fileName === fileName && item.period === period && item.source === "Robô"
+          );
+        }""",
+        arg={"fileName": file_path.name, "period": period},
+        timeout=60000,
+    )
+    await page.wait_for_function(
         """(label) => {
           const text = document.getElementById("toastContainer")?.textContent || "";
           return text.includes(label) && text.includes("Dados confirmados na nuvem.");
@@ -1238,7 +1252,7 @@ async def load_driver_csv(page, file_path, period):
         "Importação de %s confirmada na nuvem: %s motorista(s), arquivo original %s.",
         period, int(count_match.group(1)), file_path.name,
     )
-    await page.evaluate("() => { delete window.__zippeCsvImportSource; }")
+    await page.evaluate("() => { delete window.__zippeCsvImportSource; delete window.__zippeCsvImportFileName; }")
 
 
 async def load_passenger_csv(page, file_path):
