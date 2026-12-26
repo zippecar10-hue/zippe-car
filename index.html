@@ -4631,9 +4631,14 @@
         }
 
         const previousState = JSON.parse(JSON.stringify(fleetState));
+        const robotCsvName = window.__zippeCsvImportSource === 'robot'
+          ? String(window.__zippeCsvImportFileName || '').trim()
+          : '';
         const csvImportMeta = currentImportFileMeta && /\.csv$/i.test(currentImportFileMeta.name || '')
           ? { ...currentImportFileMeta }
-          : null;
+          : (robotCsvName && /\.csv$/i.test(robotCsvName)
+            ? { name: robotCsvName, type: 'CSV/TXT' }
+            : null);
         const accumulate = Boolean(getElementSafe('accumulateImportCheckbox')?.checked);
         let updatedCount = 0;
         let createdCount = 0;
