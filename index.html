@@ -2584,7 +2584,7 @@
                 </article>
                 <article class="rounded-2xl border border-blue-200 border-b-4 border-b-[#002366] bg-white p-4 shadow-sm">
                   <p class="text-xs font-bold text-slate-500">Total estimado do motorista</p><p id="dfmNet" class="mt-2 text-2xl font-black text-[#002366]">R$ 0,00</p>
-                  <p class="mt-1 text-[10px] font-semibold text-slate-500">Líquido das corridas + bônus pagos</p>
+                  <p class="mt-1 text-[10px] font-semibold text-slate-500">Após descontar suas despesas registradas</p>
                 </article>
               </div>
               <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">
@@ -2593,7 +2593,8 @@
                   <div class="mt-3 space-y-3 text-sm">
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Líquido das corridas</span><strong id="dfmRideNet" class="text-[#002366]">R$ 0,00</strong></div>
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Bônus pagos</span><strong id="dfmBonusLine" class="text-[#1685D5]">+ R$ 0,00</strong></div>
-                    <div class="border-t border-blue-100 pt-3 flex justify-between gap-3"><span class="font-extrabold text-[#002366]">Total estimado</span><strong id="dfmTotalLine" class="text-lg font-black text-[#002366]">R$ 0,00</strong></div>
+                    <div class="flex justify-between gap-3"><span class="text-slate-500">Despesas registradas</span><strong id="dfmExpenseDeduction" class="text-rose-600">− R$ 0,00</strong></div>
+                    <div class="border-t border-blue-100 pt-3 flex justify-between gap-3"><span class="font-extrabold text-[#002366]">Saldo após despesas</span><strong id="dfmTotalLine" class="text-lg font-black text-[#002366]">R$ 0,00</strong></div>
                   </div>
                   <p class="mt-3 rounded-xl bg-[#F0F5FF] p-3 text-[11px] leading-relaxed text-slate-600">Este painel apenas apresenta os valores já calculados pelo Portal do Motorista e os bônus que a administração marcou como pagos. Ele não altera cálculos nem aprova pagamentos.</p>
                 </div>
@@ -12324,6 +12325,7 @@ return {
 
     // Tela financeira independente: somente leitura, sem alterar os cálculos existentes.
     const DFM_EXPENSE_PREFIX = 'zippe_driver_expenses_v1_';
+    let dfmCurrentIncome = 0;
     function dfmExpenseKey() {
       const token = String(ZippeFleetModule.getActiveDriverToken() || '');
       const driver = ZippeFleetModule.getDriverByToken(token);
@@ -12339,7 +12341,11 @@ return {
       const expenses = rows.filter(x => String(x.date || '').slice(0, 7) === month);
       const money = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
       const total = expenses.reduce((a,x)=>a+Number(x.amount||0),0);
+      const netAfterExpenses = dfmCurrentIncome - total;
       const totalEl=document.getElementById('dfmExpenseTotal'); if(totalEl)totalEl.textContent=money(total);
+      const netEl=document.getElementById('dfmNet'); if(netEl)netEl.textContent=money(netAfterExpenses);
+      const totalLine=document.getElementById('dfmTotalLine'); if(totalLine)totalLine.textContent=money(netAfterExpenses);
+      const expenseLine=document.getElementById('dfmExpenseDeduction'); if(expenseLine)expenseLine.textContent='− '+money(total);
       const list=document.getElementById('dfmExpenseList');
       if(list) list.innerHTML=expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="flex items-center justify-between gap-2 rounded-xl border border-blue-100 p-3"><div class="min-w-0"><p class="text-xs font-bold text-[#002366]">'+dfmEscape(x.category)+'</p><p class="truncate text-[10px] text-slate-500">'+dfmEscape(x.date)+' • '+dfmEscape(x.note||'Sem descrição')+'</p></div><div class="flex items-center gap-2"><strong class="text-xs text-rose-600">− '+money(x.amount)+'</strong><button type="button" data-dfm-delete="'+dfmEscape(x.id)+'" class="rounded-lg px-2 py-1 text-xs font-bold text-rose-600" aria-label="Excluir despesa">Excluir</button></div></div>').join(''):'<p class="rounded-xl bg-[#F5F8FC] p-3 text-xs text-slate-500">Nenhuma despesa registrada neste mês.</p>';
       const chart=document.getElementById('dfmCashflowChart');
@@ -12382,6 +12388,7 @@ return {
       });
       const bonusTotal = monthPaid.reduce((sum, item) => sum + Math.max(0, Number(item.amount || 0)), 0);
       const total = rideNet + bonusTotal;
+      dfmCurrentIncome = total;
       const money = (value) => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       const monthLabel = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date());
       const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
