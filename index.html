@@ -1287,6 +1287,37 @@
               </div>
             </div>
           </div>
+          <!-- GERENCIAMENTO ONLINE DOS CONTRATOS DOS MOTORISTAS -->
+          <section id="zippeContractAdminManager" class="space-y-4 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base sm:text-lg font-extrabold text-[#002366]">📄 Gerenciamento de Contratos Zippê</h3>
+                <p class="mt-1 text-xs text-slate-500">Atualize os dois arquivos PDF. A nova versão fica disponível no botão Contrato Zippê dos motoristas.</p>
+              </div>
+              <button type="button" onclick="loadZippeContractsAdmin()" class="rounded-xl border border-blue-200 bg-[#F0F5FF] px-3 py-2 text-xs font-extrabold text-[#0066CC]">↻ Atualizar lista</button>
+            </div>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 sm:p-4">
+                <h4 class="text-sm font-extrabold text-[#002366]">1ª via do contrato</h4>
+                <p id="zippeContractVia1Current" class="my-2 text-xs text-slate-500">Carregue a lista para consultar o arquivo atual.</p>
+                <input id="zippeContractVia1File" type="file" accept=".pdf,application/pdf" class="block w-full text-xs text-slate-600">
+                <button id="zippeContractVia1UploadBtn" type="button" onclick="uploadZippeContract('via1')" class="mt-3 w-full rounded-xl bg-[#0066CC] px-3 py-2.5 text-xs font-extrabold text-white hover:bg-[#0052A3]">Enviar / substituir 1ª via</button>
+                <p id="zippeContractVia1Status" class="mt-2 text-[11px] text-slate-500" aria-live="polite"></p>
+              </div>
+              <div class="rounded-xl border border-blue-100 bg-[#F8FAFF] p-3 sm:p-4">
+                <h4 class="text-sm font-extrabold text-[#002366]">2ª via do contrato</h4>
+                <p id="zippeContractVia2Current" class="my-2 text-xs text-slate-500">Carregue a lista para consultar o arquivo atual.</p>
+                <input id="zippeContractVia2File" type="file" accept=".pdf,application/pdf" class="block w-full text-xs text-slate-600">
+                <button id="zippeContractVia2UploadBtn" type="button" onclick="uploadZippeContract('via2')" class="mt-3 w-full rounded-xl bg-[#0066CC] px-3 py-2.5 text-xs font-extrabold text-white hover:bg-[#0052A3]">Enviar / substituir 2ª via</button>
+                <p id="zippeContractVia2Status" class="mt-2 text-[11px] text-slate-500" aria-live="polite"></p>
+              </div>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-3">
+              <h4 class="text-xs font-extrabold uppercase tracking-wide text-[#002366]">Histórico de versões</h4>
+              <div id="zippeContractAdminHistory" class="mt-2 space-y-2"><p class="text-xs text-slate-400">Nenhuma versão carregada.</p></div>
+            </div>
+            <p class="text-[11px] leading-relaxed text-slate-500">Os arquivos são armazenados online. Cada envio cria uma nova versão; os arquivos anteriores são preservados. Somente a conta administrativa autorizada pode publicar alterações.</p>
+          </section>
         </div> <!-- Fim de #adminBonusSubPanel -->
 
         <!-- SUB-ABA 3: GESTÃO DE FIDELIDADE & BÔNUS DOS PASSAGEIROS -->
@@ -2561,10 +2592,14 @@
             <div><h4 class="mb-2 text-sm font-extrabold text-[#002366]">Histórico dos meus comprovantes</h4><div id="payoutDriverHistory" class="space-y-2"><p class="text-xs text-slate-400">Carregando histórico…</p></div></div>
           </section>
 
-          <!-- TELA INICIAL EM BRANCO: CONTRATO ZIPPE (CONTEUDO SERA ADICIONADO DEPOIS) -->
-          <section id="driverContractBlankPage" class="hidden fixed inset-0 z-[130] overflow-y-auto bg-white" aria-label="Contrato Zippê">
-            <div class="flex items-center justify-start border-b border-slate-100 p-4">
-              <button type="button" onclick="closeDriverContractPage()" class="rounded-xl bg-[#002366] px-4 py-2.5 text-xs font-extrabold text-white">← Voltar</button>
+          <!-- VISUALIZADOR DOS CONTRATOS PUBLICADOS PELA ADMINISTRACAO -->
+          <section id="driverContractBlankPage" class="hidden fixed inset-0 z-[130] overflow-y-auto bg-[#F5F8FC]" aria-label="Contrato Zippê">
+            <div class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-blue-100 bg-white p-4 shadow-sm">
+              <div><h2 class="text-base font-extrabold text-[#002366]">📄 Contrato Zippê</h2><p class="text-[11px] text-slate-500">Documentos oficiais disponibilizados pela administração</p></div>
+              <button type="button" onclick="closeDriverContractPage()" class="shrink-0 rounded-xl bg-[#002366] px-4 py-2.5 text-xs font-extrabold text-white">← Voltar</button>
+            </div>
+            <div id="driverContractDocuments" class="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
+              <p class="rounded-xl border border-blue-100 bg-white p-4 text-sm text-slate-500">Carregando os contratos publicados...</p>
             </div>
           </section>
 
@@ -12434,9 +12469,122 @@ return {
       try{await dfmQueueCloudSave();}
       catch(e){dfmExpenseRows=previous;dfmRenderExpenses();alert('Não foi possível excluir online. Tente novamente.');}
     });
+    const ZIPPE_CONTRACTS_ENDPOINT = 'https://vbnonbvymyfygvfxrabd.supabase.co/functions/v1/zippe-contracts-control';
+    const ZIPPE_CONTRACTS_API_KEY = 'sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw';
+    function zippeContractEscape(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+    async function zippeContractRequest(action, payload = {}, accessToken = '') {
+      const response = await fetch(ZIPPE_CONTRACTS_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': ZIPPE_CONTRACTS_API_KEY,
+          ...(accessToken ? { 'Authorization': 'Bearer ' + accessToken } : {})
+        },
+        body: JSON.stringify({ action, ...payload })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Não foi possível concluir a operação dos contratos.');
+      return result;
+    }
+    function zippeContractDate(value) {
+      if (!value) return 'Data não informada';
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? 'Data não informada' : date.toLocaleString('pt-BR');
+    }
+    window.loadZippeContractsAdmin = async function () {
+      const history = document.getElementById('zippeContractAdminHistory');
+      if (history) history.innerHTML = '<p class="text-xs text-slate-400">Consultando os arquivos online...</p>';
+      try {
+        const result = await zippeContractRequest('get_contracts');
+        const byKey = Object.fromEntries((result.contracts || []).map((item) => [item.key, item]));
+        ['via1', 'via2'].forEach((key) => {
+          const item = byKey[key];
+          const label = key === 'via1' ? 'zippeContractVia1Current' : 'zippeContractVia2Current';
+          const el = document.getElementById(label);
+          if (el) el.innerHTML = item
+            ? 'Publicado: <strong>' + zippeContractEscape(item.name) + '</strong><br>Versão ' + Number(item.version) + ' • ' + zippeContractDate(item.updated_at) + '<br><a class="font-bold text-[#0066CC] underline" href="' + zippeContractEscape(item.url) + '" target="_blank" rel="noopener">Abrir PDF atual</a>'
+            : 'Ainda não há PDF publicado para esta via.';
+        });
+        if (history) {
+          history.innerHTML = (result.history || []).length ? result.history.map((item) =>
+            '<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F5F8FC] px-3 py-2 text-xs"><span class="font-bold text-[#002366]">' +
+            (item.contract_key === 'via1' ? '1ª via' : '2ª via') + ' • v' + Number(item.version) + ' • ' + zippeContractEscape(item.original_name) +
+            '</span><span class="text-slate-500">' + zippeContractDate(item.uploaded_at) + '</span></div>'
+          ).join('') : '<p class="text-xs text-slate-400">Nenhuma versão publicada ainda.</p>';
+        }
+        return result;
+      } catch (error) {
+        if (history) history.innerHTML = '<p class="text-xs text-rose-600">' + zippeContractEscape(error.message) + '</p>';
+        throw error;
+      }
+    };
+    window.uploadZippeContract = async function (key) {
+      const suffix = key === 'via1' ? 'Via1' : 'Via2';
+      const input = document.getElementById('zippeContract' + suffix + 'File');
+      const button = document.getElementById('zippeContract' + suffix + 'UploadBtn');
+      const status = document.getElementById('zippeContract' + suffix + 'Status');
+      const file = input?.files?.[0];
+      if (!file) { if (status) status.textContent = 'Selecione o arquivo PDF antes de enviar.'; return; }
+      if (file.size > 10 * 1024 * 1024) { if (status) status.textContent = 'O PDF deve ter no máximo 10 MB.'; return; }
+      if (!file.name.toLowerCase().endsWith('.pdf') || (file.type && file.type !== 'application/pdf')) {
+        if (status) status.textContent = 'Formato inválido. Selecione um arquivo PDF.';
+        return;
+      }
+      if (button) { button.disabled = true; button.textContent = 'Enviando...'; }
+      if (status) status.textContent = 'Validando acesso e preparando o envio seguro...';
+      try {
+        const session = await window.ZippeCloudSync.getControlSession();
+        if (!session?.access_token) throw new Error('Entre na conta administrativa autorizada para publicar os contratos.');
+        const prepare = await zippeContractRequest('create_upload', {
+          contractKey: key, fileName: file.name, mimeType: 'application/pdf', fileSize: file.size
+        }, session.access_token);
+        if (status) status.textContent = 'Enviando PDF para o armazenamento online...';
+        const uploadUrl = /^https?:\/\//i.test(prepare.signedUrl)
+          ? prepare.signedUrl
+          : 'https://vbnonbvymyfygvfxrabd.supabase.co' + prepare.signedUrl;
+        const uploadResponse = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/pdf' },
+          body: file
+        });
+        if (!uploadResponse.ok) throw new Error('O armazenamento não confirmou o envio do PDF (HTTP ' + uploadResponse.status + ').');
+        if (status) status.textContent = 'Arquivo enviado. Confirmando a publicação...';
+        const published = await zippeContractRequest('finalize_upload', {
+          contractKey: key, path: prepare.path, fileName: prepare.fileName, version: prepare.version
+        }, session.access_token);
+        if (input) input.value = '';
+        if (status) status.textContent = published.message || 'Contrato atualizado com sucesso.';
+        await window.loadZippeContractsAdmin();
+        if (typeof showToast === 'function') showToast((key === 'via1' ? '1ª' : '2ª') + ' via do contrato atualizada.');
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Não foi possível atualizar o contrato.';
+      } finally {
+        if (button) { button.disabled = false; button.textContent = key === 'via1' ? 'Enviar / substituir 1ª via' : 'Enviar / substituir 2ª via'; }
+      }
+    };
+    async function loadDriverContracts() {
+      const container = document.getElementById('driverContractDocuments');
+      if (!container) return;
+      container.innerHTML = '<p class="rounded-xl border border-blue-100 bg-white p-4 text-sm text-slate-500">Carregando os contratos publicados...</p>';
+      try {
+        const result = await zippeContractRequest('get_contracts');
+        const byKey = Object.fromEntries((result.contracts || []).map((item) => [item.key, item]));
+        container.innerHTML = ['via1', 'via2'].map((key) => {
+          const item = byKey[key];
+          const label = key === 'via1' ? '1ª via do contrato' : '2ª via do contrato';
+          if (!item) return '<section class="rounded-2xl border border-blue-100 bg-white p-4"><h3 class="font-extrabold text-[#002366]">' + label + '</h3><p class="mt-2 text-xs text-slate-500">A administração ainda não publicou este arquivo.</p></section>';
+          const url = zippeContractEscape(item.url);
+          return '<section class="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-50 p-4"><div><h3 class="font-extrabold text-[#002366]">' + label + '</h3><p class="mt-1 text-[11px] text-slate-500">Versão ' + Number(item.version) + ' • Atualizado em ' + zippeContractDate(item.updated_at) + '</p></div><a href="' + url + '" target="_blank" rel="noopener" class="rounded-xl bg-[#0066CC] px-3 py-2 text-xs font-extrabold text-white">Abrir / baixar PDF</a></div><iframe title="' + label + '" src="' + url + '#toolbar=1&navpanes=0" class="h-[65vh] min-h-[420px] w-full bg-slate-100" loading="lazy"></iframe></section>';
+        }).join('');
+      } catch (error) {
+        container.innerHTML = '<p class="rounded-xl border border-rose-200 bg-white p-4 text-sm text-rose-600">' + zippeContractEscape(error.message) + '</p><button type="button" onclick="loadDriverContracts()" class="rounded-xl bg-[#0066CC] px-4 py-2 text-xs font-bold text-white">Tentar novamente</button>';
+      }
+    }
     window.openDriverContractPage = function () {
       const page = document.getElementById('driverContractBlankPage');
-      if (page) page.classList.remove('hidden');
+      if (page) { page.classList.remove('hidden'); loadDriverContracts(); }
     };
     window.closeDriverContractPage = function () {
       const page = document.getElementById('driverContractBlankPage');
