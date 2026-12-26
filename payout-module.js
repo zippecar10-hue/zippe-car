@@ -196,7 +196,7 @@ async function pdfDownload(token,period){
    if(!base&&new Date().getFullYear()===year&&new Date().getMonth()+1===month&&new Date().getDate()>15)throw new Error('A base da primeira quinzena não foi registrada no fechamento do dia 15. Não vou gerar um PDF com o faturamento do mês inteiro como se fosse da primeira quinzena.');
    grossPeriod=base?Number(base.gross)||0:Number(e.curr)||0;
    repassePeriod=base?Number(base.repasse)||0:Number(e.repasse)||0;
-   rate=base?Number(base.rate)||0:rate;
+   rate=Number(e.rate)||0;
    periodLabel='1ª quinzena — dias 01 a 15';
   }else{
    if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
