@@ -5455,6 +5455,7 @@
         savePayoutSettings: async (settings) => { fleetState.payoutSettings = { ...fleetState.payoutSettings, ...settings }; await ZippeCloudSync.saveNow('fleet', fleetState); return true; },
         refreshPayoutState: async () => { const data = await ZippeCloudSync.loadFleetState(); hydrateRemoteState(data); return data; },
         getDrivers,
+        getTotalCurrentCommission: () => round2(fleetState.drivers.reduce((sum, driver) => sum + Math.max(0, Number(evaluateDriverCommission(driver).repasse || 0)), 0)),
         getImportHistory,
         deleteCsvImportHistoryEntry,
         deleteAllCsvImportHistory,
@@ -6290,9 +6291,9 @@
         const check = ZippeAnnualAnalyticsModule.checkBonusBudgetCapacity(0, period);
         const gross = Math.max(0, Number(check.revenue || 0));
         const rates = ZippeAnnualAnalyticsModule.getBonusBudgetRates();
-        const company = round2(gross * rates.companyRate / 100);
-        const floor = round2(gross * rates.retainedRate / 100);
+        const company = ZippeAnnualAnalyticsModule.getCompanyRevenueForPeriod(period, gross);
         const limit = round2(gross * rates.bonusRate / 100);
+        const floor = round2(Math.max(0, company - limit));
         const used = round2(Number(check.used || 0));
         const remaining = round2(limit - used);
         const pct = limit > 0 ? Math.round((used / limit) * 100) : 0;
@@ -6316,7 +6317,7 @@
         }
         setTextSafe('bonusProtectionExplanation', gross <= 0
           ? `Não há faturamento registrado para ${period}. O sistema bloqueia novos compromissos até que o faturamento do mês seja lançado.`
-          : `De cada R$ 100,00 brutos, R$ 13,00 são receita da Zippê: R$ 10,00 ficam protegidos e até R$ 3,00 podem financiar incentivos. Já comprometido: ${formatBRL(used)} de ${formatBRL(limit)}. ${remaining >= 0 ? `Ainda disponível: ${formatBRL(remaining)}.` : `O orçamento excedeu ${formatBRL(Math.abs(remaining))}; novas premiações serão bloqueadas.`}`);
+          : `Receita real da Zippê no mês: ${formatBRL(company)}. A reserva de bonificações segue o percentual configurado sobre o faturamento bruto, limitada ao valor disponível da parcela da empresa. Já comprometido: ${formatBRL(used)} de ${formatBRL(limit)}. ${remaining >= 0 ? `Ainda disponível: ${formatBRL(remaining)}.` : `O orçamento excedeu ${formatBRL(Math.abs(remaining))}; novas premiações serão bloqueadas.`}`);
       }
 
       function escapeBonusHtml(value) {
@@ -8029,7 +8030,7 @@
         const gross = Math.max(0, Number(row?.revenue || 0));
         const record = getPartnerFinanceRecord();
         const companyPct = 13;
-        const companyRevenue = round2(gross * companyPct / 100);
+        const companyRevenue = getCompanyRevenueForPeriod(period, gross);
         const tax = round2(companyRevenue * Math.max(0, Number(record.taxPct || 0)) / 100);
         const costs = round2(record.costs.reduce((sum, item) => sum + Math.max(0, Number(item.value || 0)), 0));
         const reserve = round2(companyRevenue * Math.max(0, Number(record.reservePct || 0)) / 100);
@@ -8669,6 +8670,15 @@
         return { companyRate, bonusRate, retainedRate: round2(companyRate - bonusRate) };
       }
 
+      function getCompanyRevenueForPeriod(period, grossRevenue) {
+        const now = new Date();
+        const currentPeriod = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        if (String(period) === currentPeriod && typeof ZippeFleetModule?.getTotalCurrentCommission === 'function') {
+          return round2(Math.max(0, Number(ZippeFleetModule.getTotalCurrentCommission()) || 0));
+        }
+        return round2(Math.max(0, Number(grossRevenue) || 0) * 0.13);
+      }
+
       function openBonusBudgetSettings() {
         const rates = getBonusBudgetRates();
         const bonusInput = getElementSafe('bonusBudgetRateInput');
@@ -8766,9 +8776,9 @@
         }
 
         const rates = getBonusBudgetRates();
-        const companyRevenue = round2(revenue * rates.companyRate / 100);
+        const companyRevenue = getCompanyRevenueForPeriod(yearMonth, revenue);
         const limit = round2(revenue * rates.bonusRate / 100);
-        const companyRetained = round2(revenue * rates.retainedRate / 100);
+        const companyRetained = round2(Math.max(0, companyRevenue - limit));
         const drivers = typeof ZippeDriverBonusModule?.getMonthlyBudgetUsage === 'function' ? ZippeDriverBonusModule.getMonthlyBudgetUsage(yearMonth) : 0;
         const passengers = typeof ZippePassengerLoyaltyModule?.getMonthlyBudgetUsage === 'function' ? ZippePassengerLoyaltyModule.getMonthlyBudgetUsage(yearMonth) : 0;
         const used = round2(drivers + passengers);
@@ -8778,7 +8788,8 @@
         setTextSafe('bonusBudgetRevenue', formatBRL(revenue));
         setTextSafe('bonusBudgetCompanyRevenue', formatBRL(companyRevenue));
         setTextSafe('bonusBudgetCompanyRetained', formatBRL(companyRetained));
-        setTextSafe('bonusBudgetCompanyRateLabel', 'Parcela total da Zippê (' + rates.companyRate + '%)');
+        const currentPeriodLabel = String(new Date().getFullYear()) + '-' + String(new Date().getMonth() + 1).padStart(2, '0');
+        setTextSafe('bonusBudgetCompanyRateLabel', yearMonth === currentPeriodLabel ? 'Parcela total da Zippê (repasse real)' : 'Parcela total da Zippê (13% estimados)');
         setTextSafe('bonusBudgetRateLabel', 'Orçamento de bônus (' + rates.bonusRate + '% do faturamento bruto)');
         setTextSafe('bonusBudgetCompanyRetainedRateLabel', 'Fica para a empresa (' + rates.retainedRate + '%)');
         setTextSafe('bonusBudgetLimit', formatBRL(limit));
@@ -8813,6 +8824,7 @@
 
 return {
         hydrateRemoteState,
+        getCompanyRevenueForPeriod,
         renderBonusBudgetManager,
         checkBonusBudgetCapacity,
         getBonusBudgetRates,
