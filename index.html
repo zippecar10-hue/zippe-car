@@ -12333,9 +12333,10 @@ return {
       set('dfmTotalLine', money(total));
       const history = document.getElementById('dfmBonusHistory');
       if (history) {
+        const escapeText = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         history.innerHTML = monthPaid.length ? monthPaid.map((item) => {
           const date = item.updatedAt || item.requestedAt ? new Date(item.updatedAt || item.requestedAt).toLocaleDateString('pt-BR') : 'Data não informada';
-          return '<div class="rounded-xl border border-blue-100 bg-[#F0F5FF] p-3"><div class="flex items-center justify-between gap-2"><strong class="text-xs text-[#002366]">' + escapeBonusHtml(item.campaignTitle || 'Bônus da Zippê Car') + '</strong><span class="text-xs font-black text-[#1685D5]">+ ' + money(item.amount) + '</span></div><p class="mt-1 text-[10px] text-slate-500">Pago pela empresa • ' + date + '</p></div>';
+          return '<div class="rounded-xl border border-blue-100 bg-[#F0F5FF] p-3"><div class="flex items-center justify-between gap-2"><strong class="text-xs text-[#002366]">' + escapeText(item.campaignTitle || 'Bônus da Zippê Car') + '</strong><span class="text-xs font-black text-[#1685D5]">+ ' + money(item.amount) + '</span></div><p class="mt-1 text-[10px] text-slate-500">Pago pela empresa • ' + escapeText(date) + '</p></div>';
         }).join('') : '<p class="rounded-xl bg-[#F0F5FF] p-3 text-xs text-slate-500">Nenhum bônus marcado como pago neste mês.</p>';
       }
       modal.classList.remove('hidden');
