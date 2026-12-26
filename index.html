@@ -11943,6 +11943,18 @@ return {
         if (vouchersList) {
           const vouchers = Array.isArray(pax.vouchers) ? pax.vouchers : [];
           const visibleVouchers = vouchers.filter((voucher) => isPassengerRedemptionVisible(voucher));
+          if (window.zippePassengerVoucherExpiryTimer) window.clearTimeout(window.zippePassengerVoucherExpiryTimer);
+          const nextVoucherExpiry = visibleVouchers.reduce((nearest, voucher) => {
+            const resolvedAt = getPassengerRedemptionResolvedAtMs(voucher);
+            const expiry = resolvedAt ? resolvedAt + 24 * 60 * 60 * 1000 : 0;
+            return expiry > Date.now() && (!nearest || expiry < nearest) ? expiry : nearest;
+          }, 0);
+          if (nextVoucherExpiry) {
+            window.zippePassengerVoucherExpiryTimer = window.setTimeout(() => {
+              window.zippePassengerVoucherExpiryTimer = null;
+              renderPassengerPublicView();
+            }, Math.max(0, nextVoucherExpiry - Date.now() + 50));
+          }
           setTextSafe('paxVouchersApprovedCount', getPassengerApprovedRedemptionCount(pax) + ' prêmio(s) resgatado(s)');
           if (visibleVouchers.length === 0) {
             vouchersList.innerHTML = '<p class="text-slate-500 italic">Nenhuma solicitação recente. Seus prêmios liberados continuam contabilizados acima.</p>';
