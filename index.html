@@ -12608,7 +12608,7 @@ return {
             const label = (item.contract_key === 'via1' ? '1ª via' : '2ª via') + ' • v' + Number(item.version) + ' • ' + zippeContractEscape(item.original_name);
             const deleteButton = isCurrent
               ? '<span class="rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">PUBLICADO • PROTEGIDO</span>'
-              : '<button type="button" onclick="deleteZippeContractVersion(' + JSON.stringify(item.storage_path) + ')" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100">Excluir</button>';
+              : '<button type="button" onclick="deleteZippeContractVersion(\'' + encodeURIComponent(item.storage_path) + '\')" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100">Excluir</button>';
             return '<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F5F8FC] px-3 py-2 text-xs"><div class="min-w-0"><span class="font-bold text-[#002366]">' + label + '</span><div class="mt-1 text-slate-500">' + zippeContractDate(item.uploaded_at) + '</div></div>' + deleteButton + '</div>';
           }).join('') : '<p class="text-xs text-slate-400">Nenhuma versão publicada ainda.</p>';
         }
@@ -12619,7 +12619,10 @@ return {
         throw error;
       }
     };
-    window.deleteZippeContractVersion = async function (storagePath) {
+    window.deleteZippeContractVersion = async function (encodedStoragePath) {
+      let storagePath = '';
+      try { storagePath = decodeURIComponent(String(encodedStoragePath || '')); }
+      catch (_) { return; }
       if (!storagePath) return;
       openConfirmDialog(
         'Excluir versão antiga do contrato?',
