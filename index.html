@@ -2014,8 +2014,8 @@
           <div id="bonusBudgetSettingsModal" class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4">
             <form onsubmit="ZippeAnnualAnalyticsModule.saveBonusBudgetSettings(event)" class="w-full max-w-md rounded-2xl border border-emerald-200 bg-white p-5 shadow-2xl space-y-4">
               <div class="flex items-start justify-between gap-3"><div><h3 class="text-lg font-black text-[#002366]">Configurar taxas do orçamento</h3><p class="mt-1 text-xs text-slate-500">Ajuste a divisão da parcela da Zippê sem criar outra aba.</p></div><button type="button" onclick="ZippeAnnualAnalyticsModule.closeBonusBudgetSettings()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Fechar">✕</button></div>
-              <div><label for="bonusBudgetCompanyRateInput" class="mb-1 block text-xs font-bold text-slate-700">Parcela total da Zippê (% do faturamento bruto)</label><input id="bonusBudgetCompanyRateInput" type="number" min="1" max="100" step="0.01" required class="w-full rounded-xl border border-blue-200 px-3 py-2.5 text-sm font-bold text-[#002366]" /></div>
-              <div><label for="bonusBudgetRateInput" class="mb-1 block text-xs font-bold text-slate-700">Orçamento de bônus (% do faturamento bruto)</label><input id="bonusBudgetRateInput" type="number" min="0" max="100" step="0.01" required class="w-full rounded-xl border border-emerald-200 px-3 py-2.5 text-sm font-bold text-emerald-800" /></div>
+              <div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs font-bold text-blue-900">Parcela total da Zippê mantida em 13% do faturamento bruto.</div>
+              <div><label for="bonusBudgetRateInput" class="mb-1 block text-xs font-bold text-slate-700">Orçamento de bônus (% do faturamento bruto)</label><input id="bonusBudgetRateInput" type="number" min="0" max="13" step="0.01" required class="w-full rounded-xl border border-emerald-200 px-3 py-2.5 text-sm font-bold text-emerald-800" /></div>
               <div class="rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-900"><div class="flex justify-between gap-2"><span>Fica para a empresa</span><strong id="bonusBudgetCompanyRetainedPreview">10,00%</strong></div><p class="mt-1 text-[11px] text-green-800">Calculado automaticamente: parcela total da Zippê menos orçamento de bônus. Motoristas e passageiros usam o mesmo orçamento compartilhado.</p></div>
               <p id="bonusBudgetSettingsFeedback" class="text-xs text-rose-700" aria-live="polite"></p>
               <div class="flex justify-end gap-2"><button type="button" onclick="ZippeAnnualAnalyticsModule.closeBonusBudgetSettings()" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">Cancelar</button><button type="submit" class="rounded-xl bg-[#0066CC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#002366]">Salvar taxas</button></div>
@@ -8664,30 +8664,26 @@
 
       function getBonusBudgetRates() {
         const finance = annualState.companyFinance && typeof annualState.companyFinance === 'object' ? annualState.companyFinance : {};
-        const companyRate = Math.min(100, Math.max(1, Number(finance.bonusCompanyRatePct ?? 13)));
+        const companyRate = 13;
         const bonusRate = Math.min(companyRate, Math.max(0, Number(finance.bonusBudgetRatePct ?? 3)));
         return { companyRate, bonusRate, retainedRate: round2(companyRate - bonusRate) };
       }
 
       function openBonusBudgetSettings() {
         const rates = getBonusBudgetRates();
-        const companyInput = getElementSafe('bonusBudgetCompanyRateInput');
         const bonusInput = getElementSafe('bonusBudgetRateInput');
         const preview = getElementSafe('bonusBudgetCompanyRetainedPreview');
         const feedback = getElementSafe('bonusBudgetSettingsFeedback');
-        if (companyInput) companyInput.value = rates.companyRate.toFixed(2);
         if (bonusInput) bonusInput.value = rates.bonusRate.toFixed(2);
         if (preview) preview.textContent = rates.retainedRate.toFixed(2).replace('.', ',') + '%';
         if (feedback) feedback.textContent = '';
         const modal = getElementSafe('bonusBudgetSettingsModal');
         if (modal) modal.classList.remove('hidden');
-        if (companyInput && bonusInput && modal && !modal.dataset.previewBound) {
-          const updatePreview = () => {
-            const total = Number(companyInput.value), budget = Number(bonusInput.value);
-            if (preview) preview.textContent = Number.isFinite(total) && Number.isFinite(budget) ? (total - budget).toFixed(2).replace('.', ',') + '%' : '—';
-          };
-          companyInput.addEventListener('input', updatePreview);
-          bonusInput.addEventListener('input', updatePreview);
+        if (bonusInput && modal && !modal.dataset.previewBound) {
+          bonusInput.addEventListener('input', () => {
+            const budget = Number(bonusInput.value);
+            if (preview) preview.textContent = Number.isFinite(budget) ? (13 - budget).toFixed(2).replace('.', ',') + '%' : '—';
+          });
           modal.dataset.previewBound = '1';
         }
       }
@@ -8699,15 +8695,13 @@
 
       function saveBonusBudgetSettings(event) {
         if (event) event.preventDefault();
-        const companyRate = Number(getElementSafe('bonusBudgetCompanyRateInput')?.value);
         const bonusRate = Number(getElementSafe('bonusBudgetRateInput')?.value);
         const feedback = getElementSafe('bonusBudgetSettingsFeedback');
-        if (!Number.isFinite(companyRate) || companyRate < 1 || companyRate > 100 || !Number.isFinite(bonusRate) || bonusRate < 0 || bonusRate > companyRate) {
-          if (feedback) feedback.textContent = 'O orçamento de bônus não pode ser maior que a parcela total da Zippê. Confira os valores.';
+        if (!Number.isFinite(bonusRate) || bonusRate < 0 || bonusRate > 13) {
+          if (feedback) feedback.textContent = 'O orçamento de bônus deve ficar entre 0% e 13% da parcela total da Zippê.';
           return;
         }
         annualState.companyFinance = annualState.companyFinance && typeof annualState.companyFinance === 'object' ? annualState.companyFinance : {};
-        annualState.companyFinance.bonusCompanyRatePct = round2(companyRate);
         annualState.companyFinance.bonusBudgetRatePct = round2(bonusRate);
         saveAnnualState();
         closeBonusBudgetSettings();
