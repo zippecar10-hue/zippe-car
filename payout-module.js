@@ -29,7 +29,9 @@ function manualPeriodEligible(period,now=new Date()){
 function cycleInfo(monthDate,n,cfg){
  const lastDay=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,0).getDate();
  const start=n===1?1:16,end=n===1?15:lastDay;
- return {period:monthKey(monthDate)+'-P'+n,label:n+'º repasse • '+String(start).padStart(2,'0')+' a '+String(end).padStart(2,'0')+' • '+monthLabel(monthDate),at:releaseAt(monthDate,n===1?cfg.releaseDay1:cfg.releaseDay2,n===1?cfg.releaseTime1:cfg.releaseTime2),number:n};
+ const scheduledDay=n===1?cfg.releaseDay1:lastDay;
+ const scheduledTime=n===1?cfg.releaseTime1:'23:59';
+ return {period:monthKey(monthDate)+'-P'+n,label:n+'º repasse • '+String(start).padStart(2,'0')+' a '+String(end).padStart(2,'0')+' • '+monthLabel(monthDate),at:releaseAt(monthDate,scheduledDay,scheduledTime),number:n};
 }
 function statusFor(receipt,at,cfg,manualReleased=false){
  const now=new Date(),elapsed=Math.max(0,Math.floor((now-at)/DAY)),deadline=Math.max(1,Number(cfg.deadlineDays)||3);
@@ -262,7 +264,7 @@ async function captureFirstHalfBaseAtRollover(){
 window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
  captureFirstHalfBaseAtRollover();
- const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutReleaseDay2:cfg.releaseDay2,payoutReleaseTime2:cfg.releaseTime2,payoutDeadlineDays:cfg.deadlineDays};
+ const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutDeadlineDays:cfg.deadlineDays};
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
  const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
  if(calendarInput&&!calendarInput.value)calendarInput.value=monthKey(month);
@@ -282,10 +284,10 @@ window.renderPayoutAdminArea=function(){
 };
 window.savePayoutSettingsFromAdmin=async function(){
  try{
-  const d1=Number($('payoutReleaseDay1').value),d2=Number($('payoutReleaseDay2').value),days=Number($('payoutDeadlineDays').value),t1=$('payoutReleaseTime1').value,t2=$('payoutReleaseTime2').value;
-  if(!Number.isInteger(d1)||d1<1||d1>31||!Number.isInteger(d2)||d2<1||d2>31||d2<=d1)throw new Error('O segundo repasse deve ter dia maior que o primeiro.');
-  if(!t1||!t2||!Number.isInteger(days)||days<1||days>15)throw new Error('Confira os horários e configure o prazo entre 1 e 15 dias.');
-  await window.ZippeFleetModule.savePayoutSettings({releaseDay1:d1,releaseTime1:t1,releaseDay2:d2,releaseTime2:t2,deadlineDays:days});
+  const d1=Number($('payoutReleaseDay1').value),days=Number($('payoutDeadlineDays').value),t1=$('payoutReleaseTime1').value;
+  if(!Number.isInteger(d1)||d1<1||d1>31)throw new Error('Confira o dia do primeiro repasse.');
+  if(!t1||!Number.isInteger(days)||days<1||days>15)throw new Error('Confira o horário do primeiro repasse e configure o prazo entre 1 e 15 dias.');
+  await window.ZippeFleetModule.savePayoutSettings({releaseDay1:d1,releaseTime1:t1,deadlineDays:days});
   window.renderPayoutAdminArea();alert('Programação de repasses salva e confirmada na nuvem.');
  }catch(e){alert(e.message||'Não foi possível salvar a programação.')}
 };
