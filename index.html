@@ -3013,7 +3013,7 @@
                 </p>
 
                 <style>
-                  /* Degradê e ondulação líquida exclusivos da barra de pontos */
+                  /* Degradê original mantido; apenas um feixe de luz contínuo */
                   #paxPointsProgressBarFill {
                     position: relative;
                     isolation: isolate;
@@ -3022,40 +3022,25 @@
                     background-size: 100% 100%;
                     box-shadow: inset 0 1px 3px rgba(255,255,255,.38), 0 0 15px rgba(0,116,230,.65), 0 0 22px rgba(0,190,112,.48);
                   }
-                  #paxPointsProgressBarFill::before {
-                    content: "";
-                    position: absolute;
-                    inset: -45% -30%;
-                    pointer-events: none;
-                    background:
-                      repeating-radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.38) 0 2px, rgba(255,255,255,.08) 3px 5px, transparent 7px 17px);
-                    background-size: 38px 18px;
-                    opacity: .72;
-                    filter: blur(.35px);
-                    animation: paxPointsLiquidWaves 2.7s linear infinite;
-                  }
                   #paxPointsProgressBarFill::after {
                     content: "";
                     position: absolute;
-                    inset: -55% -45%;
+                    top: -50%;
+                    left: -55%;
+                    width: 55%;
+                    height: 200%;
                     pointer-events: none;
-                    background:
-                      linear-gradient(108deg, transparent 32%, rgba(255,255,255,.05) 40%, rgba(255,255,255,.62) 49%, rgba(255,255,255,.10) 56%, transparent 65%);
-                    background-size: 190% 100%;
-                    animation: paxPointsWaterGlint 3.4s ease-in-out infinite;
+                    background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.12) 30%, rgba(255,255,255,.78) 50%, rgba(255,255,255,.16) 70%, transparent 100%);
+                    transform: translate3d(0,0,0) skewX(-16deg);
+                    will-change: transform;
+                    animation: paxPointsLightSweep 2.6s linear infinite;
                   }
-                  @keyframes paxPointsLiquidWaves {
-                    0% { transform: translate3d(-12%, 2%, 0) skewX(-12deg); background-position: 0 0; }
-                    50% { transform: translate3d(0, -3%, 0) skewX(8deg); }
-                    100% { transform: translate3d(12%, 2%, 0) skewX(-12deg); background-position: 38px 0; }
-                  }
-                  @keyframes paxPointsWaterGlint {
-                    0% { transform: translateX(-28%) skewX(-10deg); opacity: .35; }
-                    50% { transform: translateX(0) skewX(5deg); opacity: .9; }
-                    100% { transform: translateX(28%) skewX(-8deg); opacity: .4; }
+                  @keyframes paxPointsLightSweep {
+                    from { transform: translate3d(0,0,0) skewX(-16deg); }
+                    to { transform: translate3d(280%,0,0) skewX(-16deg); }
                   }
                   @media (prefers-reduced-motion: reduce) {
-                    #paxPointsProgressBarFill::before, #paxPointsProgressBarFill::after { animation: none; }
+                    #paxPointsProgressBarFill::after { animation: none; }
                   }
                 </style>
                 <!-- Barra Progressiva de Pontos Acumulados -->
