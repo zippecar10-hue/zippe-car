@@ -3012,13 +3012,48 @@
                   A validade dos seus pontos aparece aqui.
                 </p>
 
+                <style>
+                  /* Efeito líquido exclusivo da barra de pontos do passageiro */
+                  #paxPointsProgressBarFill {
+                    position: relative;
+                    isolation: isolate;
+                    overflow: hidden;
+                    background-image: linear-gradient(105deg, #0057D9 0%, #087FEA 24%, #42C5F2 48%, #20C987 76%, #00E58A 100%);
+                    background-size: 200% 100%;
+                    animation: paxPointsLiquidFlow 6s ease-in-out infinite alternate;
+                  }
+                  #paxPointsProgressBarFill::after {
+                    content: "";
+                    position: absolute;
+                    inset: -45% -35%;
+                    pointer-events: none;
+                    background:
+                      radial-gradient(ellipse at 18% 50%, rgba(255,255,255,.62) 0%, rgba(255,255,255,0) 34%),
+                      radial-gradient(ellipse at 58% 45%, rgba(255,255,255,.32) 0%, rgba(255,255,255,0) 38%),
+                      linear-gradient(110deg, transparent 25%, rgba(255,255,255,.28) 42%, transparent 58%);
+                    background-size: 180% 100%, 160% 100%, 220% 100%;
+                    animation: paxPointsWaterWave 3.8s ease-in-out infinite;
+                  }
+                  @keyframes paxPointsLiquidFlow {
+                    0% { background-position: 0% 50%; }
+                    100% { background-position: 100% 50%; }
+                  }
+                  @keyframes paxPointsWaterWave {
+                    0% { transform: translateX(-12%) skewX(-8deg); background-position: 0% 50%, 100% 50%, 0% 50%; opacity: .55; }
+                    50% { transform: translateX(5%) skewX(5deg); opacity: .95; }
+                    100% { transform: translateX(18%) skewX(-5deg); background-position: 100% 50%, 0% 50%, 100% 50%; opacity: .65; }
+                  }
+                  @media (prefers-reduced-motion: reduce) {
+                    #paxPointsProgressBarFill, #paxPointsProgressBarFill::after { animation: none; }
+                  }
+                </style>
                 <!-- Barra Progressiva de Pontos Acumulados -->
                 <div class="space-y-2 pt-1">
                   <div class="flex items-center gap-3">
                     <div class="flex-1 h-4 bg-slate-100 rounded-full overflow-hidden border border-slate-200 p-0.5">
                       <div
                         id="paxPointsProgressBarFill"
-                        class="h-full rounded-full bg-gradient-to-r from-[#0066CC] via-emerald-500 to-emerald-400 transition-all duration-500 brightness-110 shadow-[inset_0_0_8px_rgba(255,255,255,0.55),0_0_16px_rgba(0,102,204,0.9),0_0_30px_rgba(16,185,129,0.75)]"
+                        class="h-full rounded-full bg-gradient-to-r from-[#0066CC] via-emerald-500 to-emerald-400 transition-all duration-500 brightness-110 shadow-[inset_0_0_8px_rgba(255,255,255,0.55),0_0_16px_rgba(0,102,204,0.9),0_0_30px_rgba(16,185,129,0.75)] relative overflow-hidden"
                         style="width: 0%"
                       ></div>
                     </div>
