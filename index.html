@@ -1655,23 +1655,22 @@
               </div>
 
               <div class="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 space-y-2">
-                <div>
-                  <label for="paxPointValidityDaysInput" class="block text-xs font-extrabold text-amber-900 mb-1">
-                    Validade dos pontos da campanha
-                  </label>
-                  <select id="paxPointValidityDaysInput" onchange="updatePassengerProgramRules()"
-                    class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm font-bold text-amber-900">
-                    <option value="30">30 dias — campanha rápida / promocional</option>
-                    <option value="60">60 dias — campanha mensal (recomendado)</option>
-                    <option value="90">90 dias — campanha de fidelização prolongada</option>
-                  </select>
+                <div><label class="block text-xs font-extrabold text-amber-900 mb-1">Validade dos pontos da campanha</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div><label for="paxPointValidityStartMonth" class="block text-[10px] font-bold text-amber-800 mb-1">Mês inicial</label>
+                      <select id="paxPointValidityStartMonth" onchange="updatePassengerProgramRules()" class="w-full rounded-xl border border-amber-300 bg-white px-2 py-2 text-xs font-bold text-amber-900">
+                        <option value="">Selecionar</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+                      </select>
+                    </div>
+                    <div><label for="paxPointValidityEndMonth" class="block text-[10px] font-bold text-amber-800 mb-1">Mês final</label>
+                      <select id="paxPointValidityEndMonth" onchange="updatePassengerProgramRules()" class="w-full rounded-xl border border-amber-300 bg-white px-2 py-2 text-xs font-bold text-amber-900">
+                        <option value="">Selecionar</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-                <p id="paxPointValiditySuggestion" class="text-[11px] leading-snug text-amber-800">
-                  Sugestão: 60 dias para campanhas mensais. Cada crédito terá sua própria data de vencimento.
-                </p>
-                <p class="text-[10px] text-amber-700">
-                  Os pontos vencidos são retirados automaticamente do saldo. O prazo escolhido vale para os próximos créditos; pontos já creditados mantêm a validade registrada.
-                </p>
+                <p id="paxPointValiditySuggestion" class="text-[11px] leading-snug text-amber-800">Escolha o mês inicial e o mês final. Os pontos recebidos dentro do período ficam acumulados e vencem juntos no último dia do mês final.</p>
+                <p class="text-[10px] text-amber-700">O período pode atravessar a virada do ano. Pontos já creditados mantêm a validade registrada; a configuração vale para os próximos créditos.</p>
               </div>
 
               <div>
@@ -9253,6 +9252,8 @@ return {
           officialAppUrl: 'https://wa.me/5518991598358?text=Ol%C3%A1!%20Quero%20o%20link%20para%20baixar%20o%20app%20da%20Zipp%C3%AA%20Car',
           welcomePoints: 15,
           pointValidityDays: 30,
+          pointValidityStartMonth: null,
+          pointValidityEndMonth: null,
           calcMode: 'tiers',
           repasseMarginPct: 13,
           minNetProfitPct: 10,
@@ -9333,6 +9334,21 @@ return {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
+      function getPassengerCampaignExpiryISO(creditedDateISO, stateObj = passengerState) {
+        const date = String(creditedDateISO || getTodayIsoLocal());
+        const match = date.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+        if (!match) return addDaysIso(date, getPassengerPointValidityDays(stateObj));
+        const year = Number(match[1]), month = Number(match[2]);
+        const startMonth = Number(stateObj?.pointValidityStartMonth || 0);
+        const endMonth = Number(stateObj?.pointValidityEndMonth || 0);
+        if (startMonth < 1 || startMonth > 12 || endMonth < 1 || endMonth > 12) return addDaysIso(date, getPassengerPointValidityDays(stateObj));
+        const insidePeriod = startMonth <= endMonth ? month >= startMonth && month <= endMonth : month >= startMonth || month <= endMonth;
+        if (!insidePeriod) return addDaysIso(date, getPassengerPointValidityDays(stateObj));
+        const expiryYear = startMonth > endMonth && month >= startMonth ? year + 1 : year;
+        const lastDay = new Date(expiryYear, endMonth, 0).getDate();
+        return `${expiryYear}-${String(endMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      }
+
       function ensurePassengerPointLots(pax) {
         if (!pax) return [];
         if (!Array.isArray(pax.pointLots)) {
@@ -9341,7 +9357,7 @@ return {
             id: `legacy-${pax.id || Date.now()}`,
             points: legacyPoints,
             creditedAtISO: getTodayIsoLocal(),
-            expiresAtISO: addDaysIso(getTodayIsoLocal(), getPassengerPointValidityDays()),
+            expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()),
             source: 'Saldo anterior (migração)'
           }] : [];
         }
@@ -9352,7 +9368,7 @@ return {
             id: `legacy-adjust-${Date.now()}-${Math.floor(Math.random()*1000)}`,
             points: balance - lotsTotal,
             creditedAtISO: getTodayIsoLocal(),
-            expiresAtISO: addDaysIso(getTodayIsoLocal(), getPassengerPointValidityDays()),
+            expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()),
             source: 'Ajuste de saldo anterior'
           });
         } else if (lotsTotal > balance) {
@@ -9377,7 +9393,7 @@ return {
           id: `pts-${Date.now()}-${Math.floor(Math.random()*10000)}`,
           points: amount,
           creditedAtISO: creditedDateISO || getTodayIsoLocal(),
-          expiresAtISO: addDaysIso(creditedDateISO || getTodayIsoLocal(), validity),
+          expiresAtISO: getPassengerCampaignExpiryISO(creditedDateISO || getTodayIsoLocal()),
           validityDays: validity,
           source: String(source || 'Crédito de pontos')
         };
@@ -10202,7 +10218,7 @@ return {
             token,
             welcomeBonusGranted: true,
             points: welcomePts,
-            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: addDaysIso(getTodayIsoLocal(), getPassengerPointValidityDays()), validityDays: getPassengerPointValidityDays(), source: 'Bônus de 1º cadastro' }] : [],
+            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()), validityDays: getPassengerPointValidityDays(), source: 'Bônus de 1º cadastro' }] : [],
             ridesCount: 0,
             totalSpent: 0,
             vouchers: [],
@@ -10862,7 +10878,7 @@ return {
             token,
             welcomeBonusGranted: true,
             points: welcomePts,
-            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: addDaysIso(getTodayIsoLocal(), getPassengerPointValidityDays()), validityDays: getPassengerPointValidityDays(), source: 'Bônus de 1º cadastro' }] : [],
+            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()), validityDays: getPassengerPointValidityDays(), source: 'Bônus de 1º cadastro' }] : [],
             ridesCount: 0,
             totalSpent: 0,
             vouchers: [],
@@ -10947,7 +10963,8 @@ return {
 
       function updatePassengerProgramRules() {
         const welcomePts = parseInt(getElementSafe('paxWelcomePointsInput')?.value || '15', 10);
-        const pointValidityDays = Number(getElementSafe('paxPointValidityDaysInput')?.value || 60);
+        const pointValidityStartMonth = Number(getElementSafe('paxPointValidityStartMonth')?.value || 0);
+        const pointValidityEndMonth = Number(getElementSafe('paxPointValidityEndMonth')?.value || 0);
         const appUrl = String(getElementSafe('paxOfficialAppUrlInput')?.value || '').trim();
         const calcMode = getElementSafe('paxCalcModeSelect')?.value === 'tiers' ? 'tiers' : 'repasse';
         const marginPct = parseFloat(getElementSafe('paxRepasseMarginInput')?.value || '13');
@@ -10957,7 +10974,13 @@ return {
         const rulesText = String(getElementSafe('paxParticipationRulesInput')?.value || '');
 
         if (!Number.isNaN(welcomePts) && welcomePts >= 0) passengerState.welcomePoints = welcomePts;
-        if ([30, 60, 90].includes(pointValidityDays)) passengerState.pointValidityDays = pointValidityDays;
+        if (pointValidityStartMonth >= 1 && pointValidityStartMonth <= 12 && pointValidityEndMonth >= 1 && pointValidityEndMonth <= 12) {
+          passengerState.pointValidityStartMonth = pointValidityStartMonth;
+          passengerState.pointValidityEndMonth = pointValidityEndMonth;
+        } else {
+          passengerState.pointValidityStartMonth = null;
+          passengerState.pointValidityEndMonth = null;
+        }
         if (appUrl) passengerState.officialAppUrl = appUrl;
         passengerState.calcMode = calcMode;
         if (!Number.isNaN(marginPct) && marginPct >= 1) passengerState.repasseMarginPct = marginPct;
@@ -11596,9 +11619,14 @@ return {
       function renderPassengerAdminSection() {
         const m = getMarginProtectionMetrics(passengerState);
         setValueSafe('paxWelcomePointsInput', passengerState.welcomePoints ?? 15);
-        setValueSafe('paxPointValidityDaysInput', getPassengerPointValidityDays());
+        setValueSafe('paxPointValidityStartMonth', passengerState.pointValidityStartMonth || '');
+        setValueSafe('paxPointValidityEndMonth', passengerState.pointValidityEndMonth || '');
         const validityHint = getElementSafe('paxPointValiditySuggestion');
-        if (validityHint) validityHint.textContent = getPassengerPointValidityDays() === 30 ? 'Sugestão aplicada: 30 dias para campanha rápida ou ação pontual.' : getPassengerPointValidityDays() === 90 ? 'Sugestão aplicada: 90 dias para campanhas longas e fidelização contínua.' : 'Sugestão aplicada: 60 dias para campanhas mensais, equilibrando prazo para acumular e uso dos pontos.';
+        if (validityHint) {
+          const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+          const start = Number(passengerState.pointValidityStartMonth || 0), end = Number(passengerState.pointValidityEndMonth || 0);
+          validityHint.textContent = start && end ? `Período configurado: ${monthNames[start - 1]} a ${monthNames[end - 1]}. Os pontos desse ciclo vencem juntos no último dia de ${monthNames[end - 1]}.` : 'Selecione o mês inicial e o mês final para acumular os pontos e fazê-los vencer juntos no fechamento do ciclo.';
+        }
         setValueSafe('paxOfficialAppUrlInput', passengerState.officialAppUrl || '');
         setValueSafe('paxCalcModeSelect', passengerState.calcMode === 'tiers' ? 'tiers' : 'repasse');
         setValueSafe('paxRepasseMarginInput', m.grossFeePct);
