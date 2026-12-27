@@ -1,13 +1,11 @@
 {
-  "run_id": "52032231042",
-  "updated_at": "2026-12-27T00:36:12.156793+00:00",
-  "retry_at": "2026-12-27T00:51:12.156793+00:00",
-  "retry_pending": true,
-  "retry_reason": "Falha de rede ou proxy reconhecida pelo robô.",
+  "run_id": "52034088251",
+  "updated_at": "2026-12-26T21:51:50.282248-03:00",
+  "retry_pending": false,
   "overall": {
-    "percent": 0,
-    "stage": "Aguardando reinicialização",
-    "message": "Falha de rede/proxy reconhecida. Nova tentativa automática em 15 minutos."
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
   "files": []
 }
