@@ -1,11 +1,11 @@
 {
   "run_id": "52152548100",
-  "updated_at": "2026-12-27T15:29:57.001401-03:00",
+  "updated_at": "2026-12-27T15:29:58.385752-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 5,
-    "stage": "Coleta dos relatórios",
-    "message": "Não iniciado: a execução foi interrompida. Causa: O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint do proxy GTI (gw101.gtiproxy.com:20466) em uma única verificação. A execução será encerrada "
+    "stage": "Execução com falha",
+    "message": "O runner do GitHub Actions não conseguiu abrir uma conexão TCP com o endpoint do proxy GTI (gw101.gtiproxy.com:20466) em uma única verificação. A execução será encerrada para permi"
   },
   "files": [
     {
