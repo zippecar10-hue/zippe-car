@@ -3039,6 +3039,24 @@
                     from { transform: translate3d(0,0,0) skewX(-16deg); }
                     to { transform: translate3d(280%,0,0) skewX(-16deg); }
                   }
+                  /* Mesmo feixe contínuo na barra de progresso do motorista */
+                  #drvProgressFill {
+                    position: relative;
+                    overflow: hidden;
+                  }
+                  #drvProgressFill::after {
+                    content: "";
+                    position: absolute;
+                    top: -50%;
+                    left: -55%;
+                    width: 55%;
+                    height: 200%;
+                    pointer-events: none;
+                    background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.12) 30%, rgba(255,255,255,.78) 50%, rgba(255,255,255,.16) 70%, transparent 100%);
+                    transform: translate3d(0,0,0) skewX(-16deg);
+                    will-change: transform;
+                    animation: paxPointsLightSweep 2.6s linear infinite;
+                  }
                   @media (prefers-reduced-motion: reduce) {
                     #paxPointsProgressBarFill::after { animation: none; }
                   }
