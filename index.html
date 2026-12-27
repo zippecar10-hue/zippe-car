@@ -9336,7 +9336,7 @@ return {
 
       function getPassengerCampaignExpiryISO(creditedDateISO, stateObj = passengerState) {
         const date = String(creditedDateISO || getTodayIsoLocal());
-        const match = date.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+        const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
         if (!match) return addDaysIso(date, getPassengerPointValidityDays(stateObj));
         const year = Number(match[1]), month = Number(match[2]);
         const startMonth = Number(stateObj?.pointValidityStartMonth || 0);
