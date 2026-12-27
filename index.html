@@ -2665,7 +2665,7 @@
                   <button class="rounded-xl bg-[#0066CC] px-4 py-3 text-xs font-black text-white" type="submit">+ Registrar despesa</button>
                 </form>
                 <div class="mt-4 rounded-xl bg-[#F5F8FC] p-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-xs text-[#002366]">Ganhos e gastos por dia</strong><span class="text-[10px] text-slate-500">Azul: lucro diário • Vermelho: gastos</span></div>
+                  <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-xs text-[#002366]">Ganhos e gastos por dia</strong><span class="text-[10px] text-slate-500">Azul: ganhos do dia • Vermelho: gastos</span></div>
                   <div id="dfmTrackingStatus" role="status" aria-live="polite" class="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-[11px] text-slate-600">Aguardando a primeira verificação online...</div>
                   <div id="dfmCashflowChart" class="mt-3 grid grid-cols-7 gap-2"></div>
                 </div>
@@ -3711,13 +3711,14 @@
         if (data !== true) throw new Error('O Supabase não confirmou o salvamento das despesas.');
         return true;
       }
-      async function trackDriverFinanceEstimate(token, currentTotal, monthKey, dayKey) {
+      async function trackDriverFinanceEstimate(token, currentTotal, monthKey, dayKey, grossBasis = false) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou.');
         const { data, error } = await client.rpc('zippe_public_driver_finance_track', {
           p_token: String(token || '').trim().toUpperCase(),
           p_current_total: Number(currentTotal || 0),
           p_month_key: String(monthKey || ''),
-          p_day_key: String(dayKey || '')
+          p_day_key: String(dayKey || ''),
+          p_gross_basis: grossBasis === true
         });
         if (error) throw error;
         if (!data) throw new Error('Não foi possível validar o acompanhamento financeiro do motorista.');
@@ -12463,8 +12464,6 @@ return {
     let dfmExpenseLoaded = false;
     let dfmExpenseSaving = Promise.resolve();
     let dfmExpenseToken = '';
-    let dfmTrackerExpenseRows = [];
-    let dfmTrackerExpenseToken = '';
     let dfmDailyEarnings = {};
     let dfmSelectedCashflowBar = null;
     let dfmTrackingPromise = null;
@@ -12486,25 +12485,13 @@ return {
           const now = new Date();
           const monthKey = dfmLocalMonthKey(now);
           const dayKey = dfmLocalDateKey(now);
-          let expenseRows;
-          if (dfmExpenseLoaded && dfmExpenseToken === token) {
-            expenseRows = dfmExpenseRows;
-          } else {
-            if (dfmTrackerExpenseToken !== token) {
-              dfmTrackerExpenseRows = await ZippeCloudSync.loadDriverFinanceExpenses(token);
-              dfmTrackerExpenseToken = token;
-            }
-            expenseRows = dfmTrackerExpenseRows;
-          }
           const ev = ZippeFleetModule.evaluateDriverCommission(driver);
           const rideNet = Math.max(0, Number(ev.curr || 0) - Number(ev.repasse || 0));
           const paid = ZippeDriverBonusModule.getPaidPayouts(driver.id);
           const bonusTotal = paid.filter(item => String(item.updatedAt || item.requestedAt || '').slice(0,7) === monthKey)
             .reduce((sum,item) => sum + Math.max(0,Number(item.amount || 0)),0);
-          const expenseTotal = expenseRows.filter(item => String(item.date || '').slice(0,7) === monthKey)
-            .reduce((sum,item) => sum + Number(item.amount || 0),0);
-          const currentTotal = Math.max(0, Math.round((rideNet + bonusTotal - expenseTotal + Number.EPSILON)*100)/100);
-          const result = await ZippeCloudSync.trackDriverFinanceEstimate(token,currentTotal,monthKey,dayKey);
+          const currentTotal = Math.max(0, Math.round((rideNet + bonusTotal + Number.EPSILON)*100)/100);
+          const result = await ZippeCloudSync.trackDriverFinanceEstimate(token,currentTotal,monthKey,dayKey,true);
           dfmDailyEarnings = result.dailyEarnings && typeof result.dailyEarnings === 'object' ? result.dailyEarnings : {};
           dfmTrackingLastResult = result;
           dfmTrackingLastAt = new Date();
@@ -12570,7 +12557,7 @@ return {
         }
       }
       const rows = dfmExpenseRows;
-      const month = new Date().toISOString().slice(0, 7);
+      const month = dfmLocalMonthKey();
       const expenses = rows.filter(x => String(x.date || '').slice(0, 7) === month);
       const money = v => Number(v || 0).toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
       const total = expenses.reduce((a,x)=>a+Number(x.amount||0),0);
