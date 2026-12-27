@@ -10974,13 +10974,8 @@ return {
         const rulesText = String(getElementSafe('paxParticipationRulesInput')?.value || '');
 
         if (!Number.isNaN(welcomePts) && welcomePts >= 0) passengerState.welcomePoints = welcomePts;
-        if (pointValidityStartMonth >= 1 && pointValidityStartMonth <= 12 && pointValidityEndMonth >= 1 && pointValidityEndMonth <= 12) {
-          passengerState.pointValidityStartMonth = pointValidityStartMonth;
-          passengerState.pointValidityEndMonth = pointValidityEndMonth;
-        } else {
-          passengerState.pointValidityStartMonth = null;
-          passengerState.pointValidityEndMonth = null;
-        }
+        passengerState.pointValidityStartMonth = pointValidityStartMonth >= 1 && pointValidityStartMonth <= 12 ? pointValidityStartMonth : null;
+        passengerState.pointValidityEndMonth = pointValidityEndMonth >= 1 && pointValidityEndMonth <= 12 ? pointValidityEndMonth : null;
         if (appUrl) passengerState.officialAppUrl = appUrl;
         passengerState.calcMode = calcMode;
         if (!Number.isNaN(marginPct) && marginPct >= 1) passengerState.repasseMarginPct = marginPct;
