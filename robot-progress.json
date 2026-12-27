@@ -1,11 +1,11 @@
 {
   "run_id": "52045551669",
-  "updated_at": "2026-12-26T23:39:30.536814-03:00",
+  "updated_at": "2026-12-26T23:39:32.185815-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 5,
-    "stage": "Coleta dos relatórios",
-    "message": "Aguardando coleta"
+    "stage": "Conectando ao SVRBR",
+    "message": "Validando proxy GTI — verificação única"
   },
   "files": [
     {
