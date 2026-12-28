@@ -9354,7 +9354,7 @@ return {
       }
 
       function getPassengerMonthEndISO(baseIso = getTodayIsoLocal()) {
-        const match = String(baseIso || '').match(/^(\\d{4})-(\\d{2})-\\d{2}$/);
+        const match = String(baseIso || '').match(/^(\d{4})-(\d{2})-\d{2}$/);
         if (!match) return getPassengerMonthEndISO(getTodayIsoLocal());
         const year = Number(match[1]), month = Number(match[2]);
         const lastDay = new Date(year, month, 0).getDate();
@@ -10242,7 +10242,7 @@ return {
             token,
             welcomeBonusGranted: true,
             points: welcomePts,
-            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()), validityDays: getPassengerPointValidityDays(), source: 'Bônus de 1º cadastro' }] : [],
+            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()),  source: 'Bônus de 1º cadastro' }] : [],
             ridesCount: 0,
             totalSpent: 0,
             vouchers: [],
@@ -10902,7 +10902,7 @@ return {
             token,
             welcomeBonusGranted: true,
             points: welcomePts,
-            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()), validityDays: getPassengerPointValidityDays(), source: 'Bônus de 1º cadastro' }] : [],
+            pointLots: welcomePts > 0 ? [{ id: `welcome-${Date.now()}-${Math.floor(Math.random()*10000)}`, points: welcomePts, creditedAtISO: getTodayIsoLocal(), expiresAtISO: getPassengerCampaignExpiryISO(getTodayIsoLocal()),  source: 'Bônus de 1º cadastro' }] : [],
             ridesCount: 0,
             totalSpent: 0,
             vouchers: [],
