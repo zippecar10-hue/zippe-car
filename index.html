@@ -2656,10 +2656,11 @@
                   <div><h3 class="text-sm font-black text-[#002366]">Minhas despesas</h3><p class="text-[11px] text-slate-500">Controle pessoal de combustível, alimentação e outros gastos.</p></div>
                   <span id="dfmExpenseTotal" class="text-lg font-black text-rose-600">R$ 0,00</span>
                 </div>
-                <form id="dfmExpenseForm" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                <form id="dfmExpenseForm" class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6">
                   <select id="dfmExpenseCategory" required class="rounded-xl border border-blue-100 p-3 text-xs"><option value="Combustível">⛽ Combustível</option><option value="Alimentação">🍔 Alimentação</option><option value="Manutenção">🔧 Manutenção</option><option value="Outros">📦 Outros</option></select>
                   <input id="dfmExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="Valor (R$)" class="rounded-xl border border-blue-100 p-3 text-xs"/>
                   <input id="dfmExpenseDate" type="date" required class="rounded-xl border border-blue-100 p-3 text-xs"/>
+                  <input id="dfmExpenseTime" type="time" required class="rounded-xl border border-blue-100 p-3 text-xs" aria-label="Horário da despesa"/>
                   <input id="dfmExpenseNote" maxlength="90" placeholder="Descrição (opcional)" class="rounded-xl border border-blue-100 p-3 text-xs"/>
                   <button class="rounded-xl bg-[#0066CC] px-4 py-3 text-xs font-black text-white" type="submit">+ Registrar despesa</button>
                 </form>
@@ -2668,7 +2669,16 @@
                   <div id="dfmTrackingStatus" role="status" aria-live="polite" class="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-[11px] text-slate-600">Aguardando a primeira verificação online...</div>
                   <div id="dfmCashflowChart" class="mt-3 grid grid-cols-7 gap-2"></div>
                 </div>
-                <div id="dfmExpenseList" class="mt-3 space-y-2"><p class="text-xs text-slate-400">Nenhuma despesa registrada neste mês.</p></div>
+                <div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  <section class="min-w-0 rounded-xl border border-blue-100 bg-white p-3">
+                    <div class="mb-2 flex items-center justify-between gap-2"><h4 class="text-xs font-black text-[#1685D5]">Histórico de ganhos</h4><span class="text-[10px] text-slate-400">Automático</span></div>
+                    <div id="dfmIncomeList" class="max-h-72 space-y-2 overflow-y-auto pr-1"><p class="text-xs text-slate-400">Aguardando ganhos registrados.</p></div>
+                  </section>
+                  <section class="min-w-0 rounded-xl border border-rose-100 bg-white p-3">
+                    <div class="mb-2 flex items-center justify-between gap-2"><h4 class="text-xs font-black text-rose-600">Histórico de gastos</h4><span class="text-[10px] text-slate-400">Manual</span></div>
+                    <div id="dfmExpenseList" class="max-h-72 space-y-2 overflow-y-auto pr-1"><p class="text-xs text-slate-400">Nenhuma despesa registrada neste mês.</p></div>
+                  </section>
+                </div>
                 <p class="mt-3 rounded-lg bg-amber-50 p-3 text-[10px] leading-relaxed text-amber-800">As despesas são apenas para controle pessoal. Não alteram o repasse, a taxa ou os cálculos da Zippê Car.</p>
               </section>
             </div>
@@ -12488,6 +12498,7 @@ return {
     let dfmExpenseSaving = Promise.resolve();
     let dfmExpenseToken = '';
     let dfmDailyEarnings = {};
+    let dfmDailyEarningsSavedAt = {};
     let dfmSelectedCashflowBar = null;
     let dfmTrackingPromise = null;
     let dfmTrackingLastResult = null;
@@ -12516,6 +12527,7 @@ return {
           const currentTotal = Math.max(0, Math.round((rideNet + bonusTotal + Number.EPSILON)*100)/100);
           const result = await ZippeCloudSync.trackDriverFinanceEstimate(token,currentTotal,monthKey,dayKey,true);
           dfmDailyEarnings = result.dailyEarnings && typeof result.dailyEarnings === 'object' ? result.dailyEarnings : {};
+          dfmDailyEarningsSavedAt = result.dailyEarningsSavedAt && typeof result.dailyEarningsSavedAt === 'object' ? result.dailyEarningsSavedAt : {};
           dfmTrackingLastResult = result;
           dfmTrackingLastAt = new Date();
           dfmTrackingError = '';
@@ -12589,8 +12601,18 @@ return {
       const netEl=document.getElementById('dfmNet'); if(netEl)netEl.textContent=money(netAfterExpenses);
       const totalLine=document.getElementById('dfmTotalLine'); if(totalLine)totalLine.textContent=money(netAfterExpenses);
       const expenseLine=document.getElementById('dfmExpenseDeduction'); if(expenseLine)expenseLine.textContent='− '+money(total);
+      const formatDay = value => { const parts=String(value||'').split('-').map(Number); return parts.length===3&&parts.every(Number.isFinite)?new Date(parts[0],parts[1]-1,parts[2]).toLocaleDateString('pt-BR') : String(value||''); };
+      const incomeList=document.getElementById('dfmIncomeList');
+      if(incomeList){
+        const incomeRows=Object.entries(dfmDailyEarnings||{}).filter(([day,value])=>day.slice(0,7)===month&&Number(value)>0).sort((a,b)=>b[0].localeCompare(a[0]));
+        incomeList.innerHTML=incomeRows.length?incomeRows.map(([day,value])=>{
+          const savedAt=dfmDailyEarningsSavedAt?.[day];
+          const time=savedAt?new Date(savedAt).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}):'Horário não disponível';
+          return '<div class="flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/40 p-2.5"><div class="min-w-0"><p class="text-xs font-bold text-[#002366]">'+dfmEscape(formatDay(day))+'</p><p class="text-[10px] text-slate-500">'+dfmEscape(time)+' • Registro automático</p></div><strong class="shrink-0 text-xs text-[#1685D5]">+ '+money(value)+'</strong></div>';
+        }).join(''):'<p class="rounded-xl bg-[#F5F8FC] p-3 text-xs text-slate-500">Nenhum ganho registrado neste mês.</p>';
+      }
       const list=document.getElementById('dfmExpenseList');
-      if(list) list.innerHTML=expenses.length?expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>'<div class="flex items-center justify-between gap-2 rounded-xl border border-blue-100 p-3"><div class="min-w-0"><p class="text-xs font-bold text-[#002366]">'+dfmEscape(x.category)+'</p><p class="truncate text-[10px] text-slate-500">'+dfmEscape(x.date)+' • '+dfmEscape(x.note||'Sem descrição')+'</p></div><div class="flex items-center gap-2"><strong class="text-xs text-rose-600">− '+money(x.amount)+'</strong><button type="button" data-dfm-delete="'+dfmEscape(x.id)+'" class="rounded-lg px-2 py-1 text-xs font-bold text-rose-600" aria-label="Excluir despesa">Excluir</button></div></div>').join(''):'<p class="rounded-xl bg-[#F5F8FC] p-3 text-xs text-slate-500">Nenhuma despesa registrada neste mês.</p>';
+      if(list) list.innerHTML=expenses.length?expenses.slice().sort((a,b)=>(String(b.date||'')+' '+String(b.time||'')).localeCompare(String(a.date||'')+' '+String(a.time||''))).map(x=>'<div class="flex items-center justify-between gap-2 rounded-xl border border-rose-100 p-3"><div class="min-w-0"><p class="text-xs font-bold text-[#002366]">'+dfmEscape(x.category)+'</p><p class="truncate text-[10px] text-slate-500">'+dfmEscape(formatDay(x.date))+' • '+dfmEscape(x.time||'Horário não informado')+' • '+dfmEscape(x.note||'Sem descrição')+'</p></div><div class="flex items-center gap-2"><strong class="shrink-0 text-xs text-rose-600">− '+money(x.amount)+'</strong><button type="button" data-dfm-delete="'+dfmEscape(x.id)+'" class="rounded-lg px-2 py-1 text-xs font-bold text-rose-600" aria-label="Excluir despesa">Excluir</button></div></div>').join(''):'<p class="rounded-xl bg-[#F5F8FC] p-3 text-xs text-slate-500">Nenhuma despesa registrada neste mês.</p>';
       const chart=document.getElementById('dfmCashflowChart');
       if(chart){
         const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=dfmLocalDateKey(d);const out=rows.filter(x=>x.date===key).reduce((a,x)=>a+Number(x.amount||0),0);return {key,label:d.toLocaleDateString('pt-BR',{weekday:'short'}),out};});
@@ -12617,16 +12639,19 @@ return {
       }
     }
     function dfmEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    const dfmExpenseTimeInput=document.getElementById('dfmExpenseTime');
+    if(dfmExpenseTimeInput&&!dfmExpenseTimeInput.value)dfmExpenseTimeInput.value=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
     document.addEventListener('submit',async function(event){
       if(event.target?.id!=='dfmExpenseForm')return;
       event.preventDefault();
       if(!dfmExpenseLoaded){alert('Aguarde o carregamento do histórico online.');return;}
       const amount=Number(document.getElementById('dfmExpenseAmount')?.value||0);
       const date=document.getElementById('dfmExpenseDate')?.value||'';
-      if(!(amount>0)||!date)return;
-      const row={id:'exp-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),category:document.getElementById('dfmExpenseCategory').value,amount,date,note:document.getElementById('dfmExpenseNote').value.trim()};
+      const time=document.getElementById('dfmExpenseTime')?.value||'';
+      if(!(amount>0)||!date||!time)return;
+      const row={id:'exp-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),category:document.getElementById('dfmExpenseCategory').value,amount,date,time,note:document.getElementById('dfmExpenseNote').value.trim()};
       dfmExpenseRows.push(row);
-      try{await dfmQueueCloudSave();event.target.reset();document.getElementById('dfmExpenseDate').value=new Date().toISOString().slice(0,10);dfmRenderExpenses();}
+      try{await dfmQueueCloudSave();event.target.reset();document.getElementById('dfmExpenseDate').value=new Date().toISOString().slice(0,10);document.getElementById('dfmExpenseTime').value=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});dfmRenderExpenses();}
       catch(e){dfmExpenseRows=dfmExpenseRows.filter(x=>x.id!==row.id);dfmRenderExpenses();alert('Não foi possível salvar online. Confira sua conexão e tente novamente.');}
     });
     document.addEventListener('click',async function(event){
