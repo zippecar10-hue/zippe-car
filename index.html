@@ -4817,6 +4817,7 @@
           if (csvImportMeta) currentImportFileMeta = null;
           memoryState = fleetState;
           refreshAllViews();
+          dfmTrackAllDriversEstimate();
           const periodLabel = targetPeriod === 'previous' ? 'Mês Anterior (Base)' : 'Mês Atual (Cálculo de Repasse)';
           showToast(`${periodLabel}: ${updatedCount} atualizado(s) e ${createdCount} novo(s) motorista(s)! Dados confirmados na nuvem.`, 'success');
         } catch (error) {
@@ -12554,6 +12555,42 @@ return {
       })();
       return dfmTrackingPromise;
     }
+    // Acompanhamento central: reaproveita exatamente a regra do portal do motorista
+    // para cada motorista ativo, sem depender de abrir o Gerenciamento Financeiro.
+    let dfmFleetTrackingPromise = null;
+    async function dfmTrackAllDriversEstimate() {
+      if (!ZippeCloudSync.ready || dfmFleetTrackingPromise) return dfmFleetTrackingPromise;
+      dfmFleetTrackingPromise = (async () => {
+        const now = new Date();
+        const monthKey = dfmLocalMonthKey(now);
+        const dayKey = dfmLocalDateKey(now);
+        const drivers = ZippeFleetModule.getDrivers();
+        for (const driver of drivers) {
+          const token = String(driver?.token || '').trim().toUpperCase();
+          if (!token || driver.active === false) continue;
+          try {
+            const ev = ZippeFleetModule.evaluateDriverCommission(driver);
+            const rideNet = Math.max(0, Number(ev.curr || 0) - Number(ev.repasse || 0));
+            const paid = ZippeDriverBonusModule.getPaidPayouts(driver.id);
+            const bonusTotal = paid.filter(item => String(item.updatedAt || item.requestedAt || '').slice(0,7) === monthKey)
+              .reduce((sum,item) => sum + Math.max(0,Number(item.amount || 0)),0);
+            const currentTotal = Math.max(0, Math.round((rideNet + bonusTotal + Number.EPSILON)*100)/100);
+            const grossTotal = Math.max(0, Math.round((Number(ev.curr || 0) + Number.EPSILON)*100)/100);
+            const ratePercent = Math.min(100, Math.max(0, Number(ev.rate || 0)));
+            await ZippeCloudSync.trackDriverFinanceEstimate(token,currentTotal,monthKey,dayKey,true,grossTotal,ratePercent,bonusTotal);
+          } catch (error) {
+            console.warn('Acompanhamento financeiro da frota: falha para um motorista; os demais continuarão.', error);
+          }
+        }
+      })();
+      try { await dfmFleetTrackingPromise; }
+      finally { dfmFleetTrackingPromise = null; }
+    }
+    if (!window.dfmFleetEstimateTrackerTimer) {
+      window.dfmFleetEstimateTrackerTimer = window.setInterval(() => {
+        if (!document.hidden && ZippeCloudSync.ready) dfmTrackAllDriversEstimate();
+      }, 20000);
+    }
     function dfmExpenseKey() {
       const token = String(ZippeFleetModule.getActiveDriverToken() || '');
       const driver = ZippeFleetModule.getDriverByToken(token);
@@ -14254,7 +14291,10 @@ return {
             annual_analytics: (data) => ZippeAnnualAnalyticsModule.hydrateRemoteState(data)
           });
           if (!loaded) showToast('Acesso à nuvem não autenticado. Entre com o Supabase para sincronizar os dados.', 'error');
-          else ZippeDriverBonusModule.syncPublicRideCounts();
+          else {
+            ZippeDriverBonusModule.syncPublicRideCounts();
+            dfmTrackAllDriversEstimate();
+          }
         }
         ZippeAnnualAnalyticsModule.ensureInitialized();
 
