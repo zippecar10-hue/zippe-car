@@ -12561,10 +12561,15 @@ return {
       const legacyRows = dfmReadLegacyExpenses();
       const merged = new Map(remoteRows.map(x => [String(x.id), x]));
       legacyRows.forEach(x => { if (x && x.id && !merged.has(String(x.id))) merged.set(String(x.id), x); });
-      dfmExpenseRows = Array.from(merged.values());
-      if (legacyRows.length) {
+      const allExpenseRows = Array.from(merged.values());
+      const currentExpenseMonth = dfmLocalMonthKey();
+      dfmExpenseRows = allExpenseRows.filter(x => String(x?.date || '').slice(0, 7) === currentExpenseMonth);
+      const hasExpiredExpenses = dfmExpenseRows.length !== allExpenseRows.length;
+      if (legacyRows.length || hasExpiredExpenses) {
         await ZippeCloudSync.saveDriverFinanceExpenses(token, dfmExpenseRows);
-        try { window.localStorage.removeItem(dfmExpenseKey()); } catch (e) {}
+        if (legacyRows.length) {
+          try { window.localStorage.removeItem(dfmExpenseKey()); } catch (e) {}
+        }
       }
       dfmExpenseLoaded = true;
       dfmExpenseToken = String(token || '').trim().toUpperCase();
