@@ -184,7 +184,7 @@
         Authorization: 'Bearer ' + session.access_token,
         Prefer: 'resolution=merge-duplicates,return=minimal'
       },
-      body: JSON.stringify({ id: 1, owner_id: session.user.id, data: { points, stats, generated_at: new Date().toISOString() } })
+      body: JSON.stringify({ id: 1, owner_id: session.user.id, updated_at: new Date().toISOString(), data: { points, stats, generated_at: new Date().toISOString() } })
     });
     if (!response.ok) throw new Error('Não foi possível salvar os dados agregados no Supabase (' + response.status + ').');
   }
