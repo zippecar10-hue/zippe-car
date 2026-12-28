@@ -3720,14 +3720,17 @@
         if (data !== true) throw new Error('O Supabase não confirmou o salvamento das despesas.');
         return true;
       }
-      async function trackDriverFinanceEstimate(token, currentTotal, monthKey, dayKey, grossBasis = false) {
+      async function trackDriverFinanceEstimate(token, currentTotal, monthKey, dayKey, grossBasis = false, grossTotal = 0, ratePercent = 0, bonusTotal = 0) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou.');
         const { data, error } = await client.rpc('zippe_public_driver_finance_track', {
           p_token: String(token || '').trim().toUpperCase(),
           p_current_total: Number(currentTotal || 0),
           p_month_key: String(monthKey || ''),
           p_day_key: String(dayKey || ''),
-          p_gross_basis: grossBasis === true
+          p_gross_basis: grossBasis === true,
+          p_gross_total: Number(grossTotal || 0),
+          p_rate_percent: Number(ratePercent || 0),
+          p_bonus_total: Number(bonusTotal || 0)
         });
         if (error) throw error;
         if (!data) throw new Error('Não foi possível validar o acompanhamento financeiro do motorista.');
@@ -12525,7 +12528,9 @@ return {
           const bonusTotal = paid.filter(item => String(item.updatedAt || item.requestedAt || '').slice(0,7) === monthKey)
             .reduce((sum,item) => sum + Math.max(0,Number(item.amount || 0)),0);
           const currentTotal = Math.max(0, Math.round((rideNet + bonusTotal + Number.EPSILON)*100)/100);
-          const result = await ZippeCloudSync.trackDriverFinanceEstimate(token,currentTotal,monthKey,dayKey,true);
+          const grossTotal = Math.max(0, Math.round((Number(ev.curr || 0) + Number.EPSILON)*100)/100);
+          const ratePercent = Math.min(100, Math.max(0, Number(ev.rate || 0)));
+          const result = await ZippeCloudSync.trackDriverFinanceEstimate(token,currentTotal,monthKey,dayKey,true,grossTotal,ratePercent,bonusTotal);
           dfmDailyEarnings = result.dailyEarnings && typeof result.dailyEarnings === 'object' ? result.dailyEarnings : {};
           dfmDailyEarningsSavedAt = result.dailyEarningsSavedAt && typeof result.dailyEarningsSavedAt === 'object' ? result.dailyEarningsSavedAt : {};
           dfmTrackingLastResult = result;
