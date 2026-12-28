@@ -234,7 +234,7 @@
     await renderMap(points, 'Histórico anual • ' + extracted.completed.toLocaleString('pt-BR') + ' corridas finalizadas', 'Mapa compartilhado • ' + geocoded + '/' + candidates.length + ' ruas localizadas • cobertura selecionada de ' + coveragePercent.toLocaleString('pt-BR') + '% dos endereços identificáveis • ' + points.length + ' áreas agregadas.');
   }
   async function openDriverMap() {
-    const token = clean($('driverTokenInput')?.value).toUpperCase();
+    const token = clean(window.ZippeFleetModule?.getActiveDriverToken?.() || new URLSearchParams(window.location.search).get('token') || $('driverTokenInput')?.value).toUpperCase();
     if (!token) throw new Error('Acesse primeiro seu painel com o token individual.');
     const result = await loadForDriver(token);
     const data = result.data;
