@@ -6,6 +6,7 @@ create table if not exists public.zippe_demand_map (
   updated_at timestamptz not null default now()
 );
 alter table public.zippe_demand_map enable row level security;
+grant select, insert, update, delete on table public.zippe_demand_map to authenticated;
 drop policy if exists zippe_demand_map_admin_select on public.zippe_demand_map;
 create policy zippe_demand_map_admin_select on public.zippe_demand_map
   for select to authenticated using (auth.uid() = owner_id);
