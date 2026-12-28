@@ -18,7 +18,7 @@ create or replace function public.zippe_public_demand_map(p_token text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_owner_id uuid := '9879ef96-1d89-4932-8273-63c614679e49';
