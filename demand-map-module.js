@@ -33,7 +33,13 @@
     row.push(cell); if (row.some(v => clean(v))) rows.push(row);
     return rows;
   };
-  const headerIndex = (headers, names) => headers.findIndex(h => names.includes(fold(h)));
+  const headerIndex = (headers, names) => headers.findIndex(h => {
+    const header = fold(h).replace(/[^a-z0-9]+/g, ' ').trim();
+    return names.some(name => {
+      const candidate = fold(name).replace(/[^a-z0-9]+/g, ' ').trim();
+      return header === candidate || header.includes(candidate);
+    });
+  });
   const streetOnly = value => {
     let s = clean(value);
     const f = fold(s);
@@ -47,16 +53,18 @@
     if (rows.length < 2) throw new Error('O conteúdo não parece ser um CSV com cabeçalho e corridas.');
     const headers = rows[0].map(clean);
     const ix = {
-      status: headerIndex(headers, ['situacao','status']),
-      origin: headerIndex(headers, ['origem','partida']),
-      destination: headerIndex(headers, ['destino','chegada']),
+      status: headerIndex(headers, ['situacao','status da corrida','status']),
+      origin: headerIndex(headers, ['endereco de origem','local de origem','origem','endereco de partida','partida']),
+      destination: headerIndex(headers, ['endereco de destino','local de destino','destino','endereco de chegada','chegada']),
       city: headerIndex(headers, ['cidade','municipio'])
     };
     if (ix.status < 0 || (ix.origin < 0 && ix.destination < 0)) throw new Error('Não encontrei as colunas Situação, Origem e Destino neste arquivo.');
     const counts = new Map();
     let completed = 0, usable = 0;
     for (const cells of rows.slice(1)) {
-      if (ix.status >= cells.length || !/finalizad|conclu[ií]d/i.test(fold(cells[ix.status]))) continue;
+      if (ix.status < 0 || ix.status >= cells.length) continue;
+      const rideStatus = fold(cells[ix.status]);
+      if (/cancel|rejeitad|expirad|nao compareceu/.test(rideStatus) || !/finalizad|conclu[ií]d|complet|realizad/.test(rideStatus)) continue;
       completed++;
       const city = ix.city >= 0 ? clean(cells[ix.city]) : '';
       for (const col of [ix.origin, ix.destination]) {
@@ -176,7 +184,7 @@
     const pointsByCell = new Map();
     let geocoded = 0, processed = 0;
     ensureOverlay(); $(MAP_ID).classList.remove('hidden');
-    $('zippeDemandMapStatus').textContent = 'Preparando ' + candidates.length + ' ruas mais recorrentes. Endereços e números de casas não são enviados ao mapa.';
+    $('zippeDemandMapStatus').textContent = 'Preparando as ' + candidates.length + ' ruas mais recorrentes (limite atual de geocodificação). Números de casas são removidos antes da consulta.';
     await loadLeaflet();
     if (mapInstance) { mapInstance.remove(); mapInstance = null; }
     mapInstance = window.L.map('zippeDemandLeaflet').setView([-22.75, -50.38], 13);
@@ -191,7 +199,7 @@
         current.count += item.count; pointsByCell.set(cell, current);
       }
       $('zippeDemandMapStatus').textContent = 'Localizando regiões: ' + processed + '/' + candidates.length + ' • ' + geocoded + ' ruas localizadas';
-      if (processed < candidates.length) await new Promise(resolve => setTimeout(resolve, 350));
+      if (processed < candidates.length) await new Promise(resolve => setTimeout(resolve, 1000));
     }
     const points = [...pointsByCell.values()].filter(p => p.count >= 3);
     if (!points.length) throw new Error('Não foi possível localizar áreas suficientes para montar o mapa.');
