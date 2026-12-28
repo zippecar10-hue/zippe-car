@@ -37,7 +37,7 @@
   const streetOnly = value => {
     let s = clean(value);
     const f = fold(s);
-    if (!s || /informad[oa] pelo passageiro|informad[oa] pelo motorista|^obs\.?$|^obs:|tel\.? pass|nome\/tel|central zipper|nao informado|sem endereco/.test(f)) return '';
+    if (!s || /informad[oa] pelo passageiro|informad[oa] pelo motorista|^obs\.?$|^obs:|tel\.? pass|nome\/tel|central zipper|nao informado|sem endereco|^\(?referencia|^\(?ref\b/.test(f)) return '';
     s = s.split(',')[0].split(' - ')[0].replace(/\s*#.*$/, '').replace(/\s+\d+[A-Za-zºª\/-]?.*$/, '').trim();
     if (s.length < 5 || !/[A-Za-zÀ-ÿ]/.test(s) || /^(partida|destino|referencia|obs\.?)/i.test(s)) return '';
     return s.replace(/\s+/g, ' ');
