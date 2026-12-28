@@ -9387,9 +9387,13 @@ return {
         // Migração única: preserva o saldo existente e unifica o vencimento
         // no fechamento do mês corrente, eliminando datas individuais antigas.
         if (Number(pax.pointExpiryPolicyVersion || 0) < 1) {
-          const monthlyExpiry = getPassengerMonthEndISO(getTodayIsoLocal());
+          const todayISO = getTodayIsoLocal();
+          const monthlyExpiry = getPassengerMonthEndISO(todayISO);
           pax.pointLots.forEach(lot => {
-            if (Number(lot.points || 0) > 0) lot.expiresAtISO = monthlyExpiry;
+            // Não reativa lotes que já estavam vencidos antes da migração.
+            if (Number(lot.points || 0) > 0 && (!lot.expiresAtISO || lot.expiresAtISO >= todayISO)) {
+              lot.expiresAtISO = monthlyExpiry;
+            }
           });
           pax.pointExpiryPolicyVersion = 1;
         }
