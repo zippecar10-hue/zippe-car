@@ -139,7 +139,7 @@
   async function saveAggregated(points, stats) {
     const session = await window.ZippeCloudSync?.getControlSession?.();
     if (!session?.access_token || !session?.user?.id) throw new Error('Entre na conta administrativa autorizada para salvar o mapa.');
-    const response = await fetch(SUPABASE_URL + '/rest/v1/zippe_demand_map?id=eq.1', {
+    const response = await fetch(SUPABASE_URL + '/rest/v1/zippe_demand_map?on_conflict=id', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json', apikey: SUPABASE_KEY,
