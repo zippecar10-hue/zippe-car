@@ -72,4 +72,4 @@ end;
 $$;
 
 revoke all on function public.zippe_public_demand_map(text) from public;
-grant execute on function public.zippe_public_demand_map(text) to anon, authenticated;
+grant execute on function public.zippe_public_demand_map(text) to anon;
