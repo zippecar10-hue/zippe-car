@@ -71,20 +71,27 @@
     return { items: [...counts.values()].sort((a,b) => b.count-a.count), completed, usable };
   }
   async function loadLeaflet() {
-    if (window.L) return;
     if (leafletPromise) return leafletPromise;
-    leafletPromise = new Promise((resolve, reject) => {
+    leafletPromise = (async () => {
       if (!document.querySelector('link[data-zippe-leaflet]')) {
         const css = document.createElement('link'); css.rel = 'stylesheet';
         css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; css.dataset.zippeLeaflet = '1';
         document.head.appendChild(css);
       }
-      const script = document.createElement('script');
-      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      script.onload = resolve; script.onerror = () => reject(new Error('Não foi possível carregar o mapa.'));
-      document.head.appendChild(script);
-    });
-    return leafletPromise;
+      if (!window.L) await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        script.onload = resolve; script.onerror = () => reject(new Error('Não foi possível carregar o mapa.'));
+        document.head.appendChild(script);
+      });
+      if (!window.L.heatLayer) await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js';
+        script.onload = resolve; script.onerror = () => reject(new Error('Não foi possível carregar a camada de mapa de calor.'));
+        document.head.appendChild(script);
+      });
+    })();
+    try { await leafletPromise; } catch (error) { leafletPromise = null; throw error; }
   }
   function ensureOverlay() {
     if ($(MAP_ID)) return;
@@ -99,26 +106,26 @@
     await loadLeaflet();
     const overlay = $(MAP_ID); overlay.classList.remove('hidden');
     $('zippeDemandMapSubtitle').textContent = subtitle || 'Demanda agregada por região';
-    $('zippeDemandMapStatus').textContent = status || (points.length ? points.length + ' áreas agregadas • zoom e arraste disponíveis' : 'Ainda não há dados de demanda disponíveis.');
+    $('zippeDemandMapStatus').textContent = status || (points.length ? points.length + ' regiões agregadas • mapa de calor com zoom e arraste' : 'Ainda não há dados de demanda disponíveis.');
     if (mapInstance) { mapInstance.remove(); mapInstance = null; }
     mapInstance = window.L.map('zippeDemandLeaflet', { zoomControl: true, scrollWheelZoom: true }).setView([-22.75, -50.38], 13);
     window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19
     }).addTo(mapInstance);
-    const bounds = [];
-    for (const p of points || []) {
-      if (!Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lon))) continue;
-      const n = Number(p.count) || 0;
-      const high = n >= 30, medium = n >= 10;
-      const color = high ? '#082f91' : medium ? '#1675ed' : '#7dd3fc';
-      const marker = window.L.circleMarker([Number(p.lat), Number(p.lon)], {
-        radius: Math.min(23, 5 + Math.sqrt(n) * 1.45), color: high ? '#93c5fd' : color,
-        weight: high ? 2 : 1, fillColor: color, fillOpacity: .78
+    const valid = (points || []).filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)) && Number(p.count) > 0);
+    const maxCount = Math.max(1, ...valid.map(p => Number(p.count)));
+    const heatPoints = valid.map(p => [
+      Number(p.lat), Number(p.lon),
+      Math.max(0.18, Math.min(1, Number(p.count) / maxCount))
+    ]);
+    if (heatPoints.length) {
+      window.L.heatLayer(heatPoints, {
+        radius: 38, blur: 30, maxZoom: 16, minOpacity: 0.22,
+        gradient: { 0.18: '#93c5fd', 0.42: '#3b82f6', 0.68: '#1261d8', 1: '#082f91' }
       }).addTo(mapInstance);
-      marker.bindTooltip('Demanda agregada: ' + n + ' registros', { direction: 'top' });
-      bounds.push([Number(p.lat), Number(p.lon)]);
+      const bounds = valid.map(p => [Number(p.lat), Number(p.lon)]);
+      mapInstance.fitBounds(bounds, { padding: [35, 35], maxZoom: 15 });
     }
-    if (bounds.length) mapInstance.fitBounds(bounds, { padding: [35, 35], maxZoom: 15 });
     setTimeout(() => mapInstance && mapInstance.invalidateSize(), 120);
   }
   async function geocodeStreet(item) {
