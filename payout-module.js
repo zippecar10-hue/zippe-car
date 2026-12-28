@@ -204,8 +204,8 @@ async function pdfDownload(token,period){
   if(number===1){
    if(!base&&new Date().getFullYear()===year&&new Date().getMonth()+1===month&&new Date().getDate()>15)throw new Error('A base da primeira quinzena não foi registrada no fechamento do dia 15. Não vou gerar um PDF com o faturamento do mês inteiro como se fosse da primeira quinzena.');
    grossPeriod=base?Number(base.gross)||0:Number(e.curr)||0;
-   rate=Number(e.rate)||0;
-   repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   rate=base&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(e.rate)||0);
+   repassePeriod=base&&Number.isFinite(Number(base.repasse))?Number(base.repasse):Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
    periodLabel='1ª quinzena — dias 01 a 15';
   }else{
    if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
@@ -220,7 +220,7 @@ async function pdfDownload(token,period){
   html+='<div class="page"><header class="brand"><svg class="mark" viewBox="0 0 64 78" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M32 2C15.9837 2 3 14.9837 3 31C3 49.4 26.2 71.1 30.6 75.1C31.39 75.82 32.61 75.82 33.4 75.1C37.8 71.1 61 49.4 61 31C61 14.9837 48.0163 2 32 2Z" fill="#0066CC"/><circle cx="32" cy="30" r="18" fill="#FFFFFF"/><path d="M34.5 18L24.5 31.5H31.8L29.5 42L39.5 28.5H32.2L34.5 18Z" fill="#0066CC"/></svg><div><div class="brand-name">Zippê <span>Car</span></div><div class="tagline">Vai que é rápido</div></div></header>';
   html+='<h1 class="doc-title">RELATÓRIO INDIVIDUAL DE REPASSE</h1><section class="meta"><div><small>Motorista</small><strong>'+esc(d.name)+'</strong></div><div><small>Token</small><strong>'+esc(d.token)+'</strong></div><div><small>Competência</small><strong>'+esc(periodKey)+'</strong></div><div><small>Período</small><strong>'+esc(periodLabel)+'</strong></div></section>';
   html+='<div class="section-label">Resumo financeiro do repasse</div><section class="metrics"><div class="metric"><small>Faturamento deste período</small><strong>'+money(grossPeriod)+'</strong></div><div class="metric"><small>Taxa efetiva do período</small><strong>'+rate+'%</strong></div><div class="metric featured"><small>Repasse à Zippê Car</small><strong>'+money(repassePeriod)+'</strong></div><div class="metric net"><small>Líquido estimado do motorista</small><strong>'+money(netPeriod)+'</strong></div></section>';
-  html+='<p class="note">Relatório de consulta. A taxa progressiva é obtida da Gestão da Frota; na segunda quinzena é descontado do faturamento o valor já registrado até o dia 15, aplicando a taxa vigente ao faturamento restante. Para salvar, escolha “Salvar como PDF” na janela de impressão.</p><p class="footer">Documento emitido pelo Portal do Motorista Zippê Car • Vai que é rápido</p></div><script>window.onload=function(){window.print()}<\\/script></html>';
+  html+='<p class="note">Relatório de consulta. Na primeira quinzena, o PDF utiliza a taxa e o valor de repasse registrados na base de fechamento dos dias 01 a 15, preservando esse período mesmo que a taxa seja atualizada depois. Na segunda quinzena, é descontado do faturamento o valor já registrado até o dia 15 e aplicada a taxa vigente desse período ao faturamento restante. Para salvar, escolha “Salvar como PDF” na janela de impressão.</p><p class="footer">Documento emitido pelo Portal do Motorista Zippê Car • Vai que é rápido</p></div><script>window.onload=function(){window.print()}<\\/script></html>';
   w.document.open();w.document.write(html);w.document.close();
  }catch(error){w.close();throw error}
 }
