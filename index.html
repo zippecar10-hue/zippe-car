@@ -2271,6 +2271,10 @@
                 ></textarea>
               </div>
 
+              <button type="button" onclick="ZippeDemandMap.openAdmin()" class="w-full rounded-xl border border-blue-300 bg-[#002366] px-4 py-3 text-xs sm:text-sm font-extrabold text-white shadow-md hover:bg-[#0066CC] transition-colors">
+                <span class="mr-2">⌖</span> Abrir Mapa Geográfico de Demanda
+              </button>
+
               <button
                 type="button"
                 onclick="importAnnualReportFromTextarea()"
@@ -2460,6 +2464,12 @@
     <!-- VISÃO 2: ÁREA DO MOTORISTA (LINK PÚBLICO + TOKEN)                   -->
     <!-- =================================================================== -->
     <section id="driverView" class="hidden max-w-2xl mx-auto space-y-6">
+      <div class="rounded-2xl border border-blue-200 bg-gradient-to-r from-[#002366] to-[#0066CC] p-4 text-white shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><div class="text-sm font-black">Mapa de Demanda Zippê</div><p class="mt-1 text-xs text-blue-100">Veja as regiões com maior movimento e planeje onde ficar disponível.</p></div>
+          <button type="button" onclick="ZippeDemandMap.openDriver()" class="rounded-xl border border-white/40 bg-white px-4 py-2.5 text-xs font-extrabold text-[#002366] shadow hover:bg-blue-50">Abrir mapa ⌖</button>
+        </div>
+      </div>
       <div class="bg-white rounded-3xl p-6 sm:p-8 border border-blue-100 shadow-md space-y-6">
         <div class="text-center space-y-2">
           <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#F0F5FF] text-[#0066CC] border border-blue-200 mx-auto">
@@ -14329,6 +14339,7 @@ return {
     }
   </script>
 <script src="./payout-module.js?v=20261228-01"></script>
+<script src="./demand-map-module.js?v=20261228-01"></script>
 
 <script>
 /* Indicador independente de conexão: somente leitura, sem recarregar a página. */
