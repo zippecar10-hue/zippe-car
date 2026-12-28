@@ -1,0 +1,223 @@
+/* Mapa de demanda Zippê Car — módulo isolado.
+ * Lê o CSV anual sem modificar a consolidação existente.
+ * Só persiste coordenadas arredondadas e contagens agregadas; nunca endereços.
+ */
+(() => {
+  'use strict';
+  const SUPABASE_URL = 'https://vbnonbvymyfygvfxrabd.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_t3Tp2nloMLqcmG2gwnhAuQ_aFC9mLIw';
+  const MAP_ID = 'zippeDemandMapOverlay';
+  let leafletPromise = null;
+  let mapInstance = null;
+  let geocodeCache = new Map();
+
+  const $ = id => document.getElementById(id);
+  const clean = value => String(value ?? '').replace(/^\uFEFF/, '').trim();
+  const fold = value => clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const parseCsv = raw => {
+    const first = (raw.split(/\r?\n/, 1)[0] || '');
+    const delimiter = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (ch === '"' && quoted && raw[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = !quoted;
+      else if (ch === delimiter && !quoted) { row.push(cell); cell = ''; }
+      else if ((ch === '\n' || ch === '\r') && !quoted) {
+        if (ch === '\r' && raw[i + 1] === '\n') i++;
+        row.push(cell); if (row.some(v => clean(v))) rows.push(row);
+        row = []; cell = '';
+      } else cell += ch;
+    }
+    row.push(cell); if (row.some(v => clean(v))) rows.push(row);
+    return rows;
+  };
+  const headerIndex = (headers, names) => headers.findIndex(h => names.includes(fold(h)));
+  const streetOnly = value => {
+    let s = clean(value);
+    const f = fold(s);
+    if (!s || /informad[oa] pelo passageiro|informad[oa] pelo motorista|^obs\.?$|^obs:|tel\.? pass|nome\/tel|central zipper|nao informado|sem endereco/.test(f)) return '';
+    s = s.split(',')[0].split(' - ')[0].replace(/\s*#.*$/, '').replace(/\s+\d+[A-Za-zºª\/-]?.*$/, '').trim();
+    if (s.length < 5 || !/[A-Za-zÀ-ÿ]/.test(s) || /^(partida|destino|referencia|obs\.?)/i.test(s)) return '';
+    return s.replace(/\s+/g, ' ');
+  };
+  function extractDemand(raw) {
+    const rows = parseCsv(raw);
+    if (rows.length < 2) throw new Error('O conteúdo não parece ser um CSV com cabeçalho e corridas.');
+    const headers = rows[0].map(clean);
+    const ix = {
+      status: headerIndex(headers, ['situacao','status']),
+      origin: headerIndex(headers, ['origem','partida']),
+      destination: headerIndex(headers, ['destino','chegada']),
+      city: headerIndex(headers, ['cidade','municipio'])
+    };
+    if (ix.status < 0 || (ix.origin < 0 && ix.destination < 0)) throw new Error('Não encontrei as colunas Situação, Origem e Destino neste arquivo.');
+    const counts = new Map();
+    let completed = 0, usable = 0;
+    for (const cells of rows.slice(1)) {
+      if (ix.status >= cells.length || !/finalizad|conclu[ií]d/i.test(fold(cells[ix.status]))) continue;
+      completed++;
+      const city = ix.city >= 0 ? clean(cells[ix.city]) : '';
+      for (const col of [ix.origin, ix.destination]) {
+        if (col < 0 || col >= cells.length) continue;
+        const street = streetOnly(cells[col]);
+        if (!street) continue;
+        const key = fold(street) + '|' + fold(city);
+        const item = counts.get(key) || { street, city, count: 0 };
+        item.count++; counts.set(key, item); usable++;
+      }
+    }
+    return { items: [...counts.values()].sort((a,b) => b.count-a.count), completed, usable };
+  }
+  async function loadLeaflet() {
+    if (window.L) return;
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise((resolve, reject) => {
+      if (!document.querySelector('link[data-zippe-leaflet]')) {
+        const css = document.createElement('link'); css.rel = 'stylesheet';
+        css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; css.dataset.zippeLeaflet = '1';
+        document.head.appendChild(css);
+      }
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.onload = resolve; script.onerror = () => reject(new Error('Não foi possível carregar o mapa.'));
+      document.head.appendChild(script);
+    });
+    return leafletPromise;
+  }
+  function ensureOverlay() {
+    if ($(MAP_ID)) return;
+    const overlay = document.createElement('div');
+    overlay.id = MAP_ID;
+    overlay.className = 'hidden fixed inset-0 z-[100] bg-slate-950/95 p-2 sm:p-5';
+    overlay.innerHTML = '<div class="mx-auto flex h-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-blue-400/30 bg-slate-950 shadow-2xl"><div class="flex flex-wrap items-center justify-between gap-3 border-b border-blue-900/70 px-4 py-3 text-white"><div><div class="text-sm font-black tracking-wide text-blue-200">ZIPPÊ CAR • MAPA DE DEMANDA</div><div id="zippeDemandMapSubtitle" class="mt-1 text-xs text-slate-300">Demanda agregada por região</div></div><button type="button" onclick="ZippeDemandMap.close()" class="rounded-xl border border-slate-600 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">Fechar ✕</button></div><div id="zippeDemandMapStatus" class="px-4 py-2 text-xs text-blue-200">Carregando mapa…</div><div class="relative min-h-0 flex-1"><div id="zippeDemandLeaflet" class="absolute inset-0"></div><div class="absolute bottom-4 left-4 z-[500] rounded-xl border border-blue-300/20 bg-slate-950/90 p-3 text-[10px] font-bold text-white shadow-xl"><div class="mb-2 text-blue-200">INTENSIDADE DE DEMANDA</div><div class="flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-sky-300"></i> Movimento médio</div><div class="mt-1 flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-blue-500"></i> Alta demanda</div><div class="mt-1 flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-blue-800 ring-2 ring-blue-300"></i> Demanda muito alta</div></div></div></div>';
+    document.body.appendChild(overlay);
+  }
+  async function renderMap(points, subtitle, status) {
+    ensureOverlay();
+    await loadLeaflet();
+    const overlay = $(MAP_ID); overlay.classList.remove('hidden');
+    $('zippeDemandMapSubtitle').textContent = subtitle || 'Demanda agregada por região';
+    $('zippeDemandMapStatus').textContent = status || (points.length ? points.length + ' áreas agregadas • zoom e arraste disponíveis' : 'Ainda não há dados de demanda disponíveis.');
+    if (mapInstance) { mapInstance.remove(); mapInstance = null; }
+    mapInstance = window.L.map('zippeDemandLeaflet', { zoomControl: true, scrollWheelZoom: true }).setView([-22.75, -50.38], 13);
+    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19
+    }).addTo(mapInstance);
+    const bounds = [];
+    for (const p of points || []) {
+      if (!Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lon))) continue;
+      const n = Number(p.count) || 0;
+      const high = n >= 30, medium = n >= 10;
+      const color = high ? '#082f91' : medium ? '#1675ed' : '#7dd3fc';
+      const marker = window.L.circleMarker([Number(p.lat), Number(p.lon)], {
+        radius: Math.min(23, 5 + Math.sqrt(n) * 1.45), color: high ? '#93c5fd' : color,
+        weight: high ? 2 : 1, fillColor: color, fillOpacity: .78
+      }).addTo(mapInstance);
+      marker.bindTooltip('Demanda agregada: ' + n + ' registros', { direction: 'top' });
+      bounds.push([Number(p.lat), Number(p.lon)]);
+    }
+    if (bounds.length) mapInstance.fitBounds(bounds, { padding: [35, 35], maxZoom: 15 });
+    setTimeout(() => mapInstance && mapInstance.invalidateSize(), 120);
+  }
+  async function geocodeStreet(item) {
+    const key = fold(item.street + '|' + item.city);
+    if (geocodeCache.has(key)) return geocodeCache.get(key);
+    const query = [item.street, item.city || 'Cândido Mota', 'SP', 'Brasil'].filter(Boolean).join(', ');
+    const url = 'https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(query) + '&lat=-22.75&lon=-50.38';
+    try {
+      const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (!response.ok) return null;
+      const data = await response.json();
+      const coords = data?.features?.[0]?.geometry?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) return null;
+      const point = { lat: Math.round(Number(coords[1]) * 1000) / 1000, lon: Math.round(Number(coords[0]) * 1000) / 1000 };
+      geocodeCache.set(key, point); return point;
+    } catch (_) { return null; }
+  }
+  async function saveAggregated(points, stats) {
+    const session = await window.ZippeCloudSync?.getControlSession?.();
+    if (!session?.access_token || !session?.user?.id) throw new Error('Entre na conta administrativa autorizada para salvar o mapa.');
+    const response = await fetch(SUPABASE_URL + '/rest/v1/zippe_demand_map?id=eq.1', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json', apikey: SUPABASE_KEY,
+        Authorization: 'Bearer ' + session.access_token,
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({ id: 1, owner_id: session.user.id, data: { points, stats, generated_at: new Date().toISOString() } })
+    });
+    if (!response.ok) throw new Error('Não foi possível salvar os dados agregados no Supabase (' + response.status + ').');
+  }
+  async function loadForDriver(token) {
+    const response = await fetch(SUPABASE_URL + '/rest/v1/rpc/zippe_public_demand_map', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+      body: JSON.stringify({ p_token: token })
+    });
+    if (!response.ok) throw new Error('Não foi possível consultar o mapa compartilhado.');
+    const result = await response.json();
+    if (!result || !result.data) throw new Error('Mapa ainda não publicado pela administração.');
+    return result;
+  }
+  async function buildFromAnnualCsv() {
+    const raw = $('annualRawTextarea')?.value || '';
+    if (!raw.trim()) throw new Error('Primeiro carregue o CSV na área Desempenho Anual (Sócios).');
+    const extracted = extractDemand(raw);
+    if (!extracted.items.length) throw new Error('Não encontrei origens ou destinos válidos nas corridas finalizadas.');
+    const candidates = extracted.items.slice(0, 120);
+    const pointsByCell = new Map();
+    let geocoded = 0, processed = 0;
+    ensureOverlay(); $(MAP_ID).classList.remove('hidden');
+    $('zippeDemandMapStatus').textContent = 'Preparando ' + candidates.length + ' ruas mais recorrentes. Endereços e números de casas não são enviados ao mapa.';
+    await loadLeaflet();
+    if (mapInstance) { mapInstance.remove(); mapInstance = null; }
+    mapInstance = window.L.map('zippeDemandLeaflet').setView([-22.75, -50.38], 13);
+    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }).addTo(mapInstance);
+    for (const item of candidates) {
+      const point = await geocodeStreet(item);
+      processed++;
+      if (point) {
+        geocoded++;
+        const cell = point.lat.toFixed(3) + '|' + point.lon.toFixed(3);
+        const current = pointsByCell.get(cell) || { ...point, count: 0 };
+        current.count += item.count; pointsByCell.set(cell, current);
+      }
+      $('zippeDemandMapStatus').textContent = 'Localizando regiões: ' + processed + '/' + candidates.length + ' • ' + geocoded + ' ruas localizadas';
+      if (processed < candidates.length) await new Promise(resolve => setTimeout(resolve, 350));
+    }
+    const points = [...pointsByCell.values()].filter(p => p.count >= 3);
+    if (!points.length) throw new Error('Não foi possível localizar áreas suficientes para montar o mapa.');
+    const stats = { completed_rides: extracted.completed, usable_address_mentions: extracted.usable, streets_considered: candidates.length, streets_geocoded: geocoded, points: points.length };
+    await saveAggregated(points, stats);
+    await renderMap(points, 'Histórico anual • ' + extracted.completed.toLocaleString('pt-BR') + ' corridas finalizadas', 'Mapa atualizado e compartilhado • ' + geocoded + '/' + candidates.length + ' ruas localizadas • ' + points.length + ' áreas agregadas.');
+  }
+  async function openDriverMap() {
+    const token = clean($('driverTokenInput')?.value).toUpperCase();
+    if (!token) throw new Error('Acesse primeiro seu painel com o token individual.');
+    const result = await loadForDriver(token);
+    const data = result.data;
+    await renderMap(data.points || [], 'Mapa compartilhado da demanda • atualizado em ' + new Date(data.generated_at || result.updated_at || Date.now()).toLocaleString('pt-BR'));
+  }
+  function close() {
+    if (mapInstance) { mapInstance.remove(); mapInstance = null; }
+    $(MAP_ID)?.classList.add('hidden');
+  }
+  async function openAdmin() {
+    try {
+      $('zippeDemandMapStatus') && ($('zippeDemandMapStatus').textContent = 'Lendo o CSV anual e agrupando a demanda…');
+      await buildFromAnnualCsv();
+    } catch (error) {
+      ensureOverlay(); $(MAP_ID).classList.remove('hidden');
+      $('zippeDemandMapStatus').textContent = error.message || 'Falha ao montar o mapa.';
+      if (window.showToast) window.showToast(error.message || 'Falha ao montar o mapa.', 'error');
+    }
+  }
+  async function openDriver() {
+    ensureOverlay(); $(MAP_ID).classList.remove('hidden');
+    $('zippeDemandMapStatus').textContent = 'Consultando mapa compartilhado…';
+    try { await openDriverMap(); }
+    catch (error) { $('zippeDemandMapStatus').textContent = error.message; if (window.showToast) window.showToast(error.message, 'error'); }
+  }
+  window.ZippeDemandMap = { openAdmin, openDriver, close };
+})();
