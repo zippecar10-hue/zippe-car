@@ -1102,27 +1102,20 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label for="bonusCampStartDateInput" class="block text-xs font-bold text-slate-700 mb-1">
-                      Data de Início da Campanha
-                    </label>
-                    <input
-                      id="bonusCampStartDateInput"
-                      type="date"
-                      onchange="previewDriverCampaignBudget()"
-                      class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]"
-                    />
+                    <label for="bonusCampStartDateInput" class="block text-xs font-bold text-slate-700 mb-1">Data de Início da Campanha</label>
+                    <input id="bonusCampStartDateInput" type="date" onchange="previewDriverCampaignBudget()" class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
                   </div>
-
                   <div>
-                    <label for="bonusCampEndDateInput" class="block text-xs font-bold text-slate-700 mb-1">
-                      Data Final da Campanha
-                    </label>
-                    <input
-                      id="bonusCampEndDateInput"
-                      type="date"
-                      onchange="previewDriverCampaignBudget()"
-                      class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]"
-                    />
+                    <label for="bonusCampStartTimeInput" class="block text-xs font-bold text-slate-700 mb-1">Horário de Início</label>
+                    <input id="bonusCampStartTimeInput" type="time" value="00:00" onchange="previewDriverCampaignBudget()" class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
+                  </div>
+                  <div>
+                    <label for="bonusCampEndDateInput" class="block text-xs font-bold text-slate-700 mb-1">Data Final da Campanha</label>
+                    <input id="bonusCampEndDateInput" type="date" onchange="previewDriverCampaignBudget()" class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
+                  </div>
+                  <div>
+                    <label for="bonusCampEndTimeInput" class="block text-xs font-bold text-slate-700 mb-1">Horário de Encerramento</label>
+                    <input id="bonusCampEndTimeInput" type="time" value="23:59" onchange="previewDriverCampaignBudget()" class="w-full rounded-xl border border-blue-200 bg-[#F0F5FF]/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]" />
                   </div>
                 </div>
 
@@ -5841,51 +5834,30 @@
       }
 
       function evaluateBonusCampaignPeriod(camp) {
-        const todayIso = getTodayIsoLocal();
         const startIso = String(camp?.startDate || '').trim();
         const endIso = String(camp?.endDate || '').trim();
+        const startTime = String(camp?.startTime || '00:00').trim() || '00:00';
+        const endTime = String(camp?.endTime || '23:59').trim() || '23:59';
         const startBr = formatIsoDateBrLocal(startIso);
         const endBr = formatIsoDateBrLocal(endIso);
+        const now = new Date();
+        const startAt = startIso ? new Date(startIso + 'T' + startTime + ':00') : null;
+        const endAt = endIso ? new Date(endIso + 'T' + endTime + ':59.999') : null;
+        const startLabel = startBr ? (camp?.startTime ? startBr + ' às ' + startTime : startBr) : '';
+        const endLabel = endBr ? (camp?.endTime ? endBr + ' às ' + endTime : endBr) : '';
 
         let periodLabel = '';
-        if (startBr && endBr) {
-          periodLabel = `De ${startBr} até ${endBr}`;
-        } else if (startBr) {
-          periodLabel = `A partir de ${startBr}`;
-        } else if (endBr) {
-          periodLabel = `Até ${endBr}`;
-        }
+        if (startLabel && endLabel) periodLabel = `De ${startLabel} até ${endLabel}`;
+        else if (startLabel) periodLabel = `A partir de ${startLabel}`;
+        else if (endLabel) periodLabel = `Até ${endLabel}`;
 
-        if (startIso && todayIso < startIso) {
-          return {
-            status: 'upcoming',
-            isWithinPeriod: false,
-            startBr,
-            endBr,
-            periodLabel,
-            badgeText: `Agendada (inicia em ${startBr})`
-          };
+        if (startAt && now < startAt) {
+          return { status: 'upcoming', isWithinPeriod: false, startBr, endBr, periodLabel, badgeText: `Agendada (inicia em ${startLabel})` };
         }
-
-        if (endIso && todayIso > endIso) {
-          return {
-            status: 'expired',
-            isWithinPeriod: false,
-            startBr,
-            endBr,
-            periodLabel,
-            badgeText: `Encerrada em ${endBr}`
-          };
+        if (endAt && now > endAt) {
+          return { status: 'expired', isWithinPeriod: false, startBr, endBr, periodLabel, badgeText: `Encerrada em ${endLabel}` };
         }
-
-        return {
-          status: 'active',
-          isWithinPeriod: true,
-          startBr,
-          endBr,
-          periodLabel,
-          badgeText: periodLabel || 'Vigência contínua'
-        };
+        return { status: 'active', isWithinPeriod: true, startBr, endBr, periodLabel, badgeText: periodLabel || 'Vigência contínua' };
       }
 
       function createDefaultBonusState() {
@@ -6242,6 +6214,8 @@
         const description = String(getElementSafe('bonusCampDescInput')?.value || '').trim();
         const startDate = String(getElementSafe('bonusCampStartDateInput')?.value || '').trim();
         const endDate = String(getElementSafe('bonusCampEndDateInput')?.value || '').trim();
+        const startTime = String(getElementSafe('bonusCampStartTimeInput')?.value || '00:00').trim() || '00:00';
+        const endTime = String(getElementSafe('bonusCampEndTimeInput')?.value || '23:59').trim() || '23:59';
         const targetMode = getElementSafe('bonusCampAudienceSelect')?.value === 'selected' ? 'selected' : 'all';
 
         let targetDriverIds = [];
@@ -6261,8 +6235,8 @@
           return;
         }
 
-        if (startDate && endDate && startDate > endDate) {
-          showToast('A data de início não pode ser maior que a data final da campanha.', 'error');
+        if (startDate && endDate && new Date(startDate + 'T' + startTime) >= new Date(endDate + 'T' + endTime)) {
+          showToast('O início da campanha precisa ser anterior ao encerramento.', 'error');
           return;
         }
 
@@ -6297,6 +6271,8 @@
           description: description || 'Meta promocional ativa da central Zippê Car.',
           startDate,
           endDate,
+          startTime,
+          endTime,
           targetMode,
           targetDriverIds,
           active: true
@@ -6308,6 +6284,8 @@
         setValueSafe('bonusCampDescInput', '');
         setValueSafe('bonusCampStartDateInput', '');
         setValueSafe('bonusCampEndDateInput', '');
+        setValueSafe('bonusCampStartTimeInput', '00:00');
+        setValueSafe('bonusCampEndTimeInput', '23:59');
         setValueSafe('bonusCampAudienceSelect', 'all');
         toggleNewCampaignDriverSelector();
         previewDriverCampaignBudget();
@@ -6338,12 +6316,14 @@
         } else if (field === 'target' || field === 'reward') {
           const num = round2(parseFloat(rawVal));
           if (!Number.isNaN(num) && num >= 0) camp[field] = num;
-        } else if (field === 'startDate' || field === 'endDate') {
+        } else if (['startDate', 'endDate', 'startTime', 'endTime'].includes(field)) {
           const val = String(rawVal || '').trim();
-          const nextStart = field === 'startDate' ? val : String(camp.startDate || '');
-          const nextEnd = field === 'endDate' ? val : String(camp.endDate || '');
-          if (nextStart && nextEnd && nextStart > nextEnd) {
-            showToast('A data de início não pode ser posterior à data final.', 'error');
+          const nextStartDate = field === 'startDate' ? val : String(camp.startDate || '');
+          const nextEndDate = field === 'endDate' ? val : String(camp.endDate || '');
+          const nextStartTime = field === 'startTime' ? (val || '00:00') : String(camp.startTime || '00:00');
+          const nextEndTime = field === 'endTime' ? (val || '23:59') : String(camp.endTime || '23:59');
+          if (nextStartDate && nextEndDate && new Date(nextStartDate + 'T' + nextStartTime) >= new Date(nextEndDate + 'T' + nextEndTime)) {
+            showToast('O início da campanha precisa ser anterior ao encerramento.', 'error');
             renderBonusAdminSection();
             return;
           }
@@ -6920,21 +6900,19 @@
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-blue-200/70">
                     <div class="flex items-center justify-between gap-2 bg-white rounded-xl border border-blue-200 px-2.5 py-1.5">
                       <label class="text-[10px] font-extrabold uppercase text-slate-500 shrink-0">Início:</label>
-                      <input
-                        type="date"
-                        value="${String(camp.startDate || '')}"
-                        onchange="updateBonusCampaignField('${camp.id}', 'startDate', this.value)"
-                        class="text-xs font-bold text-[#002366] focus:outline-none"
-                      />
+                      <input type="date" value="${String(camp.startDate || '')}" onchange="updateBonusCampaignField('${camp.id}', 'startDate', this.value)" class="text-xs font-bold text-[#002366] focus:outline-none" />
+                    </div>
+                    <div class="flex items-center justify-between gap-2 bg-white rounded-xl border border-blue-200 px-2.5 py-1.5">
+                      <label class="text-[10px] font-extrabold uppercase text-slate-500 shrink-0">Horário inicial:</label>
+                      <input type="time" value="${String(camp.startTime || '00:00')}" onchange="updateBonusCampaignField('${camp.id}', 'startTime', this.value)" class="text-xs font-bold text-[#002366] focus:outline-none" />
                     </div>
                     <div class="flex items-center justify-between gap-2 bg-white rounded-xl border border-blue-200 px-2.5 py-1.5">
                       <label class="text-[10px] font-extrabold uppercase text-slate-500 shrink-0">Final:</label>
-                      <input
-                        type="date"
-                        value="${String(camp.endDate || '')}"
-                        onchange="updateBonusCampaignField('${camp.id}', 'endDate', this.value)"
-                        class="text-xs font-bold text-[#002366] focus:outline-none"
-                      />
+                      <input type="date" value="${String(camp.endDate || '')}" onchange="updateBonusCampaignField('${camp.id}', 'endDate', this.value)" class="text-xs font-bold text-[#002366] focus:outline-none" />
+                    </div>
+                    <div class="flex items-center justify-between gap-2 bg-white rounded-xl border border-blue-200 px-2.5 py-1.5">
+                      <label class="text-[10px] font-extrabold uppercase text-slate-500 shrink-0">Horário final:</label>
+                      <input type="time" value="${String(camp.endTime || '23:59')}" onchange="updateBonusCampaignField('${camp.id}', 'endTime', this.value)" class="text-xs font-bold text-[#002366] focus:outline-none" />
                     </div>
                   </div>
 
