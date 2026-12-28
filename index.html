@@ -9468,7 +9468,7 @@ return {
       function expireAllPassengerPoints() {
         let changed = false;
         (passengerState.passengers || []).forEach(pax => {
-          if (!Array.isArray(pax.pointLots)) changed = true;
+          if (!Array.isArray(pax.pointLots) || Number(pax.pointExpiryPolicyVersion || 0) < 1) changed = true;
           if (expirePassengerPoints(pax) > 0) changed = true;
         });
         if (changed) savePassengerState();
@@ -11636,6 +11636,7 @@ return {
       }
 
       function renderPassengerAdminSection() {
+        expireAllPassengerPoints();
         const m = getMarginProtectionMetrics(passengerState);
         setValueSafe('paxWelcomePointsInput', passengerState.welcomePoints ?? 15);
         setValueSafe('paxPointValidityStartMonth', passengerState.pointValidityStartMonth || '');
@@ -12012,6 +12013,9 @@ return {
         setTextSafe('paxCardName', pax.name);
         setTextSafe('paxCardToken', `Código: ${pax.token}`);
         setTextSafe('paxCardPhone', `WhatsApp: ${pax.phone || '—'}`);
+        const needsMonthlyExpiryMigration = Number(pax.pointExpiryPolicyVersion || 0) < 1;
+        const expiredPoints = expirePassengerPoints(pax);
+        if (needsMonthlyExpiryMigration || expiredPoints > 0) savePassengerState();
         const currentPoints = Number(pax.points || 0);
         setTextSafe('paxCardPoints', `${currentPoints} pts`);
         const nextExpiry = getPassengerNextPointExpiry(pax);
