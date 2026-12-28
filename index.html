@@ -9353,30 +9353,16 @@ return {
         });
       }
 
-      function getPassengerPointValidityDays(stateObj = passengerState) {
-        const n = Number(stateObj?.pointValidityDays || 30);
-        return [30, 60, 90].includes(n) ? n : 30;
-      }
-
-      function addDaysIso(baseIso, days) {
-        const d = baseIso ? new Date(`${baseIso}T12:00:00`) : new Date();
-        d.setDate(d.getDate() + Number(days || 60));
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      }
-
-      function getPassengerCampaignExpiryISO(creditedDateISO, stateObj = passengerState) {
-        const date = String(creditedDateISO || getTodayIsoLocal());
-        const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        if (!match) return addDaysIso(date, getPassengerPointValidityDays(stateObj));
+      function getPassengerMonthEndISO(baseIso = getTodayIsoLocal()) {
+        const match = String(baseIso || '').match(/^(\\d{4})-(\\d{2})-\\d{2}$/);
+        if (!match) return getPassengerMonthEndISO(getTodayIsoLocal());
         const year = Number(match[1]), month = Number(match[2]);
-        const startMonth = Number(stateObj?.pointValidityStartMonth || 0);
-        const endMonth = Number(stateObj?.pointValidityEndMonth || 0);
-        if (startMonth < 1 || startMonth > 12 || endMonth < 1 || endMonth > 12) return addDaysIso(date, getPassengerPointValidityDays(stateObj));
-        const insidePeriod = startMonth <= endMonth ? month >= startMonth && month <= endMonth : month >= startMonth || month <= endMonth;
-        if (!insidePeriod) return addDaysIso(date, getPassengerPointValidityDays(stateObj));
-        const expiryYear = startMonth > endMonth && month >= startMonth ? year + 1 : year;
-        const lastDay = new Date(expiryYear, endMonth, 0).getDate();
-        return `${expiryYear}-${String(endMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+        const lastDay = new Date(year, month, 0).getDate();
+        return `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      }
+
+      function getPassengerCampaignExpiryISO(creditedDateISO) {
+        return getPassengerMonthEndISO(creditedDateISO || getTodayIsoLocal());
       }
 
       function ensurePassengerPointLots(pax) {
@@ -9411,6 +9397,15 @@ return {
             if (excess <= 0) break;
           }
         }
+        // Migração única: preserva o saldo existente e unifica o vencimento
+        // no fechamento do mês corrente, eliminando datas individuais antigas.
+        if (Number(pax.pointExpiryPolicyVersion || 0) < 1) {
+          const monthlyExpiry = getPassengerMonthEndISO(getTodayIsoLocal());
+          pax.pointLots.forEach(lot => {
+            if (Number(lot.points || 0) > 0) lot.expiresAtISO = monthlyExpiry;
+          });
+          pax.pointExpiryPolicyVersion = 1;
+        }
         return pax.pointLots;
       }
 
@@ -9418,13 +9413,12 @@ return {
         const amount = Math.max(0, Math.floor(Number(points || 0)));
         if (!pax || !amount) return null;
         ensurePassengerPointLots(pax);
-        const validity = getPassengerPointValidityDays();
+        const creditDate = creditedDateISO || getTodayIsoLocal();
         const lot = {
           id: `pts-${Date.now()}-${Math.floor(Math.random()*10000)}`,
           points: amount,
-          creditedAtISO: creditedDateISO || getTodayIsoLocal(),
-          expiresAtISO: getPassengerCampaignExpiryISO(creditedDateISO || getTodayIsoLocal()),
-          validityDays: validity,
+          creditedAtISO: creditDate,
+          expiresAtISO: getPassengerCampaignExpiryISO(creditDate),
           source: String(source || 'Crédito de pontos')
         };
         pax.pointLots.push(lot);
@@ -12023,8 +12017,8 @@ return {
         const nextExpiry = getPassengerNextPointExpiry(pax);
         const expiryNotice = getElementSafe('paxPointsExpiryNotice');
         if (expiryNotice) {
-          expiryNotice.textContent = nextExpiry
-            ? `${Number(nextExpiry.points || 0)} pontos do seu saldo vencem em ${formatIsoDateBr(nextExpiry.expiresAtISO)}. Os pontos mais próximos do vencimento são usados primeiro.`
+          expiryNotice.textContent = currentPoints > 0 && nextExpiry
+            ? `Seu saldo de ${currentPoints} pontos vence em ${formatIsoDateBr(nextExpiry.expiresAtISO)}.`
             : 'Você não tem pontos com vencimento pendente.';
         }
         setTextSafe('paxRuleMatchNameHint', pax.name);
