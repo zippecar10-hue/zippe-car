@@ -40,12 +40,29 @@
       return header === candidate || header.includes(candidate);
     });
   });
+  const cityFromAddress = (value, suppliedCity) => {
+    const supplied = clean(suppliedCity);
+    if (supplied) return supplied;
+    const text = fold(value);
+    const known = [
+      ['cândido mota', 'Cândido Mota'],
+      ['assis', 'Assis'],
+      ['tarumã', 'Tarumã'],
+      ['palmital', 'Palmital']
+    ];
+    const found = known.find(([needle]) => new RegExp('(^|[^a-z])' + fold(needle) + '([^a-z]|$)').test(text));
+    return found ? found[1] : '';
+  };
   const streetOnly = value => {
     let s = clean(value);
     const f = fold(s);
     if (!s || /informad[oa] pelo passageiro|informad[oa] pelo motorista|^obs\.?$|^obs:|tel\.? pass|nome\/tel|central zipper|nao informado|sem endereco|^\(?referencia|^\(?ref\b/.test(f)) return '';
-    s = s.split(',')[0].split(' - ')[0].replace(/\s*#.*$/, '').replace(/\s+\d+[A-Za-zºª\/-]?.*$/, '').trim();
-    if (s.length < 5 || !/[A-Za-zÀ-ÿ]/.test(s) || /^(partida|destino|referencia|obs\.?)/i.test(s)) return '';
+    const road = s.match(/\b(?:Rua|R\.|Avenida|Av\.|Praça|Praca|Estrada|Rodovia|Alameda|Travessa|Tv\.)\s+[^,]+/i);
+    if (road) s = road[0];
+    else s = s.split(',')[0].split(' - ')[0];
+    s = s.replace(/\s+-\s+(?:Cândido Mota|Assis|Tarumã|Palmital)\b.*$/i, '');
+    s = s.replace(/\s*#.*$/, '').replace(/,?\s+\d+[A-Za-zºª\/-]?.*$/, '').trim();
+    if (s.length < 5 || !/[A-Za-zÀ-ÿ]/.test(s) || /^(partida|destino|referencia|cândido mota|assis|tarumã|palmital|obs\.?)/i.test(s)) return '';
     return s.replace(/\s+/g, ' ');
   };
   function extractDemand(raw) {
@@ -66,11 +83,16 @@
       const rideStatus = fold(cells[ix.status]);
       if (/cancel|rejeitad|expirad|nao compareceu/.test(rideStatus) || !/finalizad|conclu[ií]d|complet|realizad/.test(rideStatus)) continue;
       completed++;
-      const city = ix.city >= 0 ? clean(cells[ix.city]) : '';
+      const originRaw = ix.origin >= 0 ? clean(cells[ix.origin]) : '';
+      const destinationRaw = ix.destination >= 0 ? clean(cells[ix.destination]) : '';
+      const suppliedCity = ix.city >= 0 ? clean(cells[ix.city]) : '';
       for (const col of [ix.origin, ix.destination]) {
         if (col < 0 || col >= cells.length) continue;
-        const street = streetOnly(cells[col]);
+        const rawAddress = col === ix.origin ? originRaw : destinationRaw;
+        const street = streetOnly(rawAddress);
         if (!street) continue;
+        const city = cityFromAddress(rawAddress, suppliedCity);
+        if (!city) continue;
         const key = fold(street) + '|' + fold(city);
         const item = counts.get(key) || { street, city, count: 0 };
         item.count++; counts.set(key, item); usable++;
@@ -139,7 +161,8 @@
   async function geocodeStreet(item) {
     const key = fold(item.street + '|' + item.city);
     if (geocodeCache.has(key)) return geocodeCache.get(key);
-    const query = [item.street, item.city || 'Cândido Mota', 'SP', 'Brasil'].filter(Boolean).join(', ');
+    if (!item.city) return null;
+    const query = [item.street, item.city, 'SP', 'Brasil'].filter(Boolean).join(', ');
     const url = 'https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(query) + '&lat=-22.75&lon=-50.38';
     try {
       const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
@@ -180,11 +203,14 @@
     if (!raw.trim()) throw new Error('Primeiro carregue o CSV na área Desempenho Anual (Sócios).');
     const extracted = extractDemand(raw);
     if (!extracted.items.length) throw new Error('Não encontrei origens ou destinos válidos nas corridas finalizadas.');
+    const totalStreetMentions = extracted.items.reduce((sum, item) => sum + item.count, 0);
     const candidates = extracted.items.slice(0, 120);
+    const selectedMentions = candidates.reduce((sum, item) => sum + item.count, 0);
+    const coveragePercent = totalStreetMentions ? Math.round(selectedMentions / totalStreetMentions * 1000) / 10 : 0;
     const pointsByCell = new Map();
     let geocoded = 0, processed = 0;
     ensureOverlay(); $(MAP_ID).classList.remove('hidden');
-    $('zippeDemandMapStatus').textContent = 'Preparando as ' + candidates.length + ' ruas mais recorrentes (limite atual de geocodificação). Números de casas são removidos antes da consulta.';
+    $('zippeDemandMapStatus').textContent = 'Preparando as ' + candidates.length + ' ruas mais recorrentes. A seleção representa ' + coveragePercent.toLocaleString('pt-BR') + '% dos endereços válidos; números de casas são removidos antes da consulta.';
     await loadLeaflet();
     if (mapInstance) { mapInstance.remove(); mapInstance = null; }
     mapInstance = window.L.map('zippeDemandLeaflet').setView([-22.75, -50.38], 13);
@@ -203,9 +229,9 @@
     }
     const points = [...pointsByCell.values()].filter(p => p.count >= 3);
     if (!points.length) throw new Error('Não foi possível localizar áreas suficientes para montar o mapa.');
-    const stats = { completed_rides: extracted.completed, usable_address_mentions: extracted.usable, streets_considered: candidates.length, streets_geocoded: geocoded, points: points.length };
+    const stats = { completed_rides: extracted.completed, usable_address_mentions: extracted.usable, identifiable_city_mentions: totalStreetMentions, selected_mentions: selectedMentions, coverage_percent: coveragePercent, streets_considered: candidates.length, streets_geocoded: geocoded, points: points.length };
     await saveAggregated(points, stats);
-    await renderMap(points, 'Histórico anual • ' + extracted.completed.toLocaleString('pt-BR') + ' corridas finalizadas', 'Mapa atualizado e compartilhado • ' + geocoded + '/' + candidates.length + ' ruas localizadas • ' + points.length + ' áreas agregadas.');
+    await renderMap(points, 'Histórico anual • ' + extracted.completed.toLocaleString('pt-BR') + ' corridas finalizadas', 'Mapa compartilhado • ' + geocoded + '/' + candidates.length + ' ruas localizadas • cobertura selecionada de ' + coveragePercent.toLocaleString('pt-BR') + '% dos endereços identificáveis • ' + points.length + ' áreas agregadas.');
   }
   async function openDriverMap() {
     const token = clean($('driverTokenInput')?.value).toUpperCase();
