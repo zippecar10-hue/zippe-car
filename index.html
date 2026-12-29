@@ -12650,6 +12650,7 @@ return {
           const gross=Number(dfmDailyGross[key]||0),fee=Number(dfmDailyFees[key]||0);
           return sum+(gross>0?Math.max(0,gross-fee):0);
         },0);
+        if (!(summaryGross > 0)) summaryRideNet = null;
         summaryExpenses = rows.filter(x=>String(x.date||'')>=weekStartKey&&String(x.date||'')<=weekEndKey)
           .reduce((sum,x)=>sum+Number(x.amount||0),0);
         summaryBalance = summaryIncome - summaryExpenses;
