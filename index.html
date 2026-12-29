@@ -2650,8 +2650,14 @@
                   <div id="dfmCashflowChart" class="mt-3 grid grid-cols-7 gap-2"></div>
                   <div id="dfmDailySummary" class="mt-4 rounded-xl border border-blue-100 bg-white p-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <strong class="text-xs font-black text-[#002366]">Resumo do dia selecionado</strong>
-                      <span id="dfmSelectedDayLabel" class="text-[10px] font-bold text-slate-500">Hoje</span>
+                      <div class="flex min-w-0 flex-col gap-1">
+                        <strong id="dfmSummaryHeading" class="text-xs font-black text-[#002366]">Resumo do dia selecionado</strong>
+                        <span id="dfmSelectedDayLabel" class="text-[10px] font-bold text-slate-500">Hoje</span>
+                      </div>
+                      <div class="inline-flex shrink-0 rounded-xl border border-blue-100 bg-[#F0F5FF] p-1" role="group" aria-label="Alternar resumo diário ou semanal">
+                        <button id="dfmSummaryDayButton" type="button" onclick="dfmSetSummaryMode('day')" aria-pressed="true" class="rounded-lg bg-[#002366] px-3 py-2 text-[10px] font-black text-white shadow-sm transition-all">Dia</button>
+                        <button id="dfmSummaryWeekButton" type="button" onclick="dfmSetSummaryMode('week')" aria-pressed="false" class="rounded-lg px-3 py-2 text-[10px] font-black text-[#002366] transition-all hover:bg-white">Semana</button>
+                      </div>
                     </div>
                     <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <div><p class="text-[10px] text-slate-500">Faturamento bruto</p><strong id="dfmDayGross" class="text-sm text-[#002366]">R$ 0,00</strong></div>
@@ -2659,8 +2665,8 @@
                       <div><p class="text-[10px] text-slate-500">Repasse Zippê</p><strong id="dfmDayFee" class="text-sm text-[#002366]">R$ 0,00</strong></div>
                       <div><p class="text-[10px] text-slate-500">Líquido das corridas</p><strong id="dfmDayRideNet" class="text-sm text-[#002366]">R$ 0,00</strong></div>
                       <div><p class="text-[10px] text-slate-500">Bônus pagos</p><strong id="dfmDayBonus" class="text-sm text-[#1685D5]">R$ 0,00</strong></div>
-                      <div><p class="text-[10px] text-slate-500">Ganhos líquidos do dia</p><strong id="dfmDayIncome" class="text-sm text-[#002366]">R$ 0,00</strong></div>
-                      <div><p class="text-[10px] text-slate-500">Despesas do dia</p><strong id="dfmDayExpenses" class="text-sm text-rose-600">R$ 0,00</strong></div>
+                      <div><p id="dfmDayIncomeLabel" class="text-[10px] text-slate-500">Ganhos líquidos do dia</p><strong id="dfmDayIncome" class="text-sm text-[#002366]">R$ 0,00</strong></div>
+                      <div><p id="dfmDayExpensesLabel" class="text-[10px] text-slate-500">Despesas do dia</p><strong id="dfmDayExpenses" class="text-sm text-rose-600">R$ 0,00</strong></div>
                       <div class="rounded-lg bg-[#F0F5FF] p-2"><p class="text-[10px] font-bold text-slate-500">Saldo após despesas</p><strong id="dfmDayBalance" class="text-base font-black text-[#002366]">R$ 0,00</strong></div>
                     </div>
                     <p class="mt-2 text-[10px] text-slate-400">Toque em uma barra para consultar outro dia. A taxa aparece acima da barra azul quando há registro histórico do percentual.</p>
@@ -12487,6 +12493,7 @@ return {
     let dfmDailyBonus = {};
     let dfmDailyRates = {};
     let dfmSelectedCashflowDay = '';
+    let dfmSummaryMode = 'day';
     let dfmSelectedCashflowBar = null;
     let dfmTrackingPromise = null;
     let dfmTrackingLastResult = null;
@@ -12497,6 +12504,11 @@ return {
       return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
     }
     function dfmLocalMonthKey(date = new Date()) { return dfmLocalDateKey(date).slice(0,7); }
+    function dfmSetSummaryMode(mode) {
+      dfmSummaryMode = mode === 'week' ? 'week' : 'day';
+      dfmRenderExpenses();
+    }
+    window.dfmSetSummaryMode = dfmSetSummaryMode;
     async function dfmTrackDriverEstimate() {
       if (dfmTrackingPromise) return dfmTrackingPromise;
       const token = String(ZippeFleetModule.getActiveDriverToken() || '').trim().toUpperCase();
@@ -12607,15 +12619,79 @@ return {
       const selectedDate = new Date(selectedDay + 'T12:00:00');
       const selectedLabel = Number.isNaN(selectedDate.getTime()) ? selectedDay : selectedDate.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});
       const setDailyText = (id,value) => { const el=document.getElementById(id); if(el)el.textContent=value; };
-      setDailyText('dfmSelectedDayLabel',selectedLabel);
-      setDailyText('dfmDayGross',dayGross > 0 ? money(dayGross) : '—');
-      setDailyText('dfmDayRate',dayRate !== undefined && dayRate !== null ? Number(dayRate).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%' : 'Não registrado');
-      setDailyText('dfmDayFee',dayGross > 0 ? money(dayFee) : '—');
-      setDailyText('dfmDayRideNet',dayRideNet !== null ? money(dayRideNet) : '—');
-      setDailyText('dfmDayBonus',money(dayBonus));
-      setDailyText('dfmDayIncome',money(dayIncome));
-      setDailyText('dfmDayExpenses',money(dayExpenses));
-      setDailyText('dfmDayBalance',money(dayIncome-dayExpenses));
+      let summaryLabel = selectedLabel;
+      let summaryGross = dayGross;
+      let summaryFee = dayFee;
+      let summaryRideNet = dayRideNet;
+      let summaryBonus = dayBonus;
+      let summaryIncome = dayIncome;
+      let summaryExpenses = dayExpenses;
+      let summaryBalance = dayIncome - dayExpenses;
+      let summaryRate = dayRate !== undefined && dayRate !== null
+        ? Number(dayRate).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'
+        : 'Não registrado';
+      let summaryHeading = 'Resumo do dia selecionado';
+      let summaryIncomeLabel = 'Ganhos líquidos do dia';
+      let summaryExpensesLabel = 'Despesas do dia';
+      let summaryNote = 'Toque em uma barra para consultar outro dia. A taxa aparece acima da barra azul quando há registro histórico do percentual.';
+      if (dfmSummaryMode === 'week' && !Number.isNaN(selectedDate.getTime())) {
+        const weekStart = new Date(selectedDate);
+        weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekEnd.getDate() + 6);
+        const weekStartKey = dfmLocalDateKey(weekStart);
+        const weekEndKey = dfmLocalDateKey(weekEnd);
+        const weekKeys = Array.from({length:7},(_,i)=>{const d=new Date(weekStart);d.setDate(d.getDate()+i);return dfmLocalDateKey(d);});
+        summaryGross = weekKeys.reduce((sum,key)=>sum+Number(dfmDailyGross[key]||0),0);
+        summaryFee = weekKeys.reduce((sum,key)=>sum+Number(dfmDailyFees[key]||0),0);
+        summaryBonus = weekKeys.reduce((sum,key)=>sum+Number(dfmDailyBonus[key]||0),0);
+        summaryIncome = weekKeys.reduce((sum,key)=>sum+Number(dfmDailyEarnings[key]||0),0);
+        summaryRideNet = weekKeys.reduce((sum,key)=>{
+          const gross=Number(dfmDailyGross[key]||0),fee=Number(dfmDailyFees[key]||0);
+          return sum+(gross>0?Math.max(0,gross-fee):0);
+        },0);
+        summaryExpenses = rows.filter(x=>String(x.date||'')>=weekStartKey&&String(x.date||'')<=weekEndKey)
+          .reduce((sum,x)=>sum+Number(x.amount||0),0);
+        summaryBalance = summaryIncome - summaryExpenses;
+        const hasWeekRate = weekKeys.some(key=>dfmDailyRates[key]!==undefined&&dfmDailyRates[key]!==null);
+        summaryRate = hasWeekRate ? 'Varia por dia' : 'Não registrado';
+        const shortDate = date => date.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+        summaryLabel = 'Segunda '+shortDate(weekStart)+' – domingo '+shortDate(weekEnd);
+        summaryHeading = 'Resumo da semana selecionada';
+        summaryIncomeLabel = 'Ganhos líquidos da semana';
+        summaryExpensesLabel = 'Despesas da semana';
+        if (weekStart.getMonth() !== weekEnd.getMonth() || weekStart.getFullYear() !== weekEnd.getFullYear()) {
+          summaryNote = 'Semana de segunda a domingo. Atenção: as despesas de meses anteriores não aparecem porque o histórico carregado nesta área mantém somente o mês atual.';
+        } else {
+          summaryNote = 'Totais da semana de segunda a domingo, somando os valores diários já registrados. A taxa pode variar conforme o dia.';
+        }
+      }
+      const dayButton = document.getElementById('dfmSummaryDayButton');
+      const weekButton = document.getElementById('dfmSummaryWeekButton');
+      if (dayButton) {
+        const active = dfmSummaryMode === 'day';
+        dayButton.className = 'rounded-lg px-3 py-2 text-[10px] font-black transition-all ' + (active ? 'bg-[#002366] text-white shadow-sm' : 'text-[#002366] hover:bg-white');
+        dayButton.setAttribute('aria-pressed',String(active));
+      }
+      if (weekButton) {
+        const active = dfmSummaryMode === 'week';
+        weekButton.className = 'rounded-lg px-3 py-2 text-[10px] font-black transition-all ' + (active ? 'bg-[#002366] text-white shadow-sm' : 'text-[#002366] hover:bg-white');
+        weekButton.setAttribute('aria-pressed',String(active));
+      }
+      setDailyText('dfmSummaryHeading',summaryHeading);
+      setDailyText('dfmSelectedDayLabel',summaryLabel);
+      setDailyText('dfmDayGross',summaryGross > 0 ? money(summaryGross) : '—');
+      setDailyText('dfmDayRate',summaryRate);
+      setDailyText('dfmDayFee',summaryGross > 0 ? money(summaryFee) : '—');
+      setDailyText('dfmDayRideNet',summaryRideNet !== null ? money(summaryRideNet) : '—');
+      setDailyText('dfmDayBonus',money(summaryBonus));
+      setDailyText('dfmDayIncome',money(summaryIncome));
+      setDailyText('dfmDayExpenses',money(summaryExpenses));
+      setDailyText('dfmDayBalance',money(summaryBalance));
+      setDailyText('dfmDayIncomeLabel',summaryIncomeLabel);
+      setDailyText('dfmDayExpensesLabel',summaryExpensesLabel);
+      const summaryNoteEl = document.querySelector('#dfmDailySummary > p');
+      if (summaryNoteEl) summaryNoteEl.textContent = summaryNote;
       const totalEl=document.getElementById('dfmExpenseTotal'); if(totalEl)totalEl.textContent=money(total);
       const netEl=document.getElementById('dfmNet'); if(netEl)netEl.textContent=money(netAfterExpenses);
       const totalLine=document.getElementById('dfmTotalLine'); if(totalLine)totalLine.textContent=money(netAfterExpenses);
