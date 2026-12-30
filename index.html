@@ -994,13 +994,16 @@
                 <h3 class="text-base font-extrabold text-[#002366]">Motor Inteligente de Proteção de Receita</h3>
                 <p class="text-xs text-slate-500">Controle compartilhado do limite de bonificações dos motoristas e recompensas dos passageiros.</p>
               </div>
-              <span id="bonusProtectionStatus" class="rounded-full px-3 py-1 text-[10px] font-black bg-slate-100 text-slate-600">Calculando orçamento...</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white hover:bg-[#002366]">Configurar teto de prêmios</button>
+                <span id="bonusProtectionStatus" class="rounded-full px-3 py-1 text-[10px] font-black bg-slate-100 text-slate-600">Calculando orçamento...</span>
+              </div>
             </div>
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
               <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[10px] uppercase font-bold text-slate-500">Faturamento bruto</p><p id="bonusProtectionGross" class="text-lg font-black text-[#002366]">R$ 0,00</p></div>
-              <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[10px] uppercase font-bold text-slate-500">Receita Zippê · 13%</p><p id="bonusProtectionCompany" class="text-lg font-black text-[#002366]">R$ 0,00</p></div>
-              <div class="rounded-xl bg-emerald-50 p-3"><p class="text-[10px] uppercase font-bold text-emerald-700">Piso protegido · 10%</p><p id="bonusProtectionFloor" class="text-lg font-black text-emerald-800">R$ 0,00</p></div>
-              <div class="rounded-xl bg-blue-50 p-3"><p class="text-[10px] uppercase font-bold text-blue-700">Teto de prêmios · 3%</p><p id="bonusProtectionLimit" class="text-lg font-black text-blue-800">R$ 0,00</p></div>
+              <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[10px] uppercase font-bold text-slate-500">Repasse real dos motoristas</p><p id="bonusProtectionCompany" class="text-lg font-black text-[#002366]">R$ 0,00</p></div>
+              <div class="rounded-xl bg-emerald-50 p-3"><p class="text-[10px] uppercase font-bold text-emerald-700">Teto configurado</p><p id="bonusProtectionRate" class="text-lg font-black text-emerald-800">3,00%</p></div>
+              <div class="rounded-xl bg-blue-50 p-3"><p class="text-[10px] uppercase font-bold text-blue-700">Orçamento máximo de prêmios</p><p id="bonusProtectionLimit" class="text-lg font-black text-blue-800">R$ 0,00</p></div>
               <div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] uppercase font-bold text-slate-500">Saldo disponível</p><p id="bonusProtectionRemaining" class="text-lg font-black text-[#002366]">R$ 0,00</p></div>
             </div>
             <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div id="bonusProtectionProgress" class="h-full rounded-full bg-emerald-500" style="width:0%"></div></div>
@@ -1009,7 +1012,7 @@
               <span>Passageiros: <strong id="bonusProtectionPassengers">R$ 0,00</strong></span>
               <span>Comprometido: <strong id="bonusProtectionUsed">0%</strong></span>
             </div>
-            <p id="bonusProtectionExplanation" class="text-xs text-slate-600 leading-relaxed">A Zippê reserva 10% do faturamento bruto como piso líquido e limita todos os incentivos somados a 3%.</p>
+            <p id="bonusProtectionExplanation" class="text-xs text-slate-600 leading-relaxed">O teto configurado é aplicado ao faturamento bruto e compartilhado entre motoristas e passageiros. O repasse real da Zippê é exibido separadamente, conforme as taxas individuais dos motoristas.</p>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -2064,15 +2067,14 @@
               <div>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">GESTÃO FINANCEIRA AUTOMÁTICA</span>
                 <h3 class="text-base sm:text-lg font-extrabold text-[#002366] mt-1">Gestor Inteligente de Bonificações</h3>
-                <p id="bonusBudgetDescription" class="text-xs text-slate-500">Usa o faturamento do mesmo mês do ano anterior como referência para planejar campanhas futuras. Reserva 3% do faturamento bruto para bonificações; 10% ficam para a empresa.</p>
+                <p id="bonusBudgetDescription" class="text-xs text-slate-500">Usa o faturamento do mesmo mês do ano anterior como referência para planejar campanhas futuras. O teto de prêmios é configurável e compartilhado entre motoristas e passageiros.</p>
               </div>
-              <div class="flex items-center gap-2 flex-wrap"><span id="bonusBudgetMonthLabel" class="text-xs font-black text-[#0066CC] bg-[#F0F5FF] border border-blue-100 rounded-xl px-3 py-2">Mês atual</span><button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">Configurar taxas</button></div>
+              <div class="flex items-center gap-2 flex-wrap"><span id="bonusBudgetMonthLabel" class="text-xs font-black text-[#0066CC] bg-[#F0F5FF] border border-blue-100 rounded-xl px-3 py-2">Mês atual</span><button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">Configurar teto de prêmios</button></div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div class="rounded-xl bg-[#F0F5FF] border border-blue-100 p-3"><p class="text-[10px] uppercase font-bold text-slate-500">Faturamento bruto das corridas</p><p id="bonusBudgetRevenue" class="text-xl font-black text-[#002366]">R$ 0,00</p></div>
-              <div class="rounded-xl bg-blue-50 border border-blue-100 p-3"><p id="bonusBudgetCompanyRateLabel" class="text-[10px] uppercase font-bold text-blue-700">Parcela total da Zippê (13%)</p><p id="bonusBudgetCompanyRevenue" class="text-xl font-black text-blue-800">R$ 0,00</p></div>
+              <div class="rounded-xl bg-blue-50 border border-blue-100 p-3"><p id="bonusBudgetCompanyRateLabel" class="text-[10px] uppercase font-bold text-blue-700">Repasse real da Zippê</p><p id="bonusBudgetCompanyRevenue" class="text-xl font-black text-blue-800">R$ 0,00</p></div>
               <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3"><p id="bonusBudgetRateLabel" class="text-[10px] uppercase font-bold text-emerald-700">Orçamento de bônus (3% do faturamento bruto)</p><p id="bonusBudgetLimit" class="text-xl font-black text-emerald-700">R$ 0,00</p></div>
-              <div class="rounded-xl bg-green-50 border border-green-100 p-3"><p id="bonusBudgetCompanyRetainedRateLabel" class="text-[10px] uppercase font-bold text-green-700">Fica para a empresa (10%)</p><p id="bonusBudgetCompanyRetained" class="text-xl font-black text-green-800">R$ 0,00</p></div>
               <div class="rounded-xl bg-amber-50 border border-amber-100 p-3"><p class="text-[10px] uppercase font-bold text-amber-700">Bonificações de motoristas</p><p id="bonusBudgetDrivers" class="text-xl font-black text-amber-800">R$ 0,00</p></div>
               <div class="rounded-xl bg-violet-50 border border-violet-100 p-3"><p class="text-[10px] uppercase font-bold text-violet-700">Passageiros (resgates)</p><p id="bonusBudgetPassengers" class="text-xl font-black text-violet-800">R$ 0,00</p></div>
             </div>
@@ -2086,12 +2088,12 @@
 </div>
           <div id="bonusBudgetSettingsModal" class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4">
             <form onsubmit="ZippeAnnualAnalyticsModule.saveBonusBudgetSettings(event)" class="w-full max-w-md rounded-2xl border border-emerald-200 bg-white p-5 shadow-2xl space-y-4">
-              <div class="flex items-start justify-between gap-3"><div><h3 class="text-lg font-black text-[#002366]">Configurar taxas do orçamento</h3><p class="mt-1 text-xs text-slate-500">Ajuste a divisão da parcela da Zippê sem criar outra aba.</p></div><button type="button" onclick="ZippeAnnualAnalyticsModule.closeBonusBudgetSettings()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Fechar">✕</button></div>
-              <div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs font-bold text-blue-900">Parcela total da Zippê mantida em 13% do faturamento bruto.</div>
-              <div><label for="bonusBudgetRateInput" class="mb-1 block text-xs font-bold text-slate-700">Orçamento de bônus (% do faturamento bruto)</label><input id="bonusBudgetRateInput" type="number" min="0" max="13" step="0.01" required class="w-full rounded-xl border border-emerald-200 px-3 py-2.5 text-sm font-bold text-emerald-800" /></div>
-              <div class="rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-900"><div class="flex justify-between gap-2"><span>Fica para a empresa</span><strong id="bonusBudgetCompanyRetainedPreview">10,00%</strong></div><p class="mt-1 text-[11px] text-green-800">Calculado automaticamente: parcela total da Zippê menos orçamento de bônus. Motoristas e passageiros usam o mesmo orçamento compartilhado.</p></div>
+              <div class="flex items-start justify-between gap-3"><div><h3 class="text-lg font-black text-[#002366]">Configurar teto de prêmios</h3><p class="mt-1 text-xs text-slate-500">Defina o percentual máximo do faturamento bruto destinado aos bônus de motoristas e passageiros.</p></div><button type="button" onclick="ZippeAnnualAnalyticsModule.closeBonusBudgetSettings()" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Fechar">✕</button></div>
+              <div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs font-bold text-blue-900">O mesmo limite é compartilhado entre bonificações de motoristas e prêmios de passageiros. O valor inicial permanece em 3%.</div>
+              <div><label for="bonusBudgetRateInput" class="mb-1 block text-xs font-bold text-slate-700">Teto de prêmios (% do faturamento bruto)</label><input id="bonusBudgetRateInput" type="number" min="0" max="100" step="0.01" required class="w-full rounded-xl border border-emerald-200 px-3 py-2.5 text-sm font-bold text-emerald-800" /></div>
+              
               <p id="bonusBudgetSettingsFeedback" class="text-xs text-rose-700" aria-live="polite"></p>
-              <div class="flex justify-end gap-2"><button type="button" onclick="ZippeAnnualAnalyticsModule.closeBonusBudgetSettings()" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">Cancelar</button><button type="submit" class="rounded-xl bg-[#0066CC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#002366]">Salvar taxas</button></div>
+              <div class="flex justify-end gap-2"><button type="button" onclick="ZippeAnnualAnalyticsModule.closeBonusBudgetSettings()" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">Cancelar</button><button type="submit" class="rounded-xl bg-[#0066CC] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#002366]">Salvar teto</button></div>
             </form>
           </div>
 
@@ -6616,15 +6618,14 @@
         const check = ZippeAnnualAnalyticsModule.checkBonusBudgetCapacity(0, period);
         const gross = Math.max(0, Number(check.revenue || 0));
         const rates = ZippeAnnualAnalyticsModule.getBonusBudgetRates();
-        const company = ZippeAnnualAnalyticsModule.getCompanyRevenueForPeriod(period, gross);
+        const company = ZippeAnnualAnalyticsModule.getActualCompanyRevenueForPeriod(period);
         const limit = round2(gross * rates.bonusRate / 100);
-        const floor = round2(Math.max(0, company - limit));
         const used = round2(Number(check.used || 0));
         const remaining = round2(limit - used);
         const pct = limit > 0 ? Math.round((used / limit) * 100) : 0;
         setTextSafe('bonusProtectionGross', formatBRL(gross));
-        setTextSafe('bonusProtectionCompany', formatBRL(company));
-        setTextSafe('bonusProtectionFloor', formatBRL(floor));
+        setTextSafe('bonusProtectionCompany', company === null ? 'Não disponível' : formatBRL(company));
+        setTextSafe('bonusProtectionRate', `${rates.bonusRate.toFixed(2).replace('.', ',')}%`);
         setTextSafe('bonusProtectionLimit', formatBRL(limit));
         setTextSafe('bonusProtectionRemaining', `${remaining < 0 ? '−' : ''}${formatBRL(Math.abs(remaining))}`);
         setTextSafe('bonusProtectionDrivers', formatBRL(ZippeDriverBonusModule.getMonthlyBudgetUsage(period)));
@@ -6637,12 +6638,12 @@
         }
         const status = getElementSafe('bonusProtectionStatus');
         if (status) {
-          status.textContent = gross <= 0 ? 'FATURAMENTO NÃO LANÇADO' : remaining < 0 ? 'LIMITE ULTRAPASSADO' : pct >= 80 ? 'ATENÇÃO AO LIMITE' : 'MARGEM PROTEGIDA';
+          status.textContent = gross <= 0 ? 'FATURAMENTO NÃO LANÇADO' : remaining < 0 ? 'LIMITE ULTRAPASSADO' : pct >= 80 ? 'ATENÇÃO AO LIMITE' : 'ORÇAMENTO DENTRO DO TETO';
           status.className = `rounded-full px-3 py-1 text-[10px] font-black ${gross <= 0 || remaining < 0 ? 'bg-rose-100 text-rose-700' : pct >= 80 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`;
         }
         setTextSafe('bonusProtectionExplanation', gross <= 0
           ? `Não há faturamento registrado para ${period}. O sistema bloqueia novos compromissos até que o faturamento do mês seja lançado.`
-          : `Receita real da Zippê no mês: ${formatBRL(company)}. A reserva de bonificações segue o percentual configurado sobre o faturamento bruto, limitada ao valor disponível da parcela da empresa. Já comprometido: ${formatBRL(used)} de ${formatBRL(limit)}. ${remaining >= 0 ? `Ainda disponível: ${formatBRL(remaining)}.` : `O orçamento excedeu ${formatBRL(Math.abs(remaining))}; novas premiações serão bloqueadas.`}`);
+          : `O repasse real dos motoristas é ${company === null ? 'indisponível para este período' : formatBRL(company)} e não é calculado por percentual fixo. O teto de prêmios está configurado em ${rates.bonusRate.toFixed(2).replace('.', ',')}% do faturamento bruto. Já comprometido: ${formatBRL(used)} de ${formatBRL(limit)}. ${remaining >= 0 ? `Ainda disponível: ${formatBRL(remaining)}.` : `O orçamento excedeu ${formatBRL(Math.abs(remaining))}; novas premiações serão bloqueadas.`}`);
       }
 
       function escapeBonusHtml(value) {
@@ -9054,9 +9055,8 @@
 
       function getBonusBudgetRates() {
         const finance = annualState.companyFinance && typeof annualState.companyFinance === 'object' ? annualState.companyFinance : {};
-        const companyRate = 13;
-        const bonusRate = Math.min(companyRate, Math.max(0, Number(finance.bonusBudgetRatePct ?? 3)));
-        return { companyRate, bonusRate, retainedRate: round2(companyRate - bonusRate) };
+        const bonusRate = Math.min(100, Math.max(0, Number(finance.bonusBudgetRatePct ?? 3)));
+        return { bonusRate };
       }
 
       function getCompanyRevenueForPeriod(period, grossRevenue) {
@@ -9068,23 +9068,21 @@
         return round2(Math.max(0, Number(grossRevenue) || 0) * 0.13);
       }
 
+      function getActualCompanyRevenueForPeriod(period) {
+        const now = new Date();
+        const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        if (String(period) !== currentPeriod || typeof ZippeFleetModule?.getTotalCurrentCommission !== 'function') return null;
+        return round2(Math.max(0, Number(ZippeFleetModule.getTotalCurrentCommission()) || 0));
+      }
+
       function openBonusBudgetSettings() {
         const rates = getBonusBudgetRates();
         const bonusInput = getElementSafe('bonusBudgetRateInput');
-        const preview = getElementSafe('bonusBudgetCompanyRetainedPreview');
         const feedback = getElementSafe('bonusBudgetSettingsFeedback');
         if (bonusInput) bonusInput.value = rates.bonusRate.toFixed(2);
-        if (preview) preview.textContent = rates.retainedRate.toFixed(2).replace('.', ',') + '%';
         if (feedback) feedback.textContent = '';
         const modal = getElementSafe('bonusBudgetSettingsModal');
         if (modal) modal.classList.remove('hidden');
-        if (bonusInput && modal && !modal.dataset.previewBound) {
-          bonusInput.addEventListener('input', () => {
-            const budget = Number(bonusInput.value);
-            if (preview) preview.textContent = Number.isFinite(budget) ? (13 - budget).toFixed(2).replace('.', ',') + '%' : '—';
-          });
-          modal.dataset.previewBound = '1';
-        }
       }
 
       function closeBonusBudgetSettings() {
@@ -9096,8 +9094,8 @@
         if (event) event.preventDefault();
         const bonusRate = Number(getElementSafe('bonusBudgetRateInput')?.value);
         const feedback = getElementSafe('bonusBudgetSettingsFeedback');
-        if (!Number.isFinite(bonusRate) || bonusRate < 0 || bonusRate > 13) {
-          if (feedback) feedback.textContent = 'O orçamento de bônus deve ficar entre 0% e 13% da parcela total da Zippê.';
+        if (!Number.isFinite(bonusRate) || bonusRate < 0 || bonusRate > 100) {
+          if (feedback) feedback.textContent = 'Informe um teto entre 0% e 100% do faturamento bruto.';
           return;
         }
         annualState.companyFinance = annualState.companyFinance && typeof annualState.companyFinance === 'object' ? annualState.companyFinance : {};
@@ -9108,7 +9106,7 @@
         try { ZippeDriverBonusModule.renderBonusAdminSection(); } catch (_) {}
         try { ZippePassengerLoyaltyModule.renderPassengerAdminSection(); } catch (_) {}
         try { renderBonusProtectionInAdmin(); } catch (_) {}
-        showToast('Taxas do orçamento de bônus salvas e sincronizadas!', 'success');
+        showToast('Teto de prêmios salvo e sincronizado!', 'success');
       }
 
       function checkBonusBudgetCapacity(additionalAmount, targetPeriod = '') {
@@ -9165,9 +9163,8 @@
         }
 
         const rates = getBonusBudgetRates();
-        const companyRevenue = getCompanyRevenueForPeriod(yearMonth, revenue);
+        const companyRevenue = getActualCompanyRevenueForPeriod(yearMonth);
         const limit = round2(revenue * rates.bonusRate / 100);
-        const companyRetained = round2(Math.max(0, companyRevenue - limit));
         const drivers = typeof ZippeDriverBonusModule?.getMonthlyBudgetUsage === 'function' ? ZippeDriverBonusModule.getMonthlyBudgetUsage(yearMonth) : 0;
         const passengers = typeof ZippePassengerLoyaltyModule?.getMonthlyBudgetUsage === 'function' ? ZippePassengerLoyaltyModule.getMonthlyBudgetUsage(yearMonth) : 0;
         const used = round2(drivers + passengers);
@@ -9175,12 +9172,9 @@
         const pct = limit > 0 ? Math.round((used / limit) * 100) : 0;
         setTextSafe('bonusBudgetMonthLabel', `${monthNames[monthIndex]}/${selectedYear}`);
         setTextSafe('bonusBudgetRevenue', formatBRL(revenue));
-        setTextSafe('bonusBudgetCompanyRevenue', formatBRL(companyRevenue));
-        setTextSafe('bonusBudgetCompanyRetained', formatBRL(companyRetained));
-        const currentPeriodLabel = String(new Date().getFullYear()) + '-' + String(new Date().getMonth() + 1).padStart(2, '0');
-        setTextSafe('bonusBudgetCompanyRateLabel', yearMonth === currentPeriodLabel ? 'Parcela total da Zippê (repasse real)' : 'Parcela total da Zippê (13% estimados)');
-        setTextSafe('bonusBudgetRateLabel', 'Orçamento de bônus (' + rates.bonusRate + '% do faturamento bruto)');
-        setTextSafe('bonusBudgetCompanyRetainedRateLabel', 'Fica para a empresa (' + rates.retainedRate + '%)');
+        setTextSafe('bonusBudgetCompanyRevenue', companyRevenue === null ? 'Não disponível' : formatBRL(companyRevenue));
+        setTextSafe('bonusBudgetCompanyRateLabel', 'Repasse real da Zippê (somente mês atual)');
+        setTextSafe('bonusBudgetRateLabel', 'Teto de prêmios (' + rates.bonusRate + '% do faturamento bruto)');
         setTextSafe('bonusBudgetLimit', formatBRL(limit));
         setTextSafe('bonusBudgetDrivers', formatBRL(drivers));
         setTextSafe('bonusBudgetPassengers', formatBRL(passengers));
@@ -9204,7 +9198,7 @@
           : used > limit
           ? `Atenção: as bonificações registradas ultrapassaram o teto em ${formatBRL(used - limit)}. Suspenda novas campanhas ou resgates até reequilibrar o orçamento.`
           : isForecast
-          ? `Planejamento antecipado: usando ${formatBRL(revenue)} de faturamento de referência (${referencePeriod}). O limite previsto de bônus é ${formatBRL(limit)} (3%); a parcela prevista da Zippê é ${formatBRL(companyRevenue)}, sendo ${formatBRL(companyRetained)} para a empresa (10%). Orçamento ainda sujeito ao faturamento real de ${selectedYear}.`
+          ? `Planejamento antecipado: usando ${formatBRL(revenue)} de faturamento de referência (${referencePeriod}). O teto previsto de prêmios é ${rates.bonusRate}% (${formatBRL(limit)}). O repasse real da Zippê não é estimado para períodos históricos ou futuros. Orçamento sujeito ao faturamento confirmado.`
           : pct >= 80
           ? `O orçamento já consumiu ${pct}% do limite. Restam ${formatBRL(remaining)}. Recomendo reduzir novas premiações para evitar ultrapassar o teto.`
           : `O orçamento está saudável. Foram utilizados ${formatBRL(used)} de ${formatBRL(limit)}, restando ${formatBRL(remaining)} para o mês.`;
@@ -9215,6 +9209,7 @@ return {
         hydrateRemoteState,
         hydratePublicDemandSlots,
         getCompanyRevenueForPeriod,
+        getActualCompanyRevenueForPeriod,
         renderBonusBudgetManager,
         checkBonusBudgetCapacity,
         getBonusBudgetRates,
