@@ -7270,15 +7270,29 @@
 
       function hydratePublicDemandSlots(slots) {
         if (!Array.isArray(slots)) return;
+        const legacyPresentation = [
+          { title: 'Pico Manhã (Trabalho & Escola)', note: 'Alta procura de passageiros saindo para trabalho e escola.' },
+          { title: 'Pico Almoço & Comércio', note: 'Alta rotatividade no centro comercial e restaurantes.' },
+          { title: 'Pico Fim de Tarde (Horário Nobre)', note: 'Maior volume de chamadas do dia — fique online para maximizar ganhos.' },
+          { title: 'Pico Noturno & Lazer', note: 'Retorno de eventos, restaurantes e turnos noturnos.' }
+        ];
         annualState.demandSlots = slots
           .filter((slot) => slot && slot.active === true)
-          .map((slot) => ({
-            id: String(slot.id || ''),
-            title: String(slot.title || 'Demanda'),
-            hours: String(slot.hours || ''),
-            discountPct: Math.max(0, Number(slot.discountPct) || 0),
-            active: true
-          }));
+          .map((slot, index) => {
+            const title = String(slot.title || 'Demanda');
+            const note = String(slot.note || '').trim();
+            const presentation = legacyPresentation[index];
+            const generatedTitle = /^Pico\\s+#\\d+\\s+\\(Alta Demanda\\)$/i.test(title);
+            const genericNote = !note || /horário de maior concentração de chamadas no aplicativo/i.test(note);
+            return {
+              id: String(slot.id || ''),
+              title: generatedTitle && presentation ? presentation.title : title,
+              hours: String(slot.hours || ''),
+              discountPct: Math.max(0, Number(slot.discountPct) || 0),
+              note: genericNote && presentation ? presentation.note : note,
+              active: true
+            };
+          });
         memoryAnnualState = annualState;
         renderDriverDemandNotification();
       }
