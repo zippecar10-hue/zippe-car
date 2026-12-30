@@ -9082,7 +9082,12 @@
         if (bonusInput) bonusInput.value = rates.bonusRate.toFixed(2);
         if (feedback) feedback.textContent = '';
         const modal = getElementSafe('bonusBudgetSettingsModal');
-        if (modal) modal.classList.remove('hidden');
+        if (modal) {
+          // A janela fica fora das seções internas para não herdar um display:none do painel pai.
+          if (modal.parentElement !== document.body) document.body.appendChild(modal);
+          modal.classList.remove('hidden');
+          modal.style.display = 'flex';
+        }
       }
 
       function closeBonusBudgetSettings() {
