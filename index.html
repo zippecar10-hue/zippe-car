@@ -2067,7 +2067,7 @@
                 <h3 class="text-base sm:text-lg font-extrabold text-[#002366] mt-1">Gestor Inteligente de Bonificações</h3>
                 <p id="bonusBudgetDescription" class="text-xs text-slate-500">Usa o faturamento do mesmo mês do ano anterior como referência para planejar campanhas futuras. Reserva 3% do faturamento bruto para bonificações; 10% ficam para a empresa.</p>
               </div>
-              <div class="flex items-center gap-2 flex-wrap"><span id="bonusBudgetMonthLabel" class="text-xs font-black text-[#0066CC] bg-[#F0F5FF] border border-blue-100 rounded-xl px-3 py-2">Mês atual</span><button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">Configurar taxas</button></div>
+              <div class="flex items-center gap-2 flex-wrap"><span id="bonusBudgetMonthLabel" class="text-xs font-black text-[#0066CC] bg-[#F0F5FF] border border-blue-100 rounded-xl px-3 py-2">Mês atual</span><button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">Configurar teto de prêmios</button></div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div class="rounded-xl bg-[#F0F5FF] border border-blue-100 p-3"><p class="text-[10px] uppercase font-bold text-slate-500">Faturamento bruto das corridas</p><p id="bonusBudgetRevenue" class="text-xl font-black text-[#002366]">R$ 0,00</p></div>
@@ -9196,7 +9196,7 @@
           : used > limit
           ? `Atenção: as bonificações registradas ultrapassaram o teto em ${formatBRL(used - limit)}. Suspenda novas campanhas ou resgates até reequilibrar o orçamento.`
           : isForecast
-          ? `Planejamento antecipado: usando ${formatBRL(revenue)} de faturamento de referência (${referencePeriod}). O limite previsto de bônus é ${formatBRL(limit)} (3%); a parcela prevista da Zippê é ${formatBRL(companyRevenue)}, sendo ${formatBRL(companyRetained)} para a empresa (10%). Orçamento ainda sujeito ao faturamento real de ${selectedYear}.`
+          ? `Planejamento antecipado: usando ${formatBRL(revenue)} de faturamento de referência (${referencePeriod}). O teto previsto de prêmios é ${rates.bonusRate}% (${formatBRL(limit)}). O repasse real da Zippê não é estimado para períodos históricos ou futuros. Orçamento sujeito ao faturamento confirmado.`
           : pct >= 80
           ? `O orçamento já consumiu ${pct}% do limite. Restam ${formatBRL(remaining)}. Recomendo reduzir novas premiações para evitar ultrapassar o teto.`
           : `O orçamento está saudável. Foram utilizados ${formatBRL(used)} de ${formatBRL(limit)}, restando ${formatBRL(remaining)} para o mês.`;
