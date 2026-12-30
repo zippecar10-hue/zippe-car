@@ -2409,7 +2409,7 @@
                 <div><p class="text-[10px] font-bold text-amber-700">Passageiros liberados</p><p id="partnerPassengerBonusesUsed" class="font-black text-amber-950">R$ 0,00</p></div>
                 <div><p class="text-[10px] font-bold text-amber-700">Saldo disponível</p><p id="partnerBonusRemaining" class="font-black text-emerald-800">R$ 0,00</p></div>
               </div>
-              <p class="text-[10px] text-amber-800">A reserva integral é considerada uma única vez no fechamento. Pagamentos e resgates aprovados apenas demonstram a utilização e não são descontados novamente.</p>
+              <p class="text-[10px] text-amber-800">A reserva é um limite de orçamento, não um custo automático. Na despesa da empresa entram somente os bônus efetivamente pagos aos motoristas e os resgates aprovados dos passageiros.</p>
             </div>
             <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 space-y-2">
               <div><h4 class="text-xs font-extrabold text-rose-800">Controle de Imposto Estadual</h4><p class="text-[10px] text-rose-700">Informe o percentual de imposto aplicado sobre a receita da empresa (13% do faturamento bruto).</p></div>
@@ -8404,7 +8404,7 @@
         const passengerBonusesUsed = typeof ZippePassengerLoyaltyModule?.getMonthlyApprovedRedemptionUsage === 'function' ? ZippePassengerLoyaltyModule.getMonthlyApprovedRedemptionUsage(period) : 0;
         const bonusUsed = round2(driverBonusesUsed + passengerBonusesUsed);
         const bonusRemaining = round2(bonusReserve - bonusUsed);
-        const profit = round2(Math.max(0, companyRevenue - tax - costs - reserve - bonusReserve));
+        const profit = round2(Math.max(0, companyRevenue - tax - costs - reserve - bonusUsed));
         const shareTotal = record.partners.reduce((sum, item) => sum + Math.max(0, Number(item.share || 0)), 0);
         return { period, gross, companyPct, companyRevenue, tax, costs, reserve, bonusReserve, driverBonusesUsed, passengerBonusesUsed, bonusUsed, bonusRemaining, profit, shareTotal, record };
       }
@@ -8415,7 +8415,7 @@
         setTextSafe('partnerGrossRevenue', formatBRL(data.gross));
         setTextSafe('partnerCompanyRevenue', formatBRL(data.companyRevenue));
         setTextSafe('partnerTaxAmount', formatBRL(data.tax));
-        setTextSafe('partnerCostsAmount', formatBRL(data.costs + data.bonusReserve));
+        setTextSafe('partnerCostsAmount', formatBRL(data.costs + data.bonusUsed));
         setTextSafe('partnerReserveAmount', formatBRL(data.reserve));
         setTextSafe('partnerBonusReserveTitle', 'Reserva de Bonificações (' + (typeof getBonusBudgetRates === 'function' ? getBonusBudgetRates().bonusRate : 0) + '% do faturamento bruto)');
         setTextSafe('partnerBonusReserveAmount', formatBRL(data.bonusReserve));
