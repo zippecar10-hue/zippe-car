@@ -9121,35 +9121,36 @@
         showToast('Teto de prêmios salvo e sincronizado!', 'success');
       }
 
-      function checkBonusBudgetCapacity(additionalAmount, targetPeriod = '') {
+      function checkBonusBudgetCapacity(additionalAmount, targetPeriod = '', campaignStartDate = '', campaignEndDate = '') {
         const now = new Date();
-        const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const yearMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(targetPeriod || '')) ? String(targetPeriod) : `${annualState.selectedYear || now.getFullYear()}-${selectedAnnualMonth}`;
-        const [targetYearText, targetMonth] = yearMonth.split('-');
-        const targetYear = Number(targetYearText);
-        const targetRow = (annualState.years[targetYearText] || []).find((item) => String(item.period) === yearMonth);
-        const targetRevenue = Math.max(0, Number(targetRow?.revenue || 0));
-        let revenue = targetRevenue;
-        let referencePeriod = yearMonth;
-        let usedHistoricalReference = false;
-        if (revenue <= 0 && yearMonth > currentPeriod) {
-          const previousYear = String(targetYear - 1);
-          referencePeriod = `${previousYear}-${targetMonth}`;
-          const historicalRow = (annualState.years[previousYear] || []).find((item) => String(item.period) === referencePeriod);
-          revenue = Math.max(0, Number(historicalRow?.revenue || 0));
-          usedHistoricalReference = revenue > 0;
-        }
-        const rates = getBonusBudgetRates();
-        const limit = round2(revenue * rates.bonusRate / 100);
-        const drivers = typeof ZippeDriverBonusModule?.getMonthlyBudgetUsage === 'function' ? ZippeDriverBonusModule.getMonthlyBudgetUsage(yearMonth) : 0;
-        const passengers = typeof ZippePassengerLoyaltyModule?.getMonthlyBudgetUsage === 'function' ? ZippePassengerLoyaltyModule.getMonthlyBudgetUsage(yearMonth) : 0;
-        const used = round2(drivers + passengers);
-        const requested = round2(Math.max(0, Number(additionalAmount || 0)));
+        const currentPeriod = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        const yearMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(targetPeriod || '')) ? String(targetPeriod) : String(annualState.selectedYear || now.getFullYear()) + '-' + selectedAnnualMonth;
+        const rates = getBonusBudgetRates(), requested = round2(Math.max(0, Number(additionalAmount || 0)));
+        const sm = String(campaignStartDate || '').match(/^(\d{4})-(\d{2})-\d{2}$/), em = String(campaignEndDate || '').match(/^(\d{4})-(\d{2})-\d{2}$/);
+        const si = sm ? Number(sm[1]) * 12 + Number(sm[2]) - 1 : -1, ei = em ? Number(em[1]) * 12 + Number(em[2]) - 1 : -1;
+        const useWindow = si >= 0 && ei >= si, periods = [];
+        if (useWindow) { for (let cursor = si; cursor <= ei; cursor++) periods.push(String(Math.floor(cursor / 12)) + '-' + String(cursor % 12 + 1).padStart(2, '0')); }
+        else periods.push(yearMonth);
+        let revenue = 0, limit = 0, used = 0, usedHistoricalReference = false;
+        periods.forEach((period) => {
+          const parts = period.split('-'), yearText = parts[0], monthText = parts[1];
+          let monthRevenue = Math.max(0, Number((annualState.years[yearText] || []).find((item) => String(item.period) === period)?.revenue || 0));
+          if (monthRevenue <= 0 && period > currentPeriod) {
+            const previousPeriod = String(Number(yearText) - 1) + '-' + monthText;
+            monthRevenue = Math.max(0, Number((annualState.years[String(Number(yearText) - 1)] || []).find((item) => String(item.period) === previousPeriod)?.revenue || 0));
+            if (monthRevenue > 0) usedHistoricalReference = true;
+          }
+          revenue += monthRevenue; limit += monthRevenue * rates.bonusRate / 100;
+          used += typeof ZippeDriverBonusModule?.getMonthlyBudgetUsage === 'function' ? ZippeDriverBonusModule.getMonthlyBudgetUsage(period) : 0;
+          used += typeof ZippePassengerLoyaltyModule?.getMonthlyBudgetUsage === 'function' ? ZippePassengerLoyaltyModule.getMonthlyBudgetUsage(period) : 0;
+        });
+        revenue = round2(revenue); limit = round2(limit); used = round2(used);
         const allowed = revenue > 0 && round2(used + requested) <= limit;
-        let reason = '';
-        if (revenue <= 0) reason = `Não há faturamento lançado para ${yearMonth} nem histórico correspondente em ${Number(targetYear) - 1}. Lance o histórico na Evolução Anual antes de programar esta campanha.`;
-        else reason = `${usedHistoricalReference ? `Previsão baseada em ${referencePeriod} (${formatBRL(revenue)} de faturamento). ` : `Faturamento de ${referencePeriod}: ${formatBRL(revenue)}. `}Disponível: ${formatBRL(Math.max(0, limit - used))}. Compromisso desta campanha: ${formatBRL(requested)}; teto de ${rates.bonusRate}%: ${formatBRL(limit)}.`;
-        return { allowed, revenue, limit, used, requested, remaining: round2(limit - used), referencePeriod, usedHistoricalReference, reason };
+        const label = useWindow ? 'período de ' + campaignStartDate + ' a ' + campaignEndDate : yearMonth;
+        const reason = revenue <= 0
+          ? 'Não há faturamento nem histórico correspondente para ' + label + '. Lance a base anual na Evolução Anual antes de programar esta campanha.'
+          : (useWindow ? 'Orçamento acumulado da campanha' : 'Orçamento mensal') + ' (' + label + '): faturamento de referência ' + formatBRL(revenue) + '. ' + (usedHistoricalReference ? 'Inclui projeção pelos mesmos meses do ano anterior. ' : '') + 'Disponível: ' + formatBRL(Math.max(0, limit - used)) + '. Compromisso: ' + formatBRL(requested) + '; teto de ' + rates.bonusRate + '%: ' + formatBRL(limit) + '.';
+        return { allowed, revenue, limit, used, requested, remaining: round2(limit - used), referencePeriod: yearMonth, usedHistoricalReference, reason, periods };
       }
 
       function renderBonusBudgetManager() {
@@ -11263,6 +11264,26 @@ return {
         }
       }
 
+      function editPassengerReward(rewardId) {
+        const reward = (passengerState.rewards || []).find((item) => String(item.id) === String(rewardId));
+        if (!reward) return;
+        const titleInput = window.prompt('Nome do prêmio:', String(reward.title || '')); if (titleInput === null) return;
+        const benefitInput = window.prompt('Valor do benefício em R$:', String(reward.benefitBrl || 0).replace('.', ',')); if (benefitInput === null) return;
+        const pointsInput = window.prompt('Quantidade de pontos para resgate:', String(reward.cost || 0)); if (pointsInput === null) return;
+        const startInput = window.prompt('Data de início (AAAA-MM-DD):', String(reward.startDate || '')); if (startInput === null) return;
+        const endInput = window.prompt('Data de fim (AAAA-MM-DD):', String(reward.endDate || '')); if (endInput === null) return;
+        const title = String(titleInput).trim(), benefitBrl = round2(Number(String(benefitInput).replace(',', '.')));
+        let cost = Math.floor(Number(pointsInput));
+        const startDate = String(startInput).trim(), endDate = String(endInput).trim();
+        if (!title || !Number.isFinite(benefitBrl) || benefitBrl <= 0 || !Number.isFinite(cost) || cost <= 0) { showToast('Confira o nome, o valor e a quantidade de pontos informados.', 'error'); return; }
+        if ((startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) || (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) || (startDate && endDate && startDate > endDate)) { showToast('Confira as datas. Use AAAA-MM-DD e início anterior ao fim.', 'error'); return; }
+        const minSafePts = computeProtectedMinPointsForBenefit(benefitBrl, passengerState);
+        if (cost < minSafePts) { cost = minSafePts; showToast('Os pontos foram ajustados para ' + minSafePts + ' para preservar a margem mínima de lucro.', 'info'); }
+        Object.assign(reward, { title, benefitBrl, cost, startDate, endDate });
+        savePassengerState(); renderPassengerAdminSection(); renderPassengerPublicView();
+        showToast('Campanha atualizada sem alterar pontos, saldos ou resgates já registrados.', 'success');
+      }
+
       function updatePassengerRewardDates(rewardId, field, rawVal) {
         const reward = (passengerState.rewards || []).find((r) => r.id === rewardId);
         if (!reward) return;
@@ -11564,7 +11585,7 @@ return {
 
         const benefitCost = Math.max(0, Number(reward.benefitBrl || (Number(reward.cost || 0) * Number(passengerState.pointValueBrl || 0.03))));
         if (typeof ZippeAnnualAnalyticsModule?.checkBonusBudgetCapacity === 'function') {
-          const budgetCheck = ZippeAnnualAnalyticsModule.checkBonusBudgetCapacity(benefitCost);
+          const budgetCheck = ZippeAnnualAnalyticsModule.checkBonusBudgetCapacity(benefitCost, '', reward.startDate || '', reward.endDate || '');
           if (!budgetCheck.allowed) {
             showToast(`Resgate bloqueado para proteger o orçamento da Zippê. ${budgetCheck.reason}`, 'error');
             return;
@@ -12000,13 +12021,10 @@ return {
                       </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onclick="removePassengerReward('${r.id}')"
-                      class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer shrink-0"
-                    >
-                      Remover
-                    </button>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <button type="button" onclick="editPassengerReward('\${r.id}')" class="text-[11px] font-bold text-[#0066CC] hover:underline cursor-pointer">Editar</button>
+                      <button type="button" onclick="removePassengerReward('\${r.id}')" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Remover</button>
+                    </div>
                   </div>
                   <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-blue-200/70">
                     <div>
@@ -12601,6 +12619,7 @@ return {
       handleAddPassengerReward,
       autoCalibrateAllRewardsToSafeMargin,
       updatePassengerRewardDates,
+      editPassengerReward,
       removePassengerReward,
       removeRegisteredPassenger,
       clearPassengerSimulationHistory,
