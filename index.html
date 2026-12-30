@@ -2402,7 +2402,7 @@
               <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 col-span-2 lg:col-span-2"><p class="text-[9px] font-bold uppercase text-emerald-700">Lucro líquido para distribuição</p><p id="partnerDistributableProfit" class="text-lg font-black text-emerald-800">R$ 0,00</p></div>
             </div>
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
-              <h4 class="text-xs font-extrabold text-amber-900">Reserva de Bonificações (2% do faturamento bruto)</h4>
+              <h4 id="partnerBonusReserveTitle" class="text-xs font-extrabold text-amber-900">Reserva de Bonificações do faturamento bruto</h4>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div><p class="text-[10px] font-bold text-amber-700">Reserva do período</p><p id="partnerBonusReserveAmount" class="font-black text-amber-950">R$ 0,00</p></div>
                 <div><p class="text-[10px] font-bold text-amber-700">Motoristas pagos</p><p id="partnerDriverBonusesUsed" class="font-black text-amber-950">R$ 0,00</p></div>
@@ -8417,6 +8417,7 @@
         setTextSafe('partnerTaxAmount', formatBRL(data.tax));
         setTextSafe('partnerCostsAmount', formatBRL(data.costs + data.bonusReserve));
         setTextSafe('partnerReserveAmount', formatBRL(data.reserve));
+        setTextSafe('partnerBonusReserveTitle', 'Reserva de Bonificações (' + (typeof getBonusBudgetRates === 'function' ? getBonusBudgetRates().bonusRate : 0) + '% do faturamento bruto)');
         setTextSafe('partnerBonusReserveAmount', formatBRL(data.bonusReserve));
         setTextSafe('partnerDriverBonusesUsed', formatBRL(data.driverBonusesUsed));
         setTextSafe('partnerPassengerBonusesUsed', formatBRL(data.passengerBonusesUsed));
