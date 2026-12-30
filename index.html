@@ -7282,7 +7282,7 @@
             const title = String(slot.title || 'Demanda');
             const note = String(slot.note || '').trim();
             const presentation = legacyPresentation[index];
-            const generatedTitle = /^Pico\\s+#\\d+\\s+\\(Alta Demanda\\)$/i.test(title);
+            const generatedTitle = /^Pico\s+#\d+\s+\(Alta Demanda\)$/i.test(title);
             const genericNote = !note || /horário de maior concentração de chamadas no aplicativo/i.test(note);
             return {
               id: String(slot.id || ''),
