@@ -6636,7 +6636,7 @@
         }
         const status = getElementSafe('bonusProtectionStatus');
         if (status) {
-          status.textContent = gross <= 0 ? 'FATURAMENTO NÃO LANÇADO' : remaining < 0 ? 'LIMITE ULTRAPASSADO' : pct >= 80 ? 'ATENÇÃO AO LIMITE' : 'MARGEM PROTEGIDA';
+          status.textContent = gross <= 0 ? 'FATURAMENTO NÃO LANÇADO' : remaining < 0 ? 'LIMITE ULTRAPASSADO' : pct >= 80 ? 'ATENÇÃO AO LIMITE' : 'ORÇAMENTO DENTRO DO TETO';
           status.className = `rounded-full px-3 py-1 text-[10px] font-black ${gross <= 0 || remaining < 0 ? 'bg-rose-100 text-rose-700' : pct >= 80 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`;
         }
         setTextSafe('bonusProtectionExplanation', gross <= 0
