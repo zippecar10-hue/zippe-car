@@ -3704,7 +3704,15 @@
         if (!data) return data;
         const payout = await client.rpc('zippe_public_driver_lookup_with_payout', { p_token: token });
         if (payout.error) throw payout.error;
-        return { ...data, payoutSettings: payout.data?.payoutSettings || {}, payoutReceipts: payout.data?.payoutReceipts || [] };
+        let demandSlots = [];
+        try {
+          const demand = await client.rpc('zippe_public_demand_slots', { p_token: token });
+          if (demand.error) throw demand.error;
+          demandSlots = Array.isArray(demand.data) ? demand.data : [];
+        } catch (demandError) {
+          console.warn('Não foi possível atualizar os horários de demanda:', demandError);
+        }
+        return { ...data, demandSlots, payoutSettings: payout.data?.payoutSettings || {}, payoutReceipts: payout.data?.payoutReceipts || [] };
       }
       async function loadDriverFinanceExpenses(token) {
         if (!client) throw new Error('Biblioteca do Supabase não carregou.');
@@ -5724,6 +5732,7 @@
           const remote = await ZippeCloudSync.lookupDriver(token);
           if (sequence !== driverLookupSequence) return;
           if (remote && remote.driver) {
+            ZippeAnnualAnalyticsModule.hydratePublicDemandSlots(remote.demandSlots);
             const settings = remote.fleetSettings || {};
             // Mantém os demais motoristas já carregados no painel administrativo.
             // No link público, sem lista prévia, carrega somente o motorista do token.
@@ -7257,6 +7266,21 @@
         if (!data || typeof data !== 'object') return;
         annualState = { ...createDefaultAnnualState(), ...data, years: data.years && typeof data.years === 'object' ? data.years : {}, hourlyStats: data.hourlyStats && typeof data.hourlyStats === 'object' ? data.hourlyStats : {}, demandSlots: Array.isArray(data.demandSlots) ? data.demandSlots : [], companyFinance: data.companyFinance && typeof data.companyFinance === 'object' ? data.companyFinance : {} };
         memoryAnnualState = annualState;
+      }
+
+      function hydratePublicDemandSlots(slots) {
+        if (!Array.isArray(slots)) return;
+        annualState.demandSlots = slots
+          .filter((slot) => slot && slot.active === true)
+          .map((slot) => ({
+            id: String(slot.id || ''),
+            title: String(slot.title || 'Demanda'),
+            hours: String(slot.hours || ''),
+            discountPct: Math.max(0, Number(slot.discountPct) || 0),
+            active: true
+          }));
+        memoryAnnualState = annualState;
+        renderDriverDemandNotification();
       }
 
       function ensureInitialized() {
@@ -9143,6 +9167,7 @@
 
 return {
         hydrateRemoteState,
+        hydratePublicDemandSlots,
         getCompanyRevenueForPeriod,
         renderBonusBudgetManager,
         checkBonusBudgetCapacity,
