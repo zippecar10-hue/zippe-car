@@ -994,8 +994,10 @@
                 <h3 class="text-base font-extrabold text-[#002366]">Motor Inteligente de Proteção de Receita</h3>
                 <p class="text-xs text-slate-500">Controle compartilhado do limite de bonificações dos motoristas e recompensas dos passageiros.</p>
               </div>
-              <button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white hover:bg-[#002366]">Configurar teto de prêmios</button>
-                  <span id="bonusProtectionStatus" class="rounded-full px-3 py-1 text-[10px] font-black bg-slate-100 text-slate-600">Calculando orçamento...</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white hover:bg-[#002366]">Configurar teto de prêmios</button>
+                <span id="bonusProtectionStatus" class="rounded-full px-3 py-1 text-[10px] font-black bg-slate-100 text-slate-600">Calculando orçamento...</span>
+              </div>
             </div>
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
               <div class="rounded-xl bg-[#F0F5FF] p-3"><p class="text-[10px] uppercase font-bold text-slate-500">Faturamento bruto</p><p id="bonusProtectionGross" class="text-lg font-black text-[#002366]">R$ 0,00</p></div>
@@ -2065,7 +2067,7 @@
               <div>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">GESTÃO FINANCEIRA AUTOMÁTICA</span>
                 <h3 class="text-base sm:text-lg font-extrabold text-[#002366] mt-1">Gestor Inteligente de Bonificações</h3>
-                <p id="bonusBudgetDescription" class="text-xs text-slate-500">Usa o faturamento do mesmo mês do ano anterior como referência para planejar campanhas futuras. Reserva 3% do faturamento bruto para bonificações; 10% ficam para a empresa.</p>
+                <p id="bonusBudgetDescription" class="text-xs text-slate-500">Usa o faturamento do mesmo mês do ano anterior como referência para planejar campanhas futuras. O teto de prêmios é configurável e compartilhado entre motoristas e passageiros.</p>
               </div>
               <div class="flex items-center gap-2 flex-wrap"><span id="bonusBudgetMonthLabel" class="text-xs font-black text-[#0066CC] bg-[#F0F5FF] border border-blue-100 rounded-xl px-3 py-2">Mês atual</span><button type="button" onclick="ZippeAnnualAnalyticsModule.openBonusBudgetSettings()" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">Configurar teto de prêmios</button></div>
             </div>
