@@ -1691,6 +1691,14 @@
                   placeholder="Ex: R$ 10,00 de Desconto na Corrida"
                   class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#002366] focus:outline-none focus:ring-2 focus:ring-[#0066CC]"
                 />
+                <div class="space-y-1.5">
+                  <label for="paxRewardImageInput" class="block text-[10px] font-extrabold text-[#002366]">Imagem do prêmio (opcional)</label>
+                  <div class="flex items-center gap-3">
+                    <img id="paxRewardImagePreview" src="" alt="Prévia do prêmio" class="hidden w-16 h-16 rounded-xl object-cover border border-blue-200 bg-white" />
+                    <input id="paxRewardImageInput" type="file" accept="image/*" onchange="previewPassengerRewardImage(this)" class="min-w-0 flex-1 text-[10px] text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-[10px] file:font-bold file:text-[#0066CC]" />
+                  </div>
+                  <p class="text-[9px] text-slate-400">A miniatura aparecerá no catálogo e para o passageiro.</p>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label for="paxRewardBenefitBrlInput" class="block text-[10px] font-extrabold text-emerald-800 mb-0.5">
@@ -11133,7 +11141,24 @@ return {
         }
       }
 
-      function handleAddPassengerReward(event) {
+      function previewPassengerRewardImage(input) {
+        const preview = getElementSafe('paxRewardImagePreview');
+        const file = input?.files?.[0];
+        if (!preview) return;
+        if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+        if (!file) {
+          preview.removeAttribute('src');
+          preview.classList.add('hidden');
+          delete preview.dataset.objectUrl;
+          return;
+        }
+        const objectUrl = URL.createObjectURL(file);
+        preview.src = objectUrl;
+        preview.dataset.objectUrl = objectUrl;
+        preview.classList.remove('hidden');
+      }
+
+      async function handleAddPassengerReward(event) {
         event.preventDefault();
         const title = String(getElementSafe('paxRewardTitleInput')?.value || '').trim();
         const benefitBrl = round2(parseFloat(getElementSafe('paxRewardBenefitBrlInput')?.value || '0'));
@@ -11158,6 +11183,26 @@ return {
           return;
         }
 
+        const imageInput = getElementSafe('paxRewardImageInput');
+        const imageFile = imageInput?.files?.[0] || null;
+        let imageUrl = '';
+        if (imageFile) {
+          if (!imageFile.type.startsWith('image/')) {
+            showToast('Selecione um arquivo de imagem válido.', 'error');
+            return;
+          }
+          if (imageFile.size > 5 * 1024 * 1024) {
+            showToast('A imagem deve ter no máximo 5 MB.', 'error');
+            return;
+          }
+          try {
+            imageUrl = await window.ZippeCloudSync.uploadPublicAdImage(imageFile);
+          } catch (uploadError) {
+            showToast(uploadError?.message || 'Não foi possível enviar a imagem do prêmio.', 'error');
+            return;
+          }
+        }
+
         passengerState.rewards.push({
           id: `rew-${Date.now()}`,
           title,
@@ -11165,6 +11210,7 @@ return {
           cost,
           startDate,
           endDate,
+          ...(imageUrl ? { imageUrl } : {}),
           active: true
         });
         manualCostOverride = false;
@@ -11173,6 +11219,14 @@ return {
         setValueSafe('paxRewardCostInput', '');
         setValueSafe('paxRewardStartDateInput', '');
         setValueSafe('paxRewardEndDateInput', '');
+        if (imageInput) imageInput.value = '';
+        const imagePreview = getElementSafe('paxRewardImagePreview');
+        if (imagePreview?.dataset.objectUrl) URL.revokeObjectURL(imagePreview.dataset.objectUrl);
+        if (imagePreview) {
+          imagePreview.removeAttribute('src');
+          imagePreview.classList.add('hidden');
+          delete imagePreview.dataset.objectUrl;
+        }
         handlePreviewSmartRewardCost(false);
 
         savePassengerState();
@@ -11928,7 +11982,9 @@ return {
                 return `
                 <div class="rounded-2xl bg-[#F0F5FF]/80 border ${health.isSafe ? 'border-blue-200' : 'border-rose-300'} p-3 space-y-2">
                   <div class="flex items-start justify-between gap-2">
-                    <div class="space-y-1">
+                    <div class="flex min-w-0 items-start gap-2">
+                      ${r.imageUrl ? `<img src="${r.imageUrl}" alt="Imagem de ${r.title}" loading="lazy" class="w-14 h-14 shrink-0 rounded-xl object-cover border border-blue-200 bg-white" />` : ''}
+                      <div class="space-y-1 min-w-0">
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-xs font-extrabold text-[#002366]">${r.title}</span>
                         ${statusPill}
@@ -11942,6 +11998,7 @@ return {
                       <p class="text-[10px] text-slate-500">
                         Exige ~${formatBRL(health.estimatedGrossGenerated)} em corridas → Lucro líquido: <strong class="text-emerald-700">${formatBRL(health.netCompanyProfit)}</strong>
                       </p>
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -12243,6 +12300,7 @@ return {
                         </span>
                       </div>
 
+                      ${r.imageUrl ? `<img src="${r.imageUrl}" alt="Imagem de ${r.title}" loading="lazy" class="w-full h-28 sm:h-32 rounded-xl object-cover border border-blue-100 bg-white" />` : ''}
                       <h4 class="text-sm sm:text-base font-black text-[#002366] leading-snug">${r.title}</h4>
                       ${periodInfoHtml}
 
