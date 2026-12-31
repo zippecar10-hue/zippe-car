@@ -4837,17 +4837,18 @@
               source: window.__zippeCsvImportSource === 'robot' ? 'Robô' : 'Painel'
             }
           ];
-          // Mantém somente os 4 registros mais recentes de cada arquivo CSV,
-          // preservando separadamente o histórico de cada tipo de arquivo.
-          const historyCountsByFile = new Map();
+          // Limita a quatro registros somente para CSVs do mês atual.
+          // Os CSVs do mês anterior são base de comparação e ficam preservados.
+          const historyCountsByCurrentFile = new Map();
           fleetState.importHistory = historyWithNewImport
             .slice()
             .sort((a, b) => Date.parse(b.importedAt || 0) - Date.parse(a.importedAt || 0))
             .filter((item) => {
+              if (item.period !== 'current') return true;
               const fileKey = String(item.fileName || 'arquivo-sem-nome').trim().toLocaleLowerCase('pt-BR');
-              const count = historyCountsByFile.get(fileKey) || 0;
+              const count = historyCountsByCurrentFile.get(fileKey) || 0;
               if (count >= 4) return false;
-              historyCountsByFile.set(fileKey, count + 1);
+              historyCountsByCurrentFile.set(fileKey, count + 1);
               return true;
             });
         }
