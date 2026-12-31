@@ -4322,6 +4322,28 @@
           payoutReceipts: Array.isArray(data.payoutReceipts) ? data.payoutReceipts : []
         };
         memoryState = fleetState;
+
+        // Na primeira carga após a atualização, também limpa o excesso já existente
+        // no histórico do mês atual. Registros do mês anterior permanecem intactos.
+        const historyBeforeCleanup = fleetState.importHistory;
+        const historyCountsByCurrentFile = new Map();
+        const cleanedHistory = historyBeforeCleanup
+          .slice()
+          .sort((a, b) => Date.parse(b.importedAt || 0) - Date.parse(a.importedAt || 0))
+          .filter((item) => {
+            if (item.period !== 'current') return true;
+            const fileKey = String(item.fileName || 'arquivo-sem-nome').trim().toLocaleLowerCase('pt-BR');
+            const count = historyCountsByCurrentFile.get(fileKey) || 0;
+            if (count >= 4) return false;
+            historyCountsByCurrentFile.set(fileKey, count + 1);
+            return true;
+          });
+
+        if (cleanedHistory.length !== historyBeforeCleanup.length) {
+          fleetState.importHistory = cleanedHistory;
+          memoryState = fleetState;
+          saveState(fleetState);
+        }
       }
 
       function getDrivers() {
