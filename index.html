@@ -4826,7 +4826,7 @@
         if (csvImportMeta) {
           const importedAt = new Date().toISOString();
           const grossTotalCents = entries.reduce((sum, entry) => sum + Math.round((Number(entry.gross) || 0) * 100), 0);
-          fleetState.importHistory = [
+          const historyWithNewImport = [
             ...(Array.isArray(fleetState.importHistory) ? fleetState.importHistory : []),
             {
               importedAt,
@@ -4836,7 +4836,20 @@
               grossTotal: grossTotalCents / 100,
               source: window.__zippeCsvImportSource === 'robot' ? 'Robô' : 'Painel'
             }
-          ].slice(-100);
+          ];
+          // Mantém somente os 4 registros mais recentes de cada arquivo CSV,
+          // preservando separadamente o histórico de cada tipo de arquivo.
+          const historyCountsByFile = new Map();
+          fleetState.importHistory = historyWithNewImport
+            .slice()
+            .sort((a, b) => Date.parse(b.importedAt || 0) - Date.parse(a.importedAt || 0))
+            .filter((item) => {
+              const fileKey = String(item.fileName || 'arquivo-sem-nome').trim().toLocaleLowerCase('pt-BR');
+              const count = historyCountsByFile.get(fileKey) || 0;
+              if (count >= 4) return false;
+              historyCountsByFile.set(fileKey, count + 1);
+              return true;
+            });
         }
 
         try {
