@@ -223,14 +223,22 @@ async function pdfDownload(token,period){
    const currentMonthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1);
    const selectedMonthNextStart=new Date(year,month,1);
    const isPreviousMonth=selectedMonthNextStart.getTime()===currentMonthStart.getTime();
-   const accumulatedGross=isPreviousMonth?Number(d.prevGross):Number(e.curr);
-   if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento fechado desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
-   grossPeriod=accumulatedGross-(Number(base.gross)||0);
-   if(grossPeriod<0)throw new Error('O faturamento fechado do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
-   // Se o mês já virou, usar a taxa preservada no fechamento da primeira quinzena,
-   // em vez da taxa recalculada para o novo mês.
-   rate=isPreviousMonth&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(e.rate)||0);
-   repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   const savedClosure=((payoutCfg.payoutClosures||{})[d.id]||{})[periodKey];
+   if(isPreviousMonth&&savedClosure&&savedClosure.closed===true){
+    grossPeriod=Number(savedClosure.grossPeriod);
+    rate=Number(savedClosure.rate);
+    repassePeriod=Number(savedClosure.repasse);
+    if(!Number.isFinite(grossPeriod)||grossPeriod<0||!Number.isFinite(rate)||rate<0||!Number.isFinite(repassePeriod)||repassePeriod<0)throw new Error('O fechamento salvo do segundo repasse contém valores inválidos. Confira a Central de Repasse.');
+   }else{
+    const accumulatedGross=isPreviousMonth?Number(d.prevGross):Number(e.curr);
+    if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento fechado desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
+    grossPeriod=accumulatedGross-(Number(base.gross)||0);
+    if(grossPeriod<0)throw new Error('O faturamento fechado do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
+    // Mantém a taxa registrada para a competência anterior quando ainda não existe
+    // um fechamento final preservado para o segundo repasse.
+    rate=isPreviousMonth&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(e.rate)||0);
+    repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   }
    periodLabel='2ª quinzena — dia 16 até o último dia do mês';
   }
   const netPeriod=grossPeriod-repassePeriod;

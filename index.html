@@ -5167,18 +5167,76 @@
         );
       }
 
+      async function captureSecondHalfPayoutAtRollover(periodKey) {
+        const cfg = fleetState.payoutSettings || {};
+        const payoutBases = cfg.payoutBases || {};
+        const payoutClosures = { ...(cfg.payoutClosures || {}) };
+        let changed = false;
+        const capturedAt = new Date().toISOString();
+
+        fleetState.drivers.filter((d) => d && d.active !== false).forEach((driver) => {
+          const base = (payoutBases[driver.id] || {})[periodKey];
+          if (!base || !Number.isFinite(Number(base.gross))) return;
+
+          const ev = evaluateDriverCommission(driver);
+          const grossPeriod = round2(Number(ev.curr || 0) - Number(base.gross || 0));
+          if (!Number.isFinite(grossPeriod) || grossPeriod < 0) return;
+
+          const byDriver = { ...(payoutClosures[driver.id] || {}) };
+          byDriver[periodKey] = {
+            grossTotal: round2(Number(ev.curr || 0)),
+            grossPeriod,
+            rate: Number(ev.rate) || 0,
+            repasse: round2(grossPeriod * ((Number(ev.rate) || 0) / 100)),
+            capturedAt,
+            closed: true,
+            source: 'month-rollover-existing-commission-evaluation'
+          };
+          payoutClosures[driver.id] = byDriver;
+          changed = true;
+        });
+
+        if (changed) {
+          fleetState.payoutSettings = { ...cfg, payoutClosures };
+          await ZippeCloudSync.saveNow('fleet', fleetState);
+          memoryState = fleetState;
+        }
+        return changed;
+      }
+
       function openRolloverConfirmModal() {
         openConfirmDialog(
           'Virar Mês (Mês Atual → Mês Anterior)',
           'Esta ação moverá o Faturamento do Mês Atual de todos os motoristas ativos para o Mês Anterior (Base) e zerará o Mês Atual para iniciar o novo ciclo de fechamento. Confirmar?',
-          () => {
+          async () => {
+            const now = new Date();
+            const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+            const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const keyForMonth = (date) => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+            const payoutBases = (fleetState.payoutSettings || {}).payoutBases || {};
+            const hasCurrentBase = fleetState.drivers.some((d) => (payoutBases[d.id] || {})[keyForMonth(currentMonth)]);
+            const hasPreviousBase = fleetState.drivers.some((d) => (payoutBases[d.id] || {})[keyForMonth(previousMonth)]);
+            const periodKey = hasCurrentBase
+              ? keyForMonth(currentMonth)
+              : hasPreviousBase
+                ? keyForMonth(previousMonth)
+                : keyForMonth(now.getDate() <= 3 ? previousMonth : currentMonth);
+
+            try {
+              await captureSecondHalfPayoutAtRollover(periodKey);
+            } catch (error) {
+              console.error('Não foi possível preservar o segundo repasse antes da virada:', error);
+              showToast('Não foi possível guardar o segundo repasse na nuvem. A virada do mês foi cancelada para proteger os valores.', 'error');
+              return;
+            }
+
             fleetState.drivers.forEach((d) => {
               d.prevGross = round2(d.currGross);
               d.currGross = 0;
             });
             saveState();
             refreshAllViews();
-            showToast('Virada de mês concluída! O mês anterior agora é a nova base.');
+            showToast('Virada de mês concluída! O segundo repasse foi preservado para consulta.');
           }
         );
       }
@@ -5838,6 +5896,7 @@
         getPayoutReceipts: () => Array.isArray(fleetState.payoutReceipts) ? fleetState.payoutReceipts.slice() : [],
         getDriverByToken: (token) => fleetState.drivers.find((d) => normalizeTokenQuery(d.token) === normalizeTokenQuery(token)) || null,
         evaluateDriverCommission,
+        captureSecondHalfPayoutAtRollover,
         savePayoutSettings: async (settings) => { fleetState.payoutSettings = { ...fleetState.payoutSettings, ...settings }; await ZippeCloudSync.saveNow('fleet', fleetState); return true; },
         refreshPayoutState: async () => { const data = await ZippeCloudSync.loadFleetState(); hydrateRemoteState(data); return data; },
         getDrivers,
