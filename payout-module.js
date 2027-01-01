@@ -33,6 +33,9 @@ function cycleInfo(monthDate,n,cfg){
  const scheduledTime=n===1?cfg.releaseTime1:'23:59';
  return {period:monthKey(monthDate)+'-P'+n,label:n+'º repasse • '+String(start).padStart(2,'0')+' a '+String(end).padStart(2,'0')+' • '+monthLabel(monthDate),at:releaseAt(monthDate,scheduledDay,scheduledTime),number:n,monthDate:monthDate};
 }
+function secondRepasseDisplayMonth(now=new Date()){
+ return new Date(now.getFullYear(),now.getMonth()-(now.getDate()<=10?1:0),1);
+}
 function statusFor(receipt,at,cfg,manualReleased=false){
  const now=new Date(),elapsed=Math.max(0,Math.floor((now-at)/DAY)),deadline=Math.max(1,Number(cfg.deadlineDays)||3);
  if(receipt&&receipt.status==='confirmed')return {key:'confirmed',label:'Confirmado',elapsed:elapsed};
@@ -284,7 +287,7 @@ window.renderPayoutAdminArea=function(){
  captureFirstHalfBaseAtRollover();
  const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutDeadlineDays:cfg.deadlineDays};
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
- const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
+ const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),selectedIsCurrentMonth=monthKey(month)===monthKey(now),secondMonth=selectedIsCurrentMonth?secondRepasseDisplayMonth(now):month,cycles=[cycleInfo(month,1,cfg),cycleInfo(secondMonth,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
  if(calendarInput&&!calendarInput.value)calendarInput.value=monthKey(month);
  active.forEach(d=>cycles.forEach(c=>{
   const r=all.find(x=>x.driverId===d.id&&x.period===c.period),manualKey=d.id+'|'+c.period,manual=!!(cfg.manualReleases&&cfg.manualReleases[manualKey]),preview=!!(cfg.previewReleases&&cfg.previewReleases[manualKey]),st=statusFor(r,c.at,cfg,manual);
@@ -373,7 +376,7 @@ window.confirmPayoutReceipt=async function(id){
 window.renderPayoutDriverArea=async function(token){
  const schedule=$('payoutDriverSchedule'),history=$('payoutDriverHistory');if(!schedule||!window.ZippeFleetModule)return;
  if(window.ZippeCloudSync?.ready){try{await window.ZippeFleetModule.refreshPayoutState()}catch(e){console.warn('Não foi possível atualizar as liberações de repasse:',e)}}
- const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previousMonth=new Date(now.getFullYear(),now.getMonth()-1,1),previousSecond=cycleInfo(previousMonth,2,cfg),deadline=Math.max(1,Number(cfg.deadlineDays)||3),showPreviousSecond=now>=previousSecond.at&&now.getTime()<=previousSecond.at.getTime()+deadline*DAY,cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg),...(showPreviousSecond?[previousSecond]:[])],driver=window.ZippeFleetModule.getDriverByToken(token);
+ const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),secondMonth=secondRepasseDisplayMonth(now),cycles=[cycleInfo(month,1,cfg),cycleInfo(secondMonth,2,cfg)],driver=window.ZippeFleetModule.getDriverByToken(token);
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
   const r=list.find(x=>x.period===c.period),manualReleased=!!(cfg.manualReleases&&cfg.manualReleases[driver?.id+'|'+c.period]),previewReleased=c.number===2&&!!(cfg.previewReleases&&cfg.previewReleases[driver?.id+'|'+c.period]),st=statusFor(r,c.at,cfg,manualReleased),released=now>=c.at||manualReleased||previewReleased,shownStatus=previewReleased?'Liberado para conferência':st.label;
