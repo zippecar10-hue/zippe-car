@@ -1,40 +1,11 @@
 {
-  "run_id": "53147477804",
-  "updated_at": "2027-01-01T10:52:28.473518-03:00",
+  "run_id": "53148279929",
+  "updated_at": "2027-01-01T10:58:05.822545-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 94,
-    "stage": "Execução com falha",
-    "message": "O painel não encontrou corridas elegíveis no CSV de passageiros: Nenhuma corrida elegível encontrada. Confira se o relatório contém corridas finalizadas e nomes de motoristas cadas"
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_previous",
-      "label": "Motoristas — mês anterior (base)",
-      "percent": 100,
-      "status": "completed",
-      "message": "Base anterior salva e confirmada na nuvem"
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "Importação do mês atual confirmada na nuvem"
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV original baixado (647 bytes)"
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 65,
-      "status": "failed",
-      "message": "Falha: O painel não encontrou corridas elegíveis no CSV de passageiros: Nenhuma corrida elegível encontrada. Confira se o relatório contém corridas finalizadas e nomes de motoristas cadas"
-    }
-  ]
+  "files": []
 }
