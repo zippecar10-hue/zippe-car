@@ -1,6 +1,6 @@
 {
   "run_id": "53114590829",
-  "updated_at": "2027-01-01T05:44:15.768264-03:00",
+  "updated_at": "2027-01-01T05:44:17.221894-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 30,
@@ -33,8 +33,8 @@
       "key": "annual_partners",
       "label": "Desempenho Anual (Sócios)",
       "percent": 0,
-      "status": "queued",
-      "message": "Aguardando coleta"
+      "status": "failed",
+      "message": "Não iniciado: a execução foi interrompida. Causa: A conferência foi bloqueada: a tabela original do SVRBR não apresentou cabeçalho ou linhas válidas para comparação."
     }
   ]
 }
