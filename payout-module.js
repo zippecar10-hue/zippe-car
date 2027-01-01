@@ -135,6 +135,14 @@ async function recognizePendingPayoutReceipts(){
  window.renderPayoutAdminArea();
 }
 
+function payoutDeadlineNotice(c,receipt,cfg,now){
+ if(receipt&&receipt.status==='confirmed')return '';
+ const deadlineAt=c.at.getTime()+Math.max(1,Number(cfg.deadlineDays)||3)*DAY;
+ if(now<c.at)return '';
+ const remaining=deadlineAt-now.getTime();
+ const label=remaining<=0?'Prazo de confirmação encerrado':'Faltam '+Math.ceil(remaining/DAY)+' dia(s) para confirmar o pagamento';
+ return '<p class="text-[11px] font-bold '+(remaining<=0?'text-rose-700':'text-blue-800')+'" data-payout-deadline="'+deadlineAt+'">'+esc(label)+'</p>';
+}
 function colorClass(days){
  if(days<=0)return 'bg-blue-100 text-blue-900 border-blue-200';
  if(days===1)return 'bg-blue-300 text-blue-950 border-blue-400';
@@ -369,11 +377,22 @@ window.renderPayoutDriverArea=async function(token){
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
   const r=list.find(x=>x.period===c.period),manualReleased=!!(cfg.manualReleases&&cfg.manualReleases[driver?.id+'|'+c.period]),previewReleased=c.number===2&&!!(cfg.previewReleases&&cfg.previewReleases[driver?.id+'|'+c.period]),st=statusFor(r,c.at,cfg,manualReleased),released=now>=c.at||manualReleased||previewReleased,shownStatus=previewReleased?'Liberado para conferência':st.label;
+  const deadlineNotice=payoutDeadlineNotice(c,r,cfg,now);
   const buttons=released?'<button type="button" onclick="downloadPayoutPdf(\''+esc(token)+'\',\''+esc(c.period)+'\')" class="rounded-lg bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white">'+(previewReleased?'Gerar PDF para conferência':'Gerar PDF')+'</button>':'<span class="text-[11px] font-bold text-slate-500">Liberação em '+brDate(c.at)+'</span>';
-  return '<div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-3 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-sm text-[#002366]">'+c.number+'º repasse</b><span class="rounded-full border px-2 py-1 text-[10px] font-black '+(previewReleased?'bg-blue-100 text-blue-800 border-blue-200':st.key==='approved'?'bg-emerald-100 text-emerald-800 border-emerald-200 payout-approved-pulse':colorClass(st.elapsed))+'">'+esc(shownStatus)+'</span></div><p class="text-[11px] text-slate-500">'+esc(monthLabel(c.monthDate||month))+' • '+brDate(c.at)+'</p><div class="flex flex-wrap gap-2">'+buttons+'</div>'+(r?'<p class="text-[11px] font-bold '+(r.status==='confirmed'?'text-emerald-700':'text-amber-700')+'">'+(r.status==='confirmed'?'Pagamento confirmado':'Comprovante enviado • aguardando conferência')+'</p>':'')+'</div>';
+  return '<div class="rounded-2xl border border-blue-100 bg-[#F0F5FF] p-3 space-y-2"><div class="flex items-center justify-between gap-2"><b class="text-sm text-[#002366]">'+c.number+'º repasse</b><span class="rounded-full border px-2 py-1 text-[10px] font-black '+(previewReleased?'bg-blue-100 text-blue-800 border-blue-200':st.key==='approved'?'bg-emerald-100 text-emerald-800 border-emerald-200 payout-approved-pulse':colorClass(st.elapsed))+'">'+esc(shownStatus)+'</span></div><p class="text-[11px] text-slate-500">'+esc(monthLabel(c.monthDate||month))+' • '+brDate(c.at)+'</p>'+deadlineNotice+'<div class="flex flex-wrap gap-2">'+buttons+'</div>'+(r?'<p class="text-[11px] font-bold '+(r.status==='confirmed'?'text-emerald-700':'text-amber-700')+'">'+(r.status==='confirmed'?'Pagamento confirmado':'Comprovante enviado • aguardando conferência')+'</p>':'')+'</div>';
  }).join('');
  history.innerHTML=list.length?list.sort((a,b)=>String(b.submittedAt||'').localeCompare(String(a.submittedAt||''))).map(r=>'<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs"><div><b class="text-[#002366]">'+esc(r.period)+'</b><p class="text-slate-500">'+(r.submittedAt?brDate(r.submittedAt):'Data não informada')+'</p></div><span class="rounded-full px-2 py-1 font-black '+(r.status==='confirmed'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800')+'">'+(r.status==='confirmed'?'Confirmado':'Pendente de confirmação')+'</span></div>').join(''):'<p class="text-xs text-slate-400">Nenhum comprovante enviado.</p>';
 };
+let payoutDeadlineTicker=null;
+function refreshPayoutDeadlineNotices(){
+ document.querySelectorAll('[data-payout-deadline]').forEach(node=>{
+  const remaining=Number(node.getAttribute('data-payout-deadline'))-Date.now();
+  node.textContent=remaining<=0?'Prazo de confirmação encerrado':'Faltam '+Math.ceil(remaining/DAY)+' dia(s) para confirmar o pagamento';
+  node.classList.toggle('text-rose-700',remaining<=0);
+  node.classList.toggle('text-blue-800',remaining>0);
+ });
+}
+if(!payoutDeadlineTicker)payoutDeadlineTicker=setInterval(refreshPayoutDeadlineNotices,60000);
 window.downloadPayoutCsv=(token,period)=>{try{csvDownload(token,period)}catch(e){alert(e.message)}};
 window.downloadPayoutPdf=async (token,period)=>{try{await pdfDownload(token,period)}catch(e){alert(e.message)}};
 window.submitDriverPayoutProof=async function(){
