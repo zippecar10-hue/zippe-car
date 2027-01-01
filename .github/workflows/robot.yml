@@ -3,6 +3,10 @@ name: Zippê Car - Robô de Relatórios
 on:
   schedule:
     - cron: "0 */2 * * *"
+    # Fechamento da primeira quinzena: 00:05 em Brasília do dia 16.
+    - cron: "5 3 16 * *"
+    # Fechamento do segundo repasse: 23:55 em Brasília no último dia do mês.
+    - cron: "55 2 1 * *"
   workflow_dispatch:
     inputs:
       retry_after_failure:
@@ -21,6 +25,7 @@ concurrency:
 
 jobs:
   collect-and-import:
+    if: ${{ github.event_name != 'schedule' || github.event.schedule == '0 */2 * * *' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -104,6 +109,34 @@ jobs:
       - name: Limpar arquivos temporários
         if: always()
         run: rm -rf tmp_reports
+
+  close-payouts:
+    # Job independente: não depende da importação de relatórios e roda no mesmo workflow.
+    if: ${{ github.event_name != 'schedule' || github.event.schedule == '0 */2 * * *' || github.event.schedule == '5 3 16 * *' || github.event.schedule == '55 2 1 * *' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar Playwright
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Verificar e gravar os fechamentos no Supabase
+        env:
+          SUPABASE_EMAIL: ${{ secrets.SUPABASE_EMAIL }}
+          SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
+          ZIPPE_ADMIN_PIN: ${{ secrets.ZIPPE_ADMIN_PIN }}
+          ZIPPE_PANEL_URL: https://zippecar10-hue.github.io/zippe-car/
+        run: python payout_closure.py
 
   retry-once-after-failure:
     needs: collect-and-import
