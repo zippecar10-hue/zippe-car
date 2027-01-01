@@ -112,7 +112,7 @@ jobs:
 
   close-payouts:
     # Job independente: não depende da importação de relatórios e roda no mesmo workflow.
-    if: ${{ github.event_name != 'schedule' || github.event.schedule == '0 */2 * * *' || github.event.schedule == '5 3 16 * *' || github.event.schedule == '55 2 1 * *' }}
+    if: ${{ github.event_name != 'schedule' || github.event.schedule == '5 3 16 * *' || github.event.schedule == '55 2 1 * *' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
