@@ -1,11 +1,11 @@
 {
   "run_id": "53103291878",
-  "updated_at": "2027-01-01T03:55:27.900971-03:00",
+  "updated_at": "2027-01-01T03:55:31.097384-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 30,
     "stage": "Coleta dos relatórios",
-    "message": "Relatório confirmado pelo SVRBR; aguardando tabela"
+    "message": "Falha: A conferência foi bloqueada: a tabela original do SVRBR não apresentou cabeçalho ou linhas válidas para comparação."
   },
   "files": [
     {
@@ -19,8 +19,8 @@
       "key": "drivers_current",
       "label": "Motoristas — mês atual",
       "percent": 55,
-      "status": "in_progress",
-      "message": "Relatório confirmado pelo SVRBR; aguardando tabela"
+      "status": "failed",
+      "message": "Falha: A conferência foi bloqueada: a tabela original do SVRBR não apresentou cabeçalho ou linhas válidas para comparação."
     },
     {
       "key": "passengers_current",
