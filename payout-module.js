@@ -193,6 +193,26 @@ async function ensureDecember2026P1ReportBase(driver){
  }
  return (all[driver.id]||{})[key]||null;
 }
+async function calculateSecondPayoutSnapshot(driver,period){
+ const match=/^(\\d{4})-(\\d{2})-P2$/.exec(String(period||''));
+ if(!match)throw new Error('Período inválido para salvar o segundo repasse.');
+ const year=Number(match[1]),month=Number(match[2]),periodKey=year+'-'+String(month).padStart(2,'0');
+ const ev=window.ZippeFleetModule.evaluateDriverCommission(driver);
+ const cfg=settings();
+ let base=((cfg.payoutBases||{})[driver.id]||{})[periodKey]||null;
+ if(year===2026&&month===12&&!base)base=await ensureDecember2026P1ReportBase(driver);
+ if(!base)throw new Error('A base do primeiro repasse de '+periodKey+' não foi encontrada para '+driver.name+'.');
+ const currentMonthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+ const selectedMonthNextStart=new Date(year,month,1);
+ const isPreviousMonth=selectedMonthNextStart.getTime()===currentMonthStart.getTime();
+ const accumulatedGross=isPreviousMonth?Number(driver.prevGross):Number(ev.curr);
+ if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Faturamento fechado não localizado para '+driver.name+'.');
+ const grossPeriod=accumulatedGross-(Number(base.gross)||0);
+ if(grossPeriod<0)throw new Error('Faturamento do período inválido para '+driver.name+'.');
+ const rate=isPreviousMonth&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(ev.rate)||0);
+ const repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+ return {period,periodKey,driverId:driver.id,driverName:driver.name,token:driver.token,grossPeriod,rate,repassePeriod,netPeriod:Math.round((grossPeriod-repassePeriod+Number.EPSILON)*100)/100,closedAt:new Date().toISOString(),source:'central-segundo-repasse'};
+}
 async function pdfDownload(token,period){
  const w=window.open('','_blank');
  if(!w)throw new Error('Permita a abertura de janelas para gerar o PDF.');
@@ -216,24 +236,28 @@ async function pdfDownload(token,period){
    repassePeriod=base&&Number.isFinite(Number(base.repasse))?Number(base.repasse):Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
    periodLabel='1ª quinzena — dias 01 a 15';
   }else{
-   if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
-   // Na virada do mês, currGross já pertence à nova competência.
-   // Para o segundo repasse imediatamente anterior, a Gestão da Frota mantém
-   // o faturamento fechado em prevGross; nunca comparar esse fechamento com currGross.
    const currentMonthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1);
    const selectedMonthNextStart=new Date(year,month,1);
    const isPreviousMonth=selectedMonthNextStart.getTime()===currentMonthStart.getTime();
-   const accumulatedGross=isPreviousMonth?Number(d.prevGross):Number(e.curr);
-   if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento fechado desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
-   grossPeriod=accumulatedGross-(Number(base.gross)||0);
-   if(grossPeriod<0)throw new Error('O faturamento fechado do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
-   // Se o mês já virou, usar a taxa preservada no fechamento da primeira quinzena,
-   // em vez da taxa recalculada para o novo mês.
-   rate=isPreviousMonth&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(e.rate)||0);
-   repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
-   periodLabel='2ª quinzena — dia 16 até o último dia do mês';
+   if(isPreviousMonth){
+    const saved=(payoutCfg.payoutClosures||{})[d.id+'|'+period];
+    if(!saved)throw new Error('O fechamento original do segundo repasse não foi salvo pela administração. Não será feito novo cálculo.');
+    grossPeriod=Number(saved.grossPeriod);
+    rate=Number(saved.rate);
+    repassePeriod=Number(saved.repassePeriod);
+    periodLabel='2ª quinzena — dia 16 até o último dia do mês';
+   }else{
+    const savedResult=await calculateSecondPayoutSnapshot(d,period);
+    grossPeriod=savedResult.grossPeriod;
+    rate=savedResult.rate;
+    repassePeriod=savedResult.repassePeriod;
+    periodLabel='2ª quinzena — dia 16 até o último dia do mês';
+   }
   }
-  const netPeriod=grossPeriod-repassePeriod;
+  const savedClosure=number===2?(payoutCfg.payoutClosures||{})[d.id+'|'+period]:null;
+  const currentMonthStartForPdf=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+  const isPreviousMonthForPdf=new Date(year,month,1).getTime()===currentMonthStartForPdf.getTime();
+  const netPeriod=number===2&&isPreviousMonthForPdf?Number(savedClosure.netPeriod):grossPeriod-repassePeriod;
   let html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Relatório de Repasse Zippê Car</title><style>@page{size:A4;margin:16mm}*{box-sizing:border-box}body{position:relative;margin:0;padding:18px 22px;font:14px Arial,sans-serif;color:#172554;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}body:before{content:"Zippê Car";position:fixed;z-index:0;top:42%;left:10%;width:80%;text-align:center;font-size:76px;font-weight:900;letter-spacing:2px;color:rgba(0,102,204,.055);transform:rotate(-28deg);pointer-events:none}.page{position:relative;z-index:1}.brand{display:flex;align-items:center;gap:14px;padding:0 0 16px;border-bottom:3px solid #0066CC}.mark{width:56px;height:64px;flex:none}.brand-name{font-size:30px;line-height:1;font-weight:900;color:#002366;letter-spacing:-1px}.brand-name span{color:#0066CC}.tagline{margin-top:5px;color:#002366;font-size:13px;font-weight:600}.doc-title{margin:22px 0 16px;color:#002366;font-size:20px;font-weight:900;letter-spacing:.5px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px}.meta div,.metric{border:1px solid #dbeafe;border-radius:10px;padding:12px;background:rgba(240,245,255,.92)}small{display:block;color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px}.meta strong{font-size:13px;color:#002366}.section-label{margin:20px 0 8px;color:#0066CC;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric strong{font-size:17px;color:#002366}.metric.featured{background:#002366;border-color:#002366}.metric.featured small,.metric.featured strong{color:#fff}.metric.net{background:#eaf7f1;border-color:#b7e4ce}.metric.net strong{color:#087443}.note{margin-top:24px;padding-top:12px;border-top:1px solid #dbeafe;color:#64748b;font-size:10px;line-height:1.55}.footer{margin-top:20px;text-align:center;color:#64748b;font-size:10px}@media print{body{padding:0}}</style>';
   html+='<div class="page"><header class="brand"><svg class="mark" viewBox="0 0 64 78" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M32 2C15.9837 2 3 14.9837 3 31C3 49.4 26.2 71.1 30.6 75.1C31.39 75.82 32.61 75.82 33.4 75.1C37.8 71.1 61 49.4 61 31C61 14.9837 48.0163 2 32 2Z" fill="#0066CC"/><circle cx="32" cy="30" r="18" fill="#FFFFFF"/><path d="M34.5 18L24.5 31.5H31.8L29.5 42L39.5 28.5H32.2L34.5 18Z" fill="#0066CC"/></svg><div><div class="brand-name">Zippê <span>Car</span></div><div class="tagline">Vai que é rápido</div></div></header>';
   html+='<h1 class="doc-title">RELATÓRIO INDIVIDUAL DE REPASSE</h1><section class="meta"><div><small>Motorista</small><strong>'+esc(d.name)+'</strong></div><div><small>Token</small><strong>'+esc(d.token)+'</strong></div><div><small>Competência</small><strong>'+esc(periodKey)+'</strong></div><div><small>Período</small><strong>'+esc(periodLabel)+'</strong></div></section>';
@@ -295,10 +319,31 @@ window.renderPayoutAdminArea=function(){
   rows.push('<tr class="border-t border-slate-100"><td class="px-3 py-3"><div class="flex items-center gap-1.5"><b>'+esc(d.name)+'</b>'+(r&&r.ocrStatus==='recognized'?'<span title="Comprovante reconhecido automaticamente. Confira se o depósito caiu na conta." aria-label="Comprovante reconhecido" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-black text-emerald-700">✓</span>':r&&(r.ocrStatus==='review'||r.ocrStatus==='error')?'<span title="Leitura automática inconclusiva. Conferência necessária." aria-label="Conferência necessária" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-100 text-[11px] font-black text-amber-700">!</span>':r?'<span title="Comprovante recebido; reconhecimento automático em andamento." aria-label="Reconhecimento em andamento" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-blue-100 text-[11px] font-black text-blue-700">…</span>':'')+'</div><div class="text-[10px] text-slate-500">'+esc(d.token||'')+'</div></td><td class="px-3 py-3">'+esc(c.label)+'<div class="text-[10px] text-slate-500">Liberação: '+brDate(c.at)+'</div></td><td class="px-3 py-3"><span class="inline-flex rounded-full border px-2 py-1 text-[10px] font-black '+(st.key==='approved'?'bg-emerald-100 text-emerald-800 border-emerald-200 payout-approved-pulse':colorClass(st.elapsed))+'">'+esc(st.label)+'</span></td><td class="px-3 py-3 text-right whitespace-nowrap">'+actions+'</td></tr>');
  }));
  list.className='max-h-[30vh] overflow-y-auto overflow-x-auto';
- list.innerHTML=rows.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Repasse programado</th><th class="px-3 py-2">Situação</th><th class="px-3 py-2 text-right">Ações</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum motorista ativo cadastrado.</p>';
+ const closurePeriod=monthKey(month)+'-P2',closureMap=cfg.payoutClosures||{},savedClosureCount=active.filter(d=>closureMap[d.id+'|'+closurePeriod]).length;
+ const closureAction='<div class="flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 bg-blue-50 p-3"><div><b class="text-xs text-[#002366]">Fechamento do 2º repasse</b><p class="text-[10px] text-slate-600">'+savedClosureCount+' de '+active.length+' motorista(s) com valores salvos para '+esc(closurePeriod)+'</p></div><button type="button" onclick="saveSecondPayoutClosure(\''+esc(closurePeriod)+'\')" class="rounded-lg bg-[#0066CC] px-3 py-2 text-[11px] font-extrabold text-white">'+(savedClosureCount===active.length&&active.length?'Fechamento já salvo':'Salvar fechamento do 2º repasse')+'</button></div>';
+ list.innerHTML=closureAction+(rows.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Repasse programado</th><th class="px-3 py-2">Situação</th><th class="px-3 py-2 text-right">Ações</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum motorista ativo cadastrado.</p>');
  const confirmed=all.filter(r=>r.status==='confirmed').sort((a,b)=>String(b.reviewedAt||'').localeCompare(String(a.reviewedAt||'')));
  history.innerHTML=confirmed.length?'<table class="min-w-full text-left text-xs"><thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Motorista</th><th class="px-3 py-2">Período</th><th class="px-3 py-2">Confirmado em</th><th class="px-3 py-2">Comprovante</th></tr></thead><tbody>'+confirmed.map(r=>'<tr class="border-t border-slate-100"><td class="px-3 py-2">'+esc(r.driverName)+'</td><td class="px-3 py-2">'+esc(r.period)+'</td><td class="px-3 py-2">'+(r.reviewedAt?brDate(r.reviewedAt):'—')+'</td><td class="px-3 py-2"><button type="button" onclick="openPayoutReceipt(\''+esc(r.id)+'\')" class="text-[#0066CC] font-bold underline">Visualizar</button></td></tr>').join('')+'</tbody></table>':'<p class="p-4 text-xs text-slate-400">Nenhum comprovante confirmado ainda.</p>';
  setTimeout(recognizePendingPayoutReceipts,0);
+};
+window.saveSecondPayoutClosure=async function(period){
+ if(!/^\\d{4}-\\d{2}-P2$/.test(String(period||''))){alert('Selecione o segundo repasse de um mês válido.');return}
+ const active=drivers().filter(d=>d&&d.active!==false),cfg=settings(),closures={...(cfg.payoutClosures||{})};
+ if(!active.length){alert('Não há motoristas ativos para salvar.');return}
+ if(!confirm('Salvar os valores já calculados do segundo repasse de '+period+' para todos os motoristas? Depois desse salvamento, o PDF do mês anterior usará estes valores sem recalcular.'))return;
+ try{
+  let saved=0,already=0;
+  for(const driver of active){
+   const key=driver.id+'|'+period;
+   if(closures[key]){already++;continue}
+   closures[key]=await calculateSecondPayoutSnapshot(driver,period);
+   saved++;
+  }
+  if(saved)await window.ZippeFleetModule.savePayoutSettings({payoutClosures:closures});
+  await window.ZippeFleetModule.refreshPayoutState();
+  window.renderPayoutAdminArea();
+  alert('Fechamento salvo na nuvem. '+saved+' motorista(s) registrado(s) e '+already+' já estavam salvos.');
+ }catch(error){alert(error.message||'Não foi possível salvar o fechamento. Nenhum valor foi substituído.')}
 };
 window.savePayoutSettingsFromAdmin=async function(){
  try{
@@ -373,7 +418,7 @@ window.confirmPayoutReceipt=async function(id){
 window.renderPayoutDriverArea=async function(token){
  const schedule=$('payoutDriverSchedule'),history=$('payoutDriverHistory');if(!schedule||!window.ZippeFleetModule)return;
  if(window.ZippeCloudSync?.ready){try{await window.ZippeFleetModule.refreshPayoutState()}catch(e){console.warn('Não foi possível atualizar as liberações de repasse:',e)}}
- const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previousMonth=new Date(now.getFullYear(),now.getMonth()-1,1),previousSecond=cycleInfo(previousMonth,2,cfg),deadline=Math.max(1,Number(cfg.deadlineDays)||3),showPreviousSecond=now>=previousSecond.at&&now.getTime()<=previousSecond.at.getTime()+deadline*DAY,cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg),...(showPreviousSecond?[previousSecond]:[])],driver=window.ZippeFleetModule.getDriverByToken(token);
+ const cfg=settings(),now=new Date(),month=new Date(now.getFullYear(),now.getMonth(),1),previousMonth=new Date(now.getFullYear(),now.getMonth()-1,1),previousSecond=cycleInfo(previousMonth,2,cfg),deadline=Math.max(1,Number(cfg.deadlineDays)||3),showPreviousSecond=!!(driver&&(cfg.payoutClosures||{})[driver.id+'|'+previousSecond.period])&&now>=previousSecond.at&&now.getTime()<=previousSecond.at.getTime()+deadline*DAY,cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg),...(showPreviousSecond?[previousSecond]:[])],driver=window.ZippeFleetModule.getDriverByToken(token);
  const list=receipts().filter(r=>driver&&r.driverId===driver.id);
  schedule.innerHTML=cycles.map(c=>{
   const r=list.find(x=>x.period===c.period),manualReleased=!!(cfg.manualReleases&&cfg.manualReleases[driver?.id+'|'+c.period]),previewReleased=c.number===2&&!!(cfg.previewReleases&&cfg.previewReleases[driver?.id+'|'+c.period]),st=statusFor(r,c.at,cfg,manualReleased),released=now>=c.at||manualReleased||previewReleased,shownStatus=previewReleased?'Liberado para conferência':st.label;
