@@ -194,7 +194,7 @@ async function ensureDecember2026P1ReportBase(driver){
  return (all[driver.id]||{})[key]||null;
 }
 async function calculateSecondPayoutSnapshot(driver,period){
- const match=/^(\\d{4})-(\\d{2})-P2$/.exec(String(period||''));
+ const match=/^(\d{4})-(\d{2})-P2$/.exec(String(period||''));
  if(!match)throw new Error('Período inválido para salvar o segundo repasse.');
  const year=Number(match[1]),month=Number(match[2]),periodKey=year+'-'+String(month).padStart(2,'0');
  const ev=window.ZippeFleetModule.evaluateDriverCommission(driver);
@@ -327,7 +327,7 @@ window.renderPayoutAdminArea=function(){
  setTimeout(recognizePendingPayoutReceipts,0);
 };
 window.saveSecondPayoutClosure=async function(period){
- if(!/^\\d{4}-\\d{2}-P2$/.test(String(period||''))){alert('Selecione o segundo repasse de um mês válido.');return}
+ if(!/^\d{4}-\d{2}-P2$/.test(String(period||''))){alert('Selecione o segundo repasse de um mês válido.');return}
  const active=drivers().filter(d=>d&&d.active!==false),cfg=settings(),closures={...(cfg.payoutClosures||{})};
  if(!active.length){alert('Não há motoristas ativos para salvar.');return}
  if(!confirm('Salvar os valores já calculados do segundo repasse de '+period+' para todos os motoristas? Depois desse salvamento, o PDF do mês anterior usará estes valores sem recalcular.'))return;
