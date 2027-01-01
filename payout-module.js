@@ -315,6 +315,28 @@ async function captureSecondHalfClosureAtMonthEnd(){
  }catch(error){console.error('Fechamento automático do segundo repasse:',error)}
  finally{payoutClosureCaptureRunning=false}
 }
+
+// Ponto de entrada seguro para o job agendado do GitHub Actions.
+// Mantém a mesma lógica de cálculo e gravação já usada pelo painel.
+window.runScheduledPayoutClosures=async function(){
+ const cloud=window.ZippeCloudSync,fleet=window.ZippeFleetModule;
+ if(!cloud?.ready||!fleet||typeof fleet.refreshPayoutState!=='function')throw new Error('A sessão administrativa do Supabase ainda não está pronta.');
+ const now=new Date(),lastDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+ const minutes=now.getHours()*60+now.getMinutes();
+ const firstDue=now.getDate()===16;
+ const secondDue=now.getDate()===lastDay&&minutes>=23*60+50;
+ if(!firstDue&&!secondDue)return {status:'skipped',reason:'Fora da janela de fechamento',date:now.toISOString()};
+ await fleet.refreshPayoutState();
+ if(firstDue)await captureFirstHalfBaseAtRollover();
+ if(secondDue)await captureSecondHalfClosureAtMonthEnd();
+ await fleet.refreshPayoutState();
+ const key=monthKey(now),cfg=fleet.getPayoutSettings()||{},active=fleet.getDrivers().filter(d=>d&&d.active!==false);
+ if(!active.length)throw new Error('Nenhum motorista ativo disponível para conferir o fechamento.');
+ const saved=firstDue?cfg.payoutBases||{}:cfg.payoutClosures||{};
+ const missing=active.filter(d=>!(saved[d.id]||{})[key]);
+ if(missing.length)return {status:'incomplete',period:key,kind:firstDue?'first-half-base':'second-half-closure',activeDrivers:active.length,missingDrivers:missing.length};
+ return {status:'saved',period:key,kind:firstDue?'first-half-base':'second-half-closure',activeDrivers:active.length,missingDrivers:0};
+};
 window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
  captureFirstHalfBaseAtRollover();
