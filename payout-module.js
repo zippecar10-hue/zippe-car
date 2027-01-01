@@ -216,21 +216,27 @@ async function pdfDownload(token,period){
    repassePeriod=base&&Number.isFinite(Number(base.repasse))?Number(base.repasse):Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
    periodLabel='1ª quinzena — dias 01 a 15';
   }else{
-   if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
-   // Na virada do mês, currGross já pertence à nova competência.
-   // Para o segundo repasse imediatamente anterior, a Gestão da Frota mantém
-   // o faturamento fechado em prevGross; nunca comparar esse fechamento com currGross.
    const currentMonthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1);
    const selectedMonthNextStart=new Date(year,month,1);
    const isPreviousMonth=selectedMonthNextStart.getTime()===currentMonthStart.getTime();
-   const accumulatedGross=isPreviousMonth?Number(d.prevGross):Number(e.curr);
-   if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento fechado desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
-   grossPeriod=accumulatedGross-(Number(base.gross)||0);
-   if(grossPeriod<0)throw new Error('O faturamento fechado do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
-   // Se o mês já virou, usar a taxa preservada no fechamento da primeira quinzena,
-   // em vez da taxa recalculada para o novo mês.
-   rate=isPreviousMonth&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(e.rate)||0);
-   repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   if(isPreviousMonth){
+    // Competência encerrada: o segundo fechamento é a fonte oficial.
+    // Não reutiliza a taxa da primeira quinzena nem a taxa do mês novo.
+    const closure=((payoutCfg.payoutClosures||{})[d.id]||{})[periodKey];
+    if(!closure)throw new Error('O fechamento da segunda quinzena desta competência não foi preservado. Não vou gerar um PDF com taxa ou valor estimado. Solicite a conferência administrativa do fechamento.');
+    grossPeriod=Number(closure.grossPeriod);
+    rate=Number(closure.rate);
+    repassePeriod=Number(closure.repasse);
+    if(!Number.isFinite(grossPeriod)||grossPeriod<0||!Number.isFinite(rate)||rate<0||!Number.isFinite(repassePeriod)||repassePeriod<0)throw new Error('Os dados salvos do segundo fechamento estão incompletos. Confira a Central de Repasse antes de gerar o PDF.');
+   }else{
+    if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
+    const accumulatedGross=Number(e.curr);
+    if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
+    grossPeriod=accumulatedGross-(Number(base.gross)||0);
+    if(grossPeriod<0)throw new Error('O faturamento do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
+    rate=Number(e.rate)||0;
+    repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   }
    periodLabel='2ª quinzena — dia 16 até o último dia do mês';
   }
   const netPeriod=grossPeriod-repassePeriod;
@@ -256,32 +262,50 @@ window.copyPayoutPix=async function(){
  }
 };
 let payoutBaseCaptureRunning=false;
-async function captureFirstHalfBaseAtRollover(){
+async function capturePayoutPeriodSnapshots(){
  if(payoutBaseCaptureRunning||!window.ZippeFleetModule||!window.ZippeCloudSync?.ready)return;
- const now=new Date();
- if(now.getDate()!==16)return;
+ const now=new Date(),lastDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+ if(now.getDate()<16)return;
  payoutBaseCaptureRunning=true;
  try{
-  const key=monthKey(now),cfg=settings(),payoutBases={...(cfg.payoutBases||{})};
+  const key=monthKey(now),cfg=settings(),payoutBases={...(cfg.payoutBases||{})},payoutClosures={...(cfg.payoutClosures||{})};
   let changed=false;
   drivers().filter(d=>d&&d.active!==false).forEach(d=>{
    payoutBases[d.id]={...(payoutBases[d.id]||{})};
-   if(!payoutBases[d.id][key]){
-    const ev=window.ZippeFleetModule.evaluateDriverCommission(d);
+   payoutClosures[d.id]={...(payoutClosures[d.id]||{})};
+   const ev=window.ZippeFleetModule.evaluateDriverCommission(d);
+   if(now.getDate()===16&&!payoutBases[d.id][key]){
     payoutBases[d.id][key]={gross:Number(ev.curr)||0,repasse:Number(ev.repasse)||0,rate:Number(ev.rate)||0,capturedAt:now.toISOString(),source:'automatic-central-rollover'};
     changed=true;
    }
+   const base=payoutBases[d.id][key];
+   if(base&&Number.isFinite(Number(ev.curr))&&Number(ev.curr)>=(Number(base.gross)||0)){
+    const grossPeriod=Math.round((Number(ev.curr)-(Number(base.gross)||0)+Number.EPSILON)*100)/100;
+    const rate=Number(ev.rate)||0;
+    const repasse=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+    const previous=payoutClosures[d.id][key];
+    const isClosed=now.getDate()===lastDay;
+    const differs=!previous||
+      Math.abs(Number(previous.grossPeriod)-grossPeriod)>=0.01||
+      Math.abs(Number(previous.rate)-rate)>=0.0001||
+      Math.abs(Number(previous.repasse)-repasse)>=0.01||
+      !!previous.closed!==isClosed;
+    if(differs){
+     payoutClosures[d.id][key]={grossTotal:Number(ev.curr),grossPeriod,rate,repasse,capturedAt:now.toISOString(),closed:isClosed,source:'automatic-second-half-close'};
+     changed=true;
+    }
+   }
   });
   if(changed){
-   await window.ZippeFleetModule.savePayoutSettings({payoutBases});
+   await window.ZippeFleetModule.savePayoutSettings({payoutBases,payoutClosures});
    await window.ZippeFleetModule.refreshPayoutState();
   }
- }catch(error){console.error('Fechamento automático da primeira quinzena:',error)}
+ }catch(error){console.error('Registro dos fechamentos de repasse:',error)}
  finally{payoutBaseCaptureRunning=false}
 }
 window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
- captureFirstHalfBaseAtRollover();
+ capturePayoutPeriodSnapshots();
  const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutDeadlineDays:cfg.deadlineDays};
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
  const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),cycles=[cycleInfo(month,1,cfg),cycleInfo(month,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
