@@ -209,9 +209,19 @@ async function pdfDownload(token,period){
    periodLabel='1ª quinzena — dias 01 a 15';
   }else{
    if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
-   grossPeriod=(Number(e.curr)||0)-(Number(base.gross)||0);
-   if(grossPeriod<0)throw new Error('O faturamento acumulado está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
-   rate=Number(e.rate)||0;
+   // Na virada do mês, currGross já pertence à nova competência.
+   // Para o segundo repasse imediatamente anterior, a Gestão da Frota mantém
+   // o faturamento fechado em prevGross; nunca comparar esse fechamento com currGross.
+   const currentMonthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+   const selectedMonthNextStart=new Date(year,month,1);
+   const isPreviousMonth=selectedMonthNextStart.getTime()===currentMonthStart.getTime();
+   const accumulatedGross=isPreviousMonth?Number(d.prevGross):Number(e.curr);
+   if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento fechado desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
+   grossPeriod=accumulatedGross-(Number(base.gross)||0);
+   if(grossPeriod<0)throw new Error('O faturamento fechado do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
+   // Se o mês já virou, usar a taxa preservada no fechamento da primeira quinzena,
+   // em vez da taxa recalculada para o novo mês.
+   rate=isPreviousMonth&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(e.rate)||0);
    repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
    periodLabel='2ª quinzena — dia 16 até o último dia do mês';
   }
