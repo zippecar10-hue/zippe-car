@@ -209,7 +209,7 @@ async function pdfDownload(token,period){
   let base=null,grossPeriod=0,repassePeriod=0,rate=Number(e.rate)||0,periodLabel='';
   const savedBases=payoutCfg.payoutBases||{};
   base=(savedBases[d.id]||{})[periodKey]||null;
-  if(year===2026&&month===12&&!base){
+  if(number===1&&year===2026&&month===12&&!base){
    base=await ensureDecember2026P1ReportBase(d);
   }
   if(number===1){
@@ -219,21 +219,27 @@ async function pdfDownload(token,period){
    repassePeriod=base&&Number.isFinite(Number(base.repasse))?Number(base.repasse):Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
    periodLabel='1ª quinzena — dias 01 a 15';
   }else{
-   if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
-   // Na virada do mês, currGross já pertence à nova competência.
-   // Para o segundo repasse imediatamente anterior, a Gestão da Frota mantém
-   // o faturamento fechado em prevGross; nunca comparar esse fechamento com currGross.
    const currentMonthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1);
    const selectedMonthNextStart=new Date(year,month,1);
    const isPreviousMonth=selectedMonthNextStart.getTime()===currentMonthStart.getTime();
-   const accumulatedGross=isPreviousMonth?Number(d.prevGross):Number(e.curr);
-   if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento fechado desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
-   grossPeriod=accumulatedGross-(Number(base.gross)||0);
-   if(grossPeriod<0)throw new Error('O faturamento fechado do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
-   // Se o mês já virou, usar a taxa preservada no fechamento da primeira quinzena,
-   // em vez da taxa recalculada para o novo mês.
-   rate=isPreviousMonth&&Number.isFinite(Number(base.rate))?Number(base.rate):(Number(e.rate)||0);
-   repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   const savedClosure=((payoutCfg.payoutClosures||{})[d.id]||{})[periodKey]||null;
+   if(savedClosure){
+    const savedGross=Number(savedClosure.gross),savedRate=Number(savedClosure.rate),savedRepasse=Number(savedClosure.repasse);
+    if(!Number.isFinite(savedGross)||savedGross<0||!Number.isFinite(savedRate)||savedRate<=0||!Number.isFinite(savedRepasse)||savedRepasse<0)throw new Error('O fechamento salvo do segundo repasse está incompleto. Solicite a conferência administrativa antes de gerar o PDF.');
+    grossPeriod=savedGross;
+    rate=savedRate;
+    repassePeriod=savedRepasse;
+   }else if(isPreviousMonth){
+    throw new Error('O fechamento histórico do segundo repasse ainda não foi salvo. Não vou reconstruir o faturamento nem reaproveitar a taxa da primeira quinzena.');
+   }else{
+    if(!base)throw new Error('A administração ainda não registrou a base da primeira quinzena deste mês. Solicite o registro na Central de Repasse e Comprovantes.');
+    const accumulatedGross=Number(e.curr);
+    if(!Number.isFinite(accumulatedGross)||accumulatedGross<0)throw new Error('Não foi possível localizar o faturamento fechado desta competência. Confira a Gestão da Frota antes de gerar o PDF.');
+    grossPeriod=accumulatedGross-(Number(base.gross)||0);
+    if(grossPeriod<0)throw new Error('O faturamento fechado do mês está menor que a referência da primeira quinzena. Confira a Gestão da Frota antes de gerar o PDF.');
+    rate=Number(e.rate)||0;
+    repassePeriod=Math.round((grossPeriod*rate/100+Number.EPSILON)*100)/100;
+   }
    periodLabel='2ª quinzena — dia 16 até o último dia do mês';
   }
   const netPeriod=grossPeriod-repassePeriod;
@@ -282,9 +288,37 @@ async function captureFirstHalfBaseAtRollover(){
  }catch(error){console.error('Fechamento automático da primeira quinzena:',error)}
  finally{payoutBaseCaptureRunning=false}
 }
+let payoutClosureCaptureRunning=false;
+async function captureSecondHalfClosureAtMonthEnd(){
+ if(payoutClosureCaptureRunning||!window.ZippeFleetModule||!window.ZippeCloudSync?.ready)return;
+ const now=new Date(),lastDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+ if(now.getDate()!==lastDay)return;
+ payoutClosureCaptureRunning=true;
+ try{
+  const key=monthKey(now),cfg=settings(),payoutClosures={...(cfg.payoutClosures||{})},payoutBases=cfg.payoutBases||{};
+  let changed=false;
+  drivers().filter(d=>d&&d.active!==false).forEach(d=>{
+   const base=(payoutBases[d.id]||{})[key];
+   if(!base||((payoutClosures[d.id]||{})[key]))return;
+   const ev=window.ZippeFleetModule.evaluateDriverCommission(d);
+   const gross=Math.round((Number(ev.curr)-Number(base.gross||0)+Number.EPSILON)*100)/100;
+   const rate=Number(ev.rate)||0;
+   if(!Number.isFinite(gross)||gross<0||rate<=0)return;
+   const repasse=Math.round((gross*rate/100+Number.EPSILON)*100)/100;
+   payoutClosures[d.id]={...(payoutClosures[d.id]||{}),[key]:{gross,rate,repasse,capturedAt:now.toISOString(),source:'automatic-month-end-second-half-closure'}};
+   changed=true;
+  });
+  if(changed){
+   await window.ZippeFleetModule.savePayoutSettings({payoutClosures});
+   await window.ZippeFleetModule.refreshPayoutState();
+  }
+ }catch(error){console.error('Fechamento automático do segundo repasse:',error)}
+ finally{payoutClosureCaptureRunning=false}
+}
 window.renderPayoutAdminArea=function(){
  const list=$('payoutAdminList'),history=$('payoutConfirmedHistory');if(!list||!window.ZippeFleetModule)return;
  captureFirstHalfBaseAtRollover();
+ captureSecondHalfClosureAtMonthEnd();
  const cfg=settings(),vals={payoutReleaseDay1:cfg.releaseDay1,payoutReleaseTime1:cfg.releaseTime1,payoutDeadlineDays:cfg.deadlineDays};
  Object.keys(vals).forEach(id=>{const el=$(id);if(el&&document.activeElement!==el)el.value=vals[id]});
  const now=new Date(),calendarInput=$('payoutCalendarMonth'),selectedMonth=calendarInput?.value||monthKey(now),monthParts=/^(\d{4})-(\d{2})$/.exec(selectedMonth),month=monthParts?new Date(Number(monthParts[1]),Number(monthParts[2])-1,1):new Date(now.getFullYear(),now.getMonth(),1),selectedIsCurrentMonth=monthKey(month)===monthKey(now),secondMonth=selectedIsCurrentMonth?secondRepasseDisplayMonth(now):month,cycles=[cycleInfo(month,1,cfg),cycleInfo(secondMonth,2,cfg)],all=receipts(),active=drivers().filter(d=>d&&d.active!==false),rows=[];
