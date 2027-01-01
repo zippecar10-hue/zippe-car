@@ -1,40 +1,11 @@
 {
-  "run_id": "53139722009",
-  "updated_at": "2027-01-01T09:41:41.103166-03:00",
+  "run_id": "53147477804",
+  "updated_at": "2027-01-01T10:50:25.757416-03:00",
   "retry_pending": false,
   "overall": {
-    "percent": 30,
-    "stage": "Execução com falha",
-    "message": "A conferência foi bloqueada: a tabela original do SVRBR não apresentou cabeçalho ou linhas válidas para comparação."
+    "percent": 5,
+    "stage": "Autenticando no painel",
+    "message": "Consultando o histórico de bases mensais"
   },
-  "files": [
-    {
-      "key": "drivers_previous",
-      "label": "Motoristas — mês anterior (base)",
-      "percent": 100,
-      "status": "completed",
-      "message": "CSV original baixado e conferido (1388 bytes)"
-    },
-    {
-      "key": "drivers_current",
-      "label": "Motoristas — mês atual",
-      "percent": 55,
-      "status": "failed",
-      "message": "Falha: A conferência foi bloqueada: a tabela original do SVRBR não apresentou cabeçalho ou linhas válidas para comparação."
-    },
-    {
-      "key": "passengers_current",
-      "label": "Passageiros — mês atual",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: A conferência foi bloqueada: a tabela original do SVRBR não apresentou cabeçalho ou linhas válidas para comparação."
-    },
-    {
-      "key": "annual_partners",
-      "label": "Desempenho Anual (Sócios)",
-      "percent": 0,
-      "status": "failed",
-      "message": "Não iniciado: a execução foi interrompida. Causa: A conferência foi bloqueada: a tabela original do SVRBR não apresentou cabeçalho ou linhas válidas para comparação."
-    }
-  ]
+  "files": []
 }
