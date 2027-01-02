@@ -1,11 +1,11 @@
 {
   "run_id": "53297555535",
-  "updated_at": "2027-01-02T09:31:18.004974-03:00",
+  "updated_at": "2027-01-02T09:31:19.526514-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 29,
-    "stage": "Coleta dos relatórios",
-    "message": "Abrindo relatório no SVRBR"
+    "stage": "Acessando sistema",
+    "message": "Abrindo relatório de passageiros — tentativa 1/5"
   },
   "files": [
     {
