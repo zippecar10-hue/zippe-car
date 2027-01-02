@@ -1,11 +1,11 @@
 {
   "run_id": "53236869751",
-  "updated_at": "2027-01-01T23:38:46.956421-03:00",
+  "updated_at": "2027-01-01T23:38:48.431367-03:00",
   "retry_pending": false,
   "overall": {
     "percent": 7,
-    "stage": "Coleta dos relatórios",
-    "message": "Abrindo relatório no SVRBR"
+    "stage": "Acessando sistema",
+    "message": "Abrindo relatório de motoristas — tentativa 1/5"
   },
   "files": [
     {
